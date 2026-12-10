@@ -380,7 +380,7 @@ button {
   display: flex;
   align-items: flex-end;
   gap: 5px;
-  min-height: 270px;
+  min-height: 0;
   padding: 1.5rem 0.75rem 0;
   overflow-x: auto;
   scrollbar-width: thin;
@@ -1684,10 +1684,6 @@ button {
 
   .facts {
     gap: 0.2rem 1.4rem;
-  }
-
-  .shelf {
-    min-height: 240px;
   }
 
   .shelf__actions .muted {
