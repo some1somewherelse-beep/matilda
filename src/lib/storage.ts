@@ -77,7 +77,8 @@ export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().to
 /** Deleted items, remembered so other devices delete them too. */
 export const listTombstones = async () => (await get<Record<string, number>>('tombstones')) ?? {};
 async function tombstone(key: string) {
-  await update<Record<string, number>>('tombstones', (t = {}) => ({ ...t, [key]: Date.now() }));
+  // One millisecond ahead, so a delete always beats an edit made in the same instant.
+  await update<Record<string, number>>('tombstones', (t = {}) => ({ ...t, [key]: Date.now() + 1 }));
   changed();
 }
 export const forgetTombstone = (key: string) => update<Record<string, number>>('tombstones', (t = {}) => {

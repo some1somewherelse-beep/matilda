@@ -90,7 +90,7 @@ async function localItems(): Promise<Map<string, Local>> {
   }
   for (const [key, t] of Object.entries(await listTombstones())) {
     const cur = out.get(key);
-    if (!cur || cur.stamp < t) out.set(key, { stamp: t, value: async () => DELETED });
+    if (!cur || cur.stamp <= t) out.set(key, { stamp: t, value: async () => DELETED });
   }
   return out;
 }
