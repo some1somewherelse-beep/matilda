@@ -9,10 +9,12 @@ const SNAP = 30;
 export function SpeedSlider({ value, onChange, compact = false }: { value: number; onChange: (v: number) => void; compact?: boolean }) {
   const id = useId();
   const last = useRef(value);
+  const dragging = useRef(false);
   const pct = ((value - MIN) / (MAX - MIN)) * 100;
 
   const handle = (raw: number) => {
-    const near = SPEED_PRESETS.find((p) => Math.abs(p - raw) <= SNAP);
+    // Snap to presets while dragging; arrow keys move in plain steps of 10.
+    const near = dragging.current ? SPEED_PRESETS.find((p) => Math.abs(p - raw) <= SNAP) : undefined;
     const v = near ?? Math.round(raw / 10) * 10;
     if (near && last.current !== near) navigator.vibrate?.(4);
     last.current = v;
@@ -30,8 +32,11 @@ export function SpeedSlider({ value, onChange, compact = false }: { value: numbe
           type="range"
           min={MIN}
           max={MAX}
-          step={1}
+          step={10}
           value={value}
+          onPointerDown={() => (dragging.current = true)}
+          onPointerUp={() => (dragging.current = false)}
+          onPointerCancel={() => (dragging.current = false)}
           onChange={(e) => handle(Number(e.target.value))}
           aria-valuetext={`${value} words per minute`}
         />

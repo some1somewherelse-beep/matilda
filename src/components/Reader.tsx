@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings, StoredBook } from '../lib/types';
-import { estimateMs, formatDuration, sentenceEndAfter, sentenceStartBefore, tokenize } from '../lib/rsvp';
+import { formatDuration, sentenceEndAfter, sentenceStartBefore, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
 import { addQuote, getProgress, saveProgress, uid } from '../lib/storage';
 import { useReader } from '../hooks/useReader';
 import { ContextLine, PageView, Stage } from './Stage';
@@ -37,8 +37,9 @@ export function Reader(p: Props) {
   const chEnd = tk.chapterStart[chapter + 1] ?? tk.tokens.length;
   const chPct = Math.round(((r.index - chStart) / Math.max(1, chEnd - chStart)) * 100);
   const bookPct = (r.index / Math.max(1, tk.tokens.length - 1)) * 100;
-  const leftInChapter = useMemo(() => estimateMs(tk.tokens, r.index, chEnd, settings), [tk, r.index, chEnd, settings]);
-  const leftInBook = useMemo(() => (r.playing ? 0 : estimateMs(tk.tokens, r.index, tk.tokens.length, settings)), [tk, r.index, settings, r.playing]);
+  const prefix = useMemo(() => weightPrefix(tk.tokens, settings.pauseStrength), [tk, settings.pauseStrength]);
+  const leftInChapter = spanMs(prefix, r.index, chEnd, settings.wpm);
+  const leftInBook = spanMs(prefix, r.index, tk.tokens.length, settings.wpm);
 
   // Save progress regularly and when leaving.
   const save = useCallback(async () => {
@@ -267,6 +268,7 @@ export function Reader(p: Props) {
         onClose={() => setDrawer(false)}
         book={book}
         tk={tk}
+        prefix={prefix}
         current={chapter}
         settings={settings}
         onJump={(c) => {

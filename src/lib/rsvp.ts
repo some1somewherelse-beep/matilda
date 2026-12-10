@@ -138,3 +138,13 @@ export function formatDuration(ms: number): string {
   const m = min % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
 }
+
+/** Running total of word weights, so any span's reading time is one subtraction. */
+export function weightPrefix(tokens: Token[], pauseStrength: number): Float64Array {
+  const out = new Float64Array(tokens.length + 1);
+  for (let i = 0; i < tokens.length; i++) out[i + 1] = out[i] + weight(tokens[i], pauseStrength);
+  return out;
+}
+
+export const spanMs = (prefix: Float64Array, from: number, to: number, wpm: number) =>
+  ((prefix[Math.min(to, prefix.length - 1)] - prefix[Math.max(0, from)]) * 60000) / wpm;

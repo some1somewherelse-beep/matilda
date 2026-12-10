@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings, StoredBook } from '../lib/types';
-import { estimateMs, formatDuration, type Tokenized } from '../lib/rsvp';
+import { formatDuration, spanMs, type Tokenized } from '../lib/rsvp';
 import { Icon } from './Icon';
 
 interface Props {
@@ -8,6 +8,7 @@ interface Props {
   onClose: () => void;
   book: StoredBook;
   tk: Tokenized;
+  prefix: Float64Array;
   current: number;
   settings: Settings;
   onJump: (chapter: number) => void;
@@ -24,16 +25,10 @@ export function ChapterDrawer(p: Props) {
   const [q, setQ] = useState('');
   const list = useRef<HTMLOListElement>(null);
 
-  const durations = useMemo(
-    () =>
-      p.tk.chapterStart.map((s, c) => {
-        const e = p.tk.chapterStart[c + 1] ?? p.tk.tokens.length;
-        return { words: e - s, ms: estimateMs(p.tk.tokens, s, e, p.settings) };
-      }),
-    // Only the speed and pause settings affect timing.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [p.tk, p.settings.wpm, p.settings.pauseStrength],
-  );
+  const durations = p.tk.chapterStart.map((s, c) => {
+    const e = p.tk.chapterStart[c + 1] ?? p.tk.tokens.length;
+    return { words: e - s, ms: spanMs(p.prefix, s, e, p.settings.wpm) };
+  });
 
   useEffect(() => {
     if (p.open && tab === 'chapters') {
