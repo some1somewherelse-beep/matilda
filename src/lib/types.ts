@@ -3,6 +3,10 @@ export interface Para {
   /** Lines inside the paragraph are meaningful (poetry, drama, letters). */
   verse?: boolean;
   heading?: boolean;
+  /** Printed page number where the paragraph starts, when known. */
+  page?: string;
+  /** For joined verse: the page each line is on. */
+  linePages?: (string | undefined)[];
 }
 
 export interface Chapter {
@@ -27,6 +31,8 @@ export interface BookMeta {
   /** Index into the theme's spine colours. */
   hue: number;
   lastOpened?: number;
+  /** Reading plan: finish by this date (YYYY-MM-DD). */
+  deadline?: string;
 }
 
 export interface StoredBook extends BookMeta {
@@ -38,6 +44,8 @@ export interface Progress {
   updatedAt: number;
   wordsRead: number;
   secondsRead: number;
+  /** Seconds read per day, keyed YYYY-MM-DD. */
+  daily?: Record<string, number>;
 }
 
 export interface Quote {
@@ -48,6 +56,10 @@ export interface Quote {
   chapterTitle: string;
   text: string;
   createdAt: number;
+  page?: string;
+  tags?: string[];
+  /** Spaced repetition state for flashcards. */
+  review?: { due: number; interval: number; ease: number };
 }
 
 /** Punctuation weight that ends a token, used for natural pauses. */
@@ -60,6 +72,7 @@ export interface Token {
   stop: Stop;
   lineEnd: boolean; // end of a verse line
   sentenceStart: boolean;
+  page?: string;
 }
 
 export interface Settings {
@@ -81,4 +94,7 @@ export interface Settings {
   removeFootnoteMarkers: boolean;
   apiKey: string;
   summaryModel: string;
+  studyMode: boolean;
+  listen: boolean;
+  voice: string;
 }

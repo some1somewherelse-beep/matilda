@@ -211,7 +211,7 @@ export function mergeVerseLines(paras: Para[]): Para[] {
     const run = paras.slice(i, j);
     const open = run.filter((p) => !/[.!?"”’)]\s*\d*$/.test(p.text.trim())).length;
     if (run.length >= 4 && open / run.length >= 0.35) {
-      out.push({ text: run.map((p) => p.text.trim()).join('\n'), verse: true });
+      out.push({ text: run.map((p) => p.text.trim()).join('\n'), verse: true, page: run[0].page, linePages: run.some((p) => p.page !== run[0].page) ? run.map((p) => p.page) : undefined });
     } else out.push(...run);
     i = j;
   }

@@ -87,7 +87,7 @@ export function Reader(p: Props) {
     const a = sentenceStartBefore(tk.tokens, i);
     const b = sentenceEndAfter(tk.tokens, i);
     const text = tk.tokens.slice(a, b + 1).map((t) => t.text).join(' ');
-    await addQuote({ id: uid(), bookId: book.id, bookTitle: book.title, author: book.author, chapterTitle: book.chapters[tk.tokens[i].chapter].title, text, createdAt: Date.now() });
+    await addQuote({ id: uid(), bookId: book.id, bookTitle: book.title, author: book.author, chapterTitle: book.chapters[tk.tokens[i].chapter].title, text, createdAt: Date.now(), page: tk.tokens[a].page });
     flash('Quote saved to your notebook');
   }, [tk, r.index, book, chapter]);
 

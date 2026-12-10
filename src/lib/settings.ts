@@ -19,6 +19,9 @@ export const DEFAULT_SETTINGS: Settings = {
   removeFootnoteMarkers: true,
   apiKey: '',
   summaryModel: 'claude-opus-5-5',
+  studyMode: false,
+  listen: false,
+  voice: '',
 };
 
 const KEY = 'matilda:settings';

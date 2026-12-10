@@ -4,6 +4,7 @@ import { themeById } from '../lib/themes';
 import { ACCEPT, FORMATS_LABEL } from '../lib/importers';
 import { loadBook } from '../lib/storage';
 import { formatDuration } from '../lib/rsvp';
+import { citation, download, quotesDocx, quotesMarkdown } from '../lib/export';
 import { Icon } from './Icon';
 import { Wordmark } from './Wordmark';
 
@@ -309,40 +310,51 @@ function OpenBook({
 
 function Notebook({ quotes, onRemove }: { quotes: Quote[]; onRemove: (id: string) => void }) {
   const [copied, setCopied] = useState('');
+  const [book, setBook] = useState('');
   if (!quotes.length) return null;
-  const cite = (q: Quote) => `“${q.text}” (${q.author ? q.author + ', ' : ''}${q.bookTitle}, ${q.chapterTitle})`;
+  const books = [...new Map(quotes.map((q) => [q.bookId, q.bookTitle])).entries()];
+  const shown = book ? quotes.filter((q) => q.bookId === book) : quotes;
+  const cite = (q: Quote) => `“${q.text}” (${citation(q)})`;
   const copy = async (text: string, id: string) => {
     await navigator.clipboard.writeText(text);
     setCopied(id);
     window.setTimeout(() => setCopied(''), 1500);
   };
-  const download = () => {
-    const md = quotes.map((q) => `> ${q.text}\n\n${q.author ? q.author + ', ' : ''}*${q.bookTitle}*, ${q.chapterTitle}\n`).join('\n---\n\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([`# Saved quotes\n\n${md}`], { type: 'text/markdown' }));
-    a.download = 'matilda-quotes.md';
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
+  const name = (ext: string) => `${book ? shown[0].bookTitle.replace(/[^\w ]+/g, '').trim() + ' ' : ''}quotes.${ext}`;
   return (
     <section className="notebook" aria-label="Saved quotes">
       <div className="notebook__head">
         <h2>Notebook</h2>
         <div className="row">
-          <button className="link" onClick={() => copy(quotes.map(cite).join('\n\n'), 'all')}>
-            {copied === 'all' ? 'Copied' : 'Copy all with citations'}
+          {books.length > 1 && (
+            <select className="field field--inline" value={book} onChange={(e) => setBook(e.target.value)} aria-label="Show quotes from">
+              <option value="">All books</option>
+              {books.map(([id, t]) => (
+                <option key={id} value={id}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          )}
+          <button className="link" onClick={() => copy(shown.map(cite).join('\n\n'), 'all')}>
+            {copied === 'all' ? 'Copied' : 'Copy with citations'}
           </button>
-          <button className="link" onClick={download}>
-            Download as Markdown
+          <button className="link" onClick={async () => download(await quotesDocx(shown), name('docx'))}>
+            Export to Word
+          </button>
+          <button className="link" onClick={() => download(new Blob([quotesMarkdown(shown)], { type: 'text/markdown' }), name('md'))}>
+            Export to Markdown
           </button>
         </div>
       </div>
       <ul className="quotes">
-        {quotes.map((q) => (
+        {shown.map((q) => (
           <li key={q.id} className="quote">
             <blockquote>{q.text}</blockquote>
             <p className="quote__src">
               <em>{q.bookTitle}</em>, {q.chapterTitle}
+              {q.page ? `, p. ${q.page}` : ''}
+              {q.tags?.length ? <span className="quote__tags"> {q.tags.map((t) => <span key={t} className="tag">{t}</span>)}</span> : null}
             </p>
             <div className="quote__tools">
               <button className="btn btn--ghost btn--sm" onClick={() => copy(cite(q), q.id)} aria-label="Copy with citation">
@@ -358,7 +370,6 @@ function Notebook({ quotes, onRemove }: { quotes: Quote[]; onRemove: (id: string
     </section>
   );
 }
-
 /** Whether a hex colour is light enough to need dark lettering. */
 function isLight(hex: string): boolean {
   const n = parseInt(hex.slice(1), 16);

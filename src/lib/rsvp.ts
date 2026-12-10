@@ -7,7 +7,7 @@ export interface Tokenized {
   /** First token index of each global paragraph. */
   paraStart: number[];
   /** Paragraph texts in global order, with their chapter. */
-  paras: { text: string; chapter: number; verse: boolean; heading: boolean }[];
+  paras: { text: string; chapter: number; verse: boolean; heading: boolean; page?: string }[];
 }
 
 const CLAUSE = /[,;:–—)\]]["'’”»)]*$|[-–—]{2}$/;
@@ -24,7 +24,7 @@ export function tokenize(chapters: Chapter[]): Tokenized {
     chapterStart.push(tokens.length);
     for (const p of ch.paras) {
       const pi = paras.length;
-      paras.push({ text: p.text, chapter: c, verse: !!p.verse, heading: !!p.heading });
+      paras.push({ text: p.text, chapter: c, verse: !!p.verse, heading: !!p.heading, page: p.page });
       paraStart.push(tokens.length);
       const lines = p.text.split('\n');
       let sentenceStart = true;
@@ -44,6 +44,7 @@ export function tokenize(chapters: Chapter[]): Tokenized {
             stop,
             lineEnd: lastInLine && !lastInPara && (!!p.verse || line.length < 50),
             sentenceStart,
+            page: p.linePages?.[li] ?? p.page,
           });
           sentenceStart = stop >= 2;
         });

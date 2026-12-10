@@ -1,0 +1,258 @@
+import Anthropic from '@anthropic-ai/sdk';
+
+export class AiError extends Error {
+  name = 'AiError';
+}
+
+interface Ask {
+  apiKey: string;
+  model: string;
+  system: string;
+  prompt: string;
+  /** JSON schema: when given, the reply is parsed JSON matching it. */
+  schema?: Record<string, unknown>;
+  effort?: 'low' | 'medium' | 'high';
+  signal?: AbortSignal;
+}
+
+/** One request to Claude from the browser, using the reader's own key. */
+export async function askClaude<T = string>(a: Ask): Promise<T> {
+  if (!a.apiKey) throw new AiError('Add your Claude API key in Settings to use this.');
+  const client = new Anthropic({ apiKey: a.apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
+  const withFallback = a.model !== 'claude-haiku-5-5';
+  try {
+    const response = await client.beta.messages.create(
+      {
+        model: a.model,
+        max_tokens: 16000,
+        thinking: { type: 'adaptive' },
+        output_config: {
+          effort: a.effort ?? 'medium',
+          ...(a.schema ? { format: { type: 'json_schema' as const, schema: a.schema } } : {}),
+        },
+        ...(withFallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
+        system: a.system,
+        messages: [{ role: 'user', content: a.prompt }],
+      },
+      { signal: a.signal },
+    );
+    if (response.stop_reason === 'refusal') throw new AiError('Claude declined this request. Try a different model in Settings.');
+    if (response.stop_reason === 'max_tokens') throw new AiError('The answer was too long and got cut off. Try a shorter passage.');
+    const text = response.content
+      .filter((b): b is Extract<typeof b, { type: 'text' }> => b.type === 'text')
+      .map((b) => b.text)
+      .join('')
+      .trim();
+    if (!text) throw new AiError('The answer came back empty. Try again.');
+    if (a.schema) {
+      try {
+        return JSON.parse(text) as T;
+      } catch {
+        throw new AiError('The answer came back in an unexpected shape. Try again.');
+      }
+    }
+    return text as T;
+  } catch (e) {
+    if (e instanceof AiError) throw e;
+    if (e instanceof Anthropic.AuthenticationError) throw new AiError('Your API key was rejected. Check it in Settings.');
+    if (e instanceof Anthropic.PermissionDeniedError) throw new AiError('Your API key isn’t allowed to use this model. Pick another model in Settings.');
+    if (e instanceof Anthropic.RateLimitError) throw new AiError('Too many requests right now. Wait a minute and try again.');
+    if (e instanceof Anthropic.BadRequestError) throw new AiError(`The request was refused: ${e.message}`);
+    if (e instanceof Anthropic.APIConnectionError) throw new AiError('Couldn’t reach the Claude API. Check your connection.');
+    if (e instanceof Anthropic.APIError) throw new AiError(`The Claude API returned an error: ${e.message}`);
+    throw e;
+  }
+}
+
+const esc = (s: string) => s.replace(/"/g, "'");
+
+/** Wrap text with the book and chapter it comes from. */
+export function framed(book: { title: string; author?: string }, chapter: string, text: string): string {
+  return `<book title="${esc(book.title)}"${book.author ? ` author="${esc(book.author)}"` : ''}>\n<chapter title="${esc(chapter)}">\n${text}\n</chapter>\n</book>`;
+}
+
+const READER = `The reader is often a university English literature student working through a set text, sometimes a professional reading for work. Write plainly, in British English, without preamble. Never invent anything that isn't in the text you are given or that you aren't confident of.`;
+
+// ---- Main-app features -------------------------------------------------
+
+export function summarize(k: Keys, book: BookRef, chapter: string, text: string, signal?: AbortSignal) {
+  return askClaude<string>({
+    ...k,
+    signal,
+    system: `You write chapter summaries. ${READER}\n\nWrite exactly five sentences of plain prose, no heading or list. Cover what happens or is argued, the people involved, and why the chapter matters to the whole work: turning points, shifts in a character, recurring images or themes, or the key claim and evidence for non-fiction. Use names as the text does.`,
+    prompt: `${framed(book, chapter, text)}\n\nSummarise this chapter in exactly five sentences.`,
+  });
+}
+
+export interface Tracker {
+  characters: { name: string; note: string }[];
+  motifs: { motif: string; note: string }[];
+}
+
+export function trackChapter(k: Keys, book: BookRef, chapter: string, text: string, signal?: AbortSignal) {
+  return askClaude<Tracker>({
+    ...k,
+    signal,
+    system: `You keep a character and theme tracker for a book. ${READER}`,
+    prompt: `${framed(book, chapter, text)}\n\nList the characters (or, for non-fiction, the people and groups) who appear or are discussed in this chapter, each with one short sentence on what they do or how they are presented here. Then list up to six recurring motifs, images or themes in this chapter, each with one short sentence on how it shows up. Most important first.`,
+    schema: {
+      type: 'object',
+      properties: {
+        characters: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, note: { type: 'string' } }, required: ['name', 'note'], additionalProperties: false } },
+        motifs: { type: 'array', items: { type: 'object', properties: { motif: { type: 'string' }, note: { type: 'string' } }, required: ['motif', 'note'], additionalProperties: false } },
+      },
+      required: ['characters', 'motifs'],
+      additionalProperties: false,
+    },
+  });
+}
+
+export interface QuizQuestion {
+  question: string;
+  options: string[];
+  answer: number;
+  explanation: string;
+}
+
+export async function quizChapter(k: Keys, book: BookRef, chapter: string, text: string, signal?: AbortSignal) {
+  const r = await askClaude<{ questions: QuizQuestion[] }>({
+    ...k,
+    signal,
+    system: `You write short comprehension checks. ${READER}`,
+    prompt: `${framed(book, chapter, text)}\n\nWrite three multiple-choice questions that check whether someone actually took in this chapter: one on what happens, one on a character's motive or an argument's reasoning, and one on a significant detail, image or line. Each has four options with exactly one correct; wrong options must be plausible to someone who skimmed. "answer" is the index (0 to 3) of the correct option. The explanation is one sentence saying where in the chapter the answer comes from.`,
+    schema: {
+      type: 'object',
+      properties: {
+        questions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              question: { type: 'string' },
+              options: { type: 'array', items: { type: 'string' } },
+              answer: { type: 'integer' },
+              explanation: { type: 'string' },
+            },
+            required: ['question', 'options', 'answer', 'explanation'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['questions'],
+      additionalProperties: false,
+    },
+  });
+  return r.questions.filter((q) => q.options.length >= 2 && q.answer >= 0 && q.answer < q.options.length).slice(0, 3);
+}
+
+// ---- Study page --------------------------------------------------------
+
+export interface Keys {
+  apiKey: string;
+  model: string;
+}
+export interface BookRef {
+  title: string;
+  author?: string;
+}
+
+const note = (s: Record<string, unknown>) => ({ type: 'object', properties: s, required: Object.keys(s), additionalProperties: false });
+const list = (item: Record<string, unknown>) => ({ type: 'array', items: note(item) });
+const str = { type: 'string' };
+
+export interface CloseReading {
+  overview: string;
+  notes: { device: string; quote: string; comment: string }[];
+  metre: string;
+}
+
+export function closeReading(k: Keys, book: BookRef, chapter: string, passage: string, signal?: AbortSignal) {
+  return askClaude<CloseReading>({
+    ...k,
+    signal,
+    effort: 'high',
+    system: `You are a patient literature tutor giving close-reading notes. ${READER}`,
+    prompt: `${framed(book, chapter, passage)}\n\nGive close-reading notes on this passage. "overview" is two or three sentences on what the passage does. "notes" picks out the most telling features (imagery, figurative language, sound, syntax, rhetorical devices, tone, narrative voice), each naming the device, quoting the exact words briefly, and saying in one or two sentences what effect it has. "metre" describes the metre and rhythm if it is verse (with any significant variations), or the prose rhythm and sentence shape if it is prose.`,
+    schema: note({ overview: str, notes: list({ device: str, quote: str, comment: str }), metre: str }),
+  });
+}
+
+export interface Gloss {
+  term: string;
+  meaning: string;
+}
+
+export async function glossary(k: Keys, book: BookRef, chapter: string, passage: string, signal?: AbortSignal) {
+  const r = await askClaude<{ terms: Gloss[] }>({
+    ...k,
+    signal,
+    effort: 'low',
+    system: `You write footnote glosses for readers of older or unusual texts. ${READER}`,
+    prompt: `${framed(book, chapter, passage)}\n\nList the words and phrases in this passage that a modern reader might not know or might misread: archaic or dialect words, words whose meaning has shifted, epithets, names of people, places and gods, technical terms. For each, give the term exactly as it appears and a gloss of one short sentence that fits this context. Skip ordinary words. Order them as they appear.`,
+    schema: note({ terms: list({ term: str, meaning: str }) }),
+  });
+  return r.terms;
+}
+
+export interface Allusion {
+  quote: string;
+  source: string;
+  explanation: string;
+}
+
+export async function allusions(k: Keys, book: BookRef, chapter: string, passage: string, signal?: AbortSignal) {
+  const r = await askClaude<{ allusions: Allusion[] }>({
+    ...k,
+    signal,
+    system: `You annotate literary allusions. ${READER}`,
+    prompt: `${framed(book, chapter, passage)}\n\nFind the allusions in this passage: biblical, classical, mythological, literary, historical and cultural references, including echoes of other works. For each, quote the words briefly, name the source, and explain in one or two sentences what is being referred to and why it matters here. Only include references you are confident of; an empty list is fine.`,
+    schema: note({ allusions: list({ quote: str, source: str, explanation: str }) }),
+  });
+  return r.allusions;
+}
+
+export interface ContextCard {
+  author: string;
+  period: string;
+  reception: string;
+  schools: { school: string; angle: string }[];
+}
+
+export function contextCard(k: Keys, book: BookRef, opening: string, signal?: AbortSignal) {
+  return askClaude<ContextCard>({
+    ...k,
+    signal,
+    system: `You write concise critical context notes for students. ${READER}`,
+    prompt: `${framed(book, 'Opening', opening)}\n\nWrite critical context for this book (the opening is included so you can identify it; if it's a translation, cover both the original work and the translator). "author": three or four sentences on the author and why the work was written. "period": three or four sentences on the historical and literary period. "reception": two or three sentences on how the work was received and its standing now. "schools": three to five critical approaches that are especially productive for this work (for example feminist, postcolonial, psychoanalytic, historicist, ecocritical, narratological), each with one or two sentences on the angle it opens up. If you don't recognise the work, say so plainly in "author" and keep the rest general.`,
+    schema: note({ author: str, period: str, reception: str, schools: list({ school: str, angle: str }) }),
+  });
+}
+
+export interface SeminarBrief {
+  brief: string;
+  questions: string[];
+  passages: { quote: string; why: string }[];
+}
+
+export function seminarPrep(k: Keys, book: BookRef, chapter: string, text: string, signal?: AbortSignal) {
+  return askClaude<SeminarBrief>({
+    ...k,
+    signal,
+    effort: 'high',
+    system: `You help students prepare for literature seminars. ${READER}`,
+    prompt: `${framed(book, chapter, text)}\n\nPrepare a seminar brief for this chapter. "brief" is a one-page overview (about 300 words, in short paragraphs separated by blank lines) covering what happens, the key ideas and tensions, and how the chapter connects to the wider work. "questions" are six open discussion questions that would start a good argument, not ones with a single right answer. "passages" are three short passages from the chapter worth bringing to the seminar, each quoted exactly with one sentence on why.`,
+    schema: note({ brief: str, questions: { type: 'array', items: str }, passages: list({ quote: str, why: str }) }),
+  });
+}
+
+export async function scanMetre(k: Keys, book: BookRef, chapter: string, lines: string[], signal?: AbortSignal) {
+  const r = await askClaude<{ lines: { marked: string; note: string }[]; summary: string }>({
+    ...k,
+    signal,
+    effort: 'high',
+    system: `You scan English verse for students. ${READER}`,
+    prompt: `${framed(book, chapter, lines.join('\n'))}\n\nScan each line. For "marked", rewrite the line exactly, with every stressed syllable in CAPITALS and the rest in lower case, and a | between feet. "note" is a few words on the line's metre and any variation (for example "iambic pentameter, trochaic opening" or "feminine ending"), or an empty string if it is regular. "summary" is two sentences on the overall metre and its effect. Return one entry per input line, in order.`,
+    schema: note({ lines: list({ marked: str, note: str }), summary: str }),
+  });
+  return r;
+}

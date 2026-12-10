@@ -1753,3 +1753,25 @@ button {
     animation-duration: 0.01ms !important;
   }
 }
+
+.field--inline {
+  width: auto;
+  padding: 0.25rem 0.5rem;
+  font-size: var(--t-1);
+}
+
+.tag {
+  display: inline-block;
+  margin: 0 0.3rem 0.2rem 0;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  font-size: 0.75rem;
+  font-style: italic;
+  color: var(--soft);
+  background: color-mix(in srgb, var(--paper) 60%, transparent);
+}
+
+.quote__tags {
+  margin-left: 0.4rem;
+}

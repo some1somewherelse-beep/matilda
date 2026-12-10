@@ -1,0 +1,127 @@
+import type { BookMeta, Progress, Quote, Settings, StoredBook } from './types';
+import { allProgress, listBooks, listQuotes, loadBook, saveBook, saveProgress } from './storage';
+import { set } from 'idb-keyval';
+
+/** "Homer, The Odyssey, Book 1: The Boy and the Goddess, p. 102" */
+export function citation(q: Quote, style: 'plain' | 'md' = 'plain'): string {
+  const title = style === 'md' ? `*${q.bookTitle}*` : q.bookTitle;
+  return [q.author, title, q.chapterTitle, q.page ? `p. ${q.page}` : ''].filter(Boolean).join(', ');
+}
+
+function groupByBook(quotes: Quote[]): Quote[][] {
+  const m = new Map<string, Quote[]>();
+  // Oldest first within a book reads in book order more often than not.
+  for (const q of [...quotes].reverse()) {
+    if (!m.has(q.bookId)) m.set(q.bookId, []);
+    m.get(q.bookId)!.push(q);
+  }
+  return [...m.values()];
+}
+
+export function quotesMarkdown(quotes: Quote[]): string {
+  const parts = ['# Quotations', ''];
+  for (const group of groupByBook(quotes)) {
+    const first = group[0];
+    parts.push(`## ${first.author ? first.author + ', ' : ''}*${first.bookTitle}*`, '');
+    for (const q of group) {
+      parts.push(`> ${q.text}`, '', `${q.chapterTitle}${q.page ? `, p. ${q.page}` : ''}${q.tags?.length ? `  \nTags: ${q.tags.join(', ')}` : ''}`, '');
+    }
+  }
+  return parts.join('\n');
+}
+
+export async function quotesDocx(quotes: Quote[]): Promise<Blob> {
+  const { Document, Packer, Paragraph, TextRun, HeadingLevel } = await import('docx');
+  const children = [new Paragraph({ text: 'Quotations', heading: HeadingLevel.TITLE })];
+  for (const group of groupByBook(quotes)) {
+    const first = group[0];
+    children.push(
+      new Paragraph({
+        heading: HeadingLevel.HEADING_1,
+        children: [new TextRun(first.author ? `${first.author}, ` : ''), new TextRun({ text: first.bookTitle, italics: true })],
+      }),
+    );
+    for (const q of group) {
+      children.push(
+        new Paragraph({
+          indent: { left: 720 },
+          spacing: { before: 200 },
+          children: [new TextRun(`“${q.text}”`)],
+        }),
+        new Paragraph({
+          indent: { left: 720 },
+          spacing: { after: 120 },
+          children: [
+            new TextRun({ text: `(${citation(q)})`, size: 20 }),
+            ...(q.tags?.length ? [new TextRun({ text: `   Tags: ${q.tags.join(', ')}`, size: 18, color: '777777' })] : []),
+          ],
+        }),
+      );
+    }
+  }
+  const doc = new Document({
+    styles: { default: { document: { run: { font: 'Calisto MT', size: 24 } } } },
+    sections: [{ children }],
+  });
+  return Packer.toBlob(doc);
+}
+
+export function download(blob: Blob, name: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---- Backup file: everything on this device, to move to another one ----
+
+interface Backup {
+  app: 'matilda';
+  version: 1;
+  exportedAt: number;
+  books: StoredBook[];
+  progress: Record<string, Progress>;
+  quotes: Quote[];
+  settings: Partial<Settings>;
+}
+
+export async function makeBackup(settings: Settings): Promise<Blob> {
+  const metas = await listBooks();
+  const books = (await Promise.all(metas.map((m) => loadBook(m.id)))).filter((b): b is StoredBook => !!b);
+  // The API key stays on this device.
+  const { apiKey: _omit, ...rest } = settings;
+  void _omit;
+  const data: Backup = { app: 'matilda', version: 1, exportedAt: Date.now(), books, progress: await allProgress(metas.map((m) => m.id)), quotes: await listQuotes(), settings: rest };
+  return new Blob([JSON.stringify(data)], { type: 'application/json' });
+}
+
+/** Merge a backup in: newer progress wins, quotes and books are added. */
+export async function restoreBackup(file: File): Promise<{ books: number; quotes: number; settings: Partial<Settings> }> {
+  let data: Backup;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    throw new Error('That file isn’t a Matilda backup.');
+  }
+  if (data?.app !== 'matilda' || !Array.isArray(data.books)) throw new Error('That file isn’t a Matilda backup.');
+  const existing = new Set((await listBooks()).map((b: BookMeta) => b.id));
+  const here = await allProgress(data.books.map((b) => b.id));
+  let added = 0;
+  for (const b of data.books) {
+    if (!existing.has(b.id)) {
+      await saveBook(b);
+      added++;
+    }
+    const theirs = data.progress[b.id];
+    const mine = here[b.id];
+    if (theirs && (!mine || theirs.updatedAt > mine.updatedAt)) await saveProgress(b.id, theirs);
+  }
+  const quotes = await listQuotes();
+  const ids = new Set(quotes.map((q) => q.id));
+  const newQuotes = (data.quotes ?? []).filter((q) => !ids.has(q.id));
+  await set('quotes', [...newQuotes, ...quotes].sort((a, b) => b.createdAt - a.createdAt));
+  return { books: added, quotes: newQuotes.length, settings: data.settings ?? {} };
+}

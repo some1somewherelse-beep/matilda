@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Settings } from '../lib/types';
 import { THEMES } from '../lib/themes';
 import { FONTS, loadFont } from '../lib/fonts';
@@ -11,10 +11,26 @@ interface Props {
   settings: Settings;
   update: (p: Partial<Settings>) => void;
   onClose: () => void;
+  onBackup: () => void;
+  onRestore: (f: File) => void;
+  canInstall: boolean;
+  onInstall: () => void;
 }
 
-export function SettingsPanel({ open, settings: s, update, onClose }: Props) {
+export function SettingsPanel({ open, settings: s, update, onClose, onBackup, onRestore, canInstall, onInstall }: Props) {
   const [showKey, setShowKey] = useState(false);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const restoreInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return;
+    const load = () => setVoices(speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)));
+    load();
+    speechSynthesis.addEventListener('voiceschanged', load);
+    return () => speechSynthesis.removeEventListener('voiceschanged', load);
+  }, []);
+  const standalone = typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches;
+  const ios = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
   // Load every font so each name can be shown in its own face.
   useEffect(() => {
@@ -110,6 +126,29 @@ export function SettingsPanel({ open, settings: s, update, onClose }: Props) {
           </section>
 
           <section>
+            <h3>Listen along</h3>
+            <Toggle
+              label="Read aloud while the words show"
+              hint="Uses your device’s voices. Speech tops out around 350 words a minute, so the reader slows to match."
+              checked={s.listen}
+              onChange={(listen) => update({ listen })}
+            />
+            {voices.length > 0 && (
+              <label className="stack">
+                <span>Voice</span>
+                <select className="field" value={s.voice} onChange={(e) => update({ voice: e.target.value })}>
+                  <option value="">Device default</option>
+                  {voices.map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI}>
+                      {v.name} ({v.lang})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </section>
+
+          <section>
             <h3>Theme</h3>
             <div className="themes">
               {THEMES.map((t) => (
@@ -178,7 +217,17 @@ export function SettingsPanel({ open, settings: s, update, onClose }: Props) {
           </section>
 
           <section>
-            <h3>Chapter summaries</h3>
+            <h3>Study tools</h3>
+            <Toggle
+              label="Show the study page"
+              hint="Close reading notes, glossary, allusions, metre, seminar prep, context cards, translation compare, quote tags and flashcards. Off by default to keep reading uncluttered."
+              checked={s.studyMode}
+              onChange={(studyMode) => update({ studyMode })}
+            />
+          </section>
+
+          <section>
+            <h3>Claude for summaries and study tools</h3>
             <label className="stack">
               <span>Claude API key</span>
               <span className="row">
@@ -197,6 +246,7 @@ export function SettingsPanel({ open, settings: s, update, onClose }: Props) {
               </span>
             </label>
             <p className="hint">
+              Chapter summaries, the character tracker, quizzes and the study tools use Claude.{' '}
               <a href="https://platform.claude.com/docs/en/get-api-key" target="_blank" rel="noreferrer">
                 How to get a key
               </a>
@@ -219,6 +269,53 @@ export function SettingsPanel({ open, settings: s, update, onClose }: Props) {
               </button>
             )}
           </section>
+          <section>
+            <h3>Your library</h3>
+            <p className="hint">
+              Books, progress and quotes are kept in this browser. Move them to another device with a backup file: download it here, then
+              restore it on the other device.
+            </p>
+            <div className="row">
+              <button className="btn" onClick={onBackup}>
+                <Icon name="download" /> Download a backup
+              </button>
+              <button className="btn btn--ghost" onClick={() => restoreInput.current?.click()}>
+                Restore from a backup
+              </button>
+              <input
+                ref={restoreInput}
+                type="file"
+                accept=".json,application/json"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) onRestore(f);
+                  e.target.value = '';
+                }}
+              />
+            </div>
+          </section>
+
+          {!standalone && (
+            <section>
+              <h3>Install Matilda</h3>
+              {canInstall ? (
+                <>
+                  <p className="hint">Add Matilda to your home screen or dock. It opens in its own window and works offline.</p>
+                  <button className="btn" onClick={onInstall}>
+                    Install as an app
+                  </button>
+                </>
+              ) : ios ? (
+                <p className="hint">In Safari, tap the Share button, then “Add to Home Screen”. Matilda then opens like an app and works offline.</p>
+              ) : (
+                <p className="hint">
+                  In Chrome or Edge, use the install icon in the address bar. In Safari on a Mac, choose File, then Add to Dock. Once installed,
+                  Matilda works offline.
+                </p>
+              )}
+            </section>
+          )}
         </div>
       </aside>
     </>

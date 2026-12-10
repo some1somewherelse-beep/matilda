@@ -104,15 +104,16 @@ export function cleanParas(paras: Para[], o: CleanOptions): Para[] {
     // Look at every line in the book at once so the "every five lines"
     // pattern is visible, then clean each paragraph's lines.
     const numbered = hasLineNumbers(out.flatMap((p) => p.text.split('\n')));
-    out = out.map((p) => ({
-      ...p,
-      text: p.text
-        .split('\n')
-        .map((l) => stripLineNumber(l, numbered))
-        .filter((l): l is string => l !== null)
-        .join('\n')
-        .trim(),
-    }));
+    out = out.map((p) => {
+      const lines = p.text.split('\n');
+      const keep = lines.map((l) => stripLineNumber(l, numbered));
+      const pages = p.linePages?.filter((_, i) => keep[i] !== null);
+      return {
+        ...p,
+        text: keep.filter((l): l is string => l !== null).join('\n').trim(),
+        linePages: pages,
+      };
+    });
   }
   return out.filter((p) => p.text.length > 0);
 }

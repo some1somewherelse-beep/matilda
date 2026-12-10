@@ -15,7 +15,7 @@ interface Line {
 }
 
 interface PagePara extends Para {
-  page: number;
+  pg: number;
   y: number;
 }
 
@@ -67,9 +67,9 @@ function pageParas(lines: Line[], page: number, bodySize: number): PagePara[] {
   const flush = () => {
     if (!block.length) return;
     const isHeading = block.length <= 2 && block[0].size > bodySize * 1.2 && block.map((l) => l.text).join(' ').length < 90;
-    if (isHeading) out.push({ text: block.map((l) => l.text).join(' '), heading: true, page, y: block[0].y });
-    else if (verseLike) out.push({ text: block.map((l) => l.text).join('\n'), verse: true, page, y: block[0].y });
-    else for (const p of parasFromLines(block.map((l) => l.text))) out.push({ ...p, page, y: block[0].y });
+    if (isHeading) out.push({ text: block.map((l) => l.text).join(' '), heading: true, pg: page, y: block[0].y });
+    else if (verseLike) out.push({ text: block.map((l) => l.text).join('\n'), verse: true, pg: page, y: block[0].y });
+    else for (const p of parasFromLines(block.map((l) => l.text))) out.push({ ...p, pg: page, y: block[0].y });
     block = [];
   };
   lines.forEach((l, i) => {
@@ -130,10 +130,14 @@ export async function parsePdf(data: ArrayBuffer, fallbackTitle: string, onProgr
     paras.push(...pp);
   });
 
+  // Printed page numbers (PDF page labels) when the file has them.
+  const labels = await doc.getPageLabels().catch(() => null);
+  for (const p of paras) p.page = labels?.[p.pg] || String(p.pg + 1);
+
   const title = info.Title?.trim() || fallbackTitle;
   const author = info.Author?.trim() || undefined;
   const chapters = await outlineChapters(doc, paras);
-  return { title, author, chapters: chapters ?? autoChapters(paras.map(({ text, verse, heading }) => ({ text, verse, heading })), title) };
+  return { title, author, chapters: chapters ?? autoChapters(paras.map(({ text, verse, heading, page }) => ({ text, verse, heading, page })), title) };
 }
 
 /** Use the PDF's bookmarks as chapters when it has them. */
@@ -161,7 +165,7 @@ async function outlineChapters(doc: pdfjs.PDFDocumentProxy, paras: PagePara[]): 
   starts.sort((a, b) => a.page - b.page || (b.y ?? 1e9) - (a.y ?? 1e9));
 
   const startIdx = starts.map((s) => {
-    const i = paras.findIndex((p) => p.page > s.page || (p.page === s.page && (s.y === null || p.y <= s.y + 2)));
+    const i = paras.findIndex((p) => p.pg > s.page || (p.pg === s.page && (s.y === null || p.y <= s.y + 2)));
     return i === -1 ? paras.length : i;
   });
   const chapters: Chapter[] = [];
@@ -171,5 +175,5 @@ async function outlineChapters(doc: pdfjs.PDFDocumentProxy, paras: PagePara[]): 
     const to = k + 1 < starts.length ? startIdx[k + 1] : paras.length;
     if (to > from) chapters.push({ title: s.title || `Section ${k + 1}`, paras: paras.slice(from, to) });
   });
-  return chapters.length >= 2 ? chapters.map((c) => ({ ...c, paras: c.paras.map(({ text, verse, heading }) => ({ text, verse, heading })) })) : null;
+  return chapters.length >= 2 ? chapters.map((c) => ({ ...c, paras: c.paras.map(({ text, verse, heading, page }) => ({ text, verse, heading, page })) })) : null;
 }

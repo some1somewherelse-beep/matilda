@@ -11,6 +11,7 @@ import { Library } from './components/Library';
 import { Reader } from './components/Reader';
 import { SettingsPanel } from './components/SettingsPanel';
 import { PasteDialog } from './components/PasteDialog';
+import { download, makeBackup, restoreBackup } from './lib/export';
 
 type View = { kind: 'library' } | { kind: 'reader'; book: StoredBook; index: number };
 
@@ -27,6 +28,29 @@ export default function App() {
   const [summaries, setSummaries] = useState<Record<number, string>>({});
   const [summaryBusy, setSummaryBusy] = useState<number | null>(null);
   const [summaryError, setSummaryError] = useState<{ chapter: number; message: string } | null>(null);
+
+  const [notice, setNotice] = useState('');
+  const installEvt = useRef<(Event & { prompt: () => Promise<void> }) | null>(null);
+  const [canInstall, setCanInstall] = useState(false);
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      installEvt.current = e as Event & { prompt: () => Promise<void> };
+      setCanInstall(true);
+    };
+    const onInstalled = () => setCanInstall(false);
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const t = window.setTimeout(() => setNotice(''), 4000);
+    return () => window.clearTimeout(t);
+  }, [notice]);
 
   const update = useCallback((p: Partial<Settings>) => setSettings((s) => ({ ...s, ...p })), []);
 
@@ -119,21 +143,19 @@ export default function App() {
       setSummaryError(null);
       try {
         const c = book.chapters[chapter];
-        const { summarizeChapter } = await import('./lib/summarize');
-        const text = await summarizeChapter({
-          apiKey: settings.apiKey,
-          model: settings.summaryModel,
-          bookTitle: book.title,
-          author: book.author,
-          chapterTitle: c.title,
-          text: c.paras.map((p) => p.text).join('\n\n'),
-          signal: abort.current.signal,
-        });
+        const { summarize } = await import('./lib/ai');
+        const text = await summarize(
+          { apiKey: settings.apiKey, model: settings.summaryModel },
+          book,
+          c.title,
+          c.paras.map((p) => p.text).join('\n\n'),
+          abort.current.signal,
+        );
         await saveSummary(book.id, chapter, text);
         setSummaries((s) => ({ ...s, [chapter]: text }));
       } catch (e) {
         if ((e as Error).name === 'AbortError') return;
-        setSummaryError({ chapter, message: (e as Error).name === 'SummaryError' ? (e as Error).message : `Something went wrong: ${(e as Error).message}` });
+        setSummaryError({ chapter, message: (e as Error).name === 'AiError' ? (e as Error).message : `Something went wrong: ${(e as Error).message}` });
       } finally {
         setSummaryBusy(null);
       }
@@ -197,7 +219,38 @@ export default function App() {
         />
       )}
 
-      <SettingsPanel open={settingsOpen} settings={settings} update={update} onClose={() => setSettingsOpen(false)} />
+      <SettingsPanel
+        open={settingsOpen}
+        settings={settings}
+        update={update}
+        onClose={() => setSettingsOpen(false)}
+        onBackup={async () => {
+          download(await makeBackup(settings), `matilda-backup-${new Date().toISOString().slice(0, 10)}.json`);
+          setNotice('Backup downloaded');
+        }}
+        onRestore={async (f) => {
+          try {
+            const r = await restoreBackup(f);
+            update(r.settings);
+            await refresh();
+            setNotice(`Restored ${r.books} book${r.books === 1 ? '' : 's'} and ${r.quotes} quote${r.quotes === 1 ? '' : 's'}`);
+          } catch (e) {
+            setNotice((e as Error).message);
+          }
+        }}
+        canInstall={canInstall}
+        onInstall={async () => {
+          await installEvt.current?.prompt();
+          installEvt.current = null;
+          setCanInstall(false);
+        }}
+      />
+
+      {notice && (
+        <div className="toast" role="status">
+          {notice}
+        </div>
+      )}
 
       {pasting && (
         <PasteDialog

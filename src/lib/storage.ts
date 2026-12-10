@@ -45,4 +45,18 @@ export const removeQuote = (id: string) => update<Quote[]>('quotes', (l = []) =>
 export const getSummary = (bookId: string, chapter: number) => get<string>(`summary:${bookId}:${chapter}`);
 export const saveSummary = (bookId: string, chapter: number, text: string) => set(`summary:${bookId}:${chapter}`, text);
 
+/** Cached AI results: kind of tool, book, and what it was about. */
+export const getAi = <T>(kind: string, bookId: string, scope: string | number) => get<T>(`ai:${kind}:${bookId}:${scope}`);
+export const saveAi = <T>(kind: string, bookId: string, scope: string | number, v: T) => set(`ai:${kind}:${bookId}:${scope}`, v);
+
+export async function updateQuote(id: string, patch: Partial<Quote>): Promise<void> {
+  await update<Quote[]>('quotes', (l = []) => l.map((q) => (q.id === id ? { ...q, ...patch } : q)));
+}
+
+export async function setDeadline(id: string, deadline?: string): Promise<void> {
+  await update<BookMeta[]>(LIB, (list = []) => list.map((b) => (b.id === id ? { ...b, deadline } : b)));
+}
+
+export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);

@@ -55,13 +55,16 @@ export function walkHtml(root: Element | Document, o: WalkOptions): Para[] {
   let buf = '';
   let heading = false;
   let verse = false;
+  let page: string | undefined;
+  let paraPage: string | undefined;
 
   const flush = () => {
     const text = buf.replace(/[ \t\r\f\v]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n').trim();
     if (text) {
       const multi = text.includes('\n');
-      paras.push({ text, heading: heading && text.length < 160 ? true : undefined, verse: verse || multi ? true : undefined });
+      paras.push({ text, heading: heading && text.length < 160 ? true : undefined, verse: verse || multi ? true : undefined, page: paraPage ?? page });
     }
+    paraPage = undefined;
     buf = '';
     heading = false;
     verse = false;
@@ -79,7 +82,12 @@ export function walkHtml(root: Element | Document, o: WalkOptions): Para[] {
     if (o.removeFootnoteMarkers && isFootnoteRef(el)) return;
     if (isFootnoteBody(el)) return;
     if (o.removeLineNumbers && isLineNumber(el)) return;
-    if (isPageNumber(el)) return;
+    if (isPageNumber(el)) {
+      const label = el.getAttribute('title') ?? el.getAttribute('aria-label') ?? el.textContent ?? '';
+      const m = label.match(/(\d+|[ivxlc]+)\s*$/i);
+      if (m) page = m[1];
+      return;
+    }
     if ((el as HTMLElement).hidden || el.getAttribute('aria-hidden') === 'true') return;
 
     const id = el.getAttribute('id');
@@ -95,6 +103,12 @@ export function walkHtml(root: Element | Document, o: WalkOptions): Para[] {
     const lineEl = /(^|\s)(line|l|verse-line|poem-line|stanza-line)(\s|$)/i.test(cls);
     const block = BLOCK.has(tag) && !lineEl;
     if (block) flush();
+    // Page markers: id="page_102", id="p102", id="pg102".
+    const pm = id?.match(/^(?:page|pg|p)[_-]?(\d+|[ivxlc]+)$/i);
+    if (pm) {
+      page = pm[1];
+      if (!buf.trim()) paraPage = page;
+    }
     if (/^H[1-6]$/.test(tag)) heading = true;
     if (tag === 'PRE' || /(^|\s)(poem|verse|stanza|line|poetry|lg)(\s|$)/i.test(cls)) verse = true;
     // <span class="line"> or <p class="line"> inside a poem is a verse line.
