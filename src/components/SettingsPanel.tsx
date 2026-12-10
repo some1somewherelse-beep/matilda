@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { SyncState } from '../hooks/useSync';
 import type { Settings } from '../lib/types';
 import { THEMES } from '../lib/themes';
 import { FONTS, loadFont } from '../lib/fonts';
@@ -15,9 +16,10 @@ interface Props {
   onRestore: (f: File) => void;
   canInstall: boolean;
   onInstall: () => void;
+  sync: SyncState;
 }
 
-export function SettingsPanel({ open, settings: s, update, onClose, onBackup, onRestore, canInstall, onInstall }: Props) {
+export function SettingsPanel({ open, settings: s, update, onClose, onBackup, onRestore, canInstall, onInstall, sync }: Props) {
   const [showKey, setShowKey] = useState(false);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const restoreInput = useRef<HTMLInputElement>(null);
@@ -269,6 +271,8 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
               </button>
             )}
           </section>
+          <SyncSection sync={sync} settings={s} update={update} />
+
           <section>
             <h3>Your library</h3>
             <p className="hint">
@@ -388,5 +392,65 @@ function Range({
       </span>
       <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
     </label>
+  );
+}
+
+function SyncSection({ sync, settings: s, update }: { sync: SyncState; settings: Settings; update: (p: Partial<Settings>) => void }) {
+  const [email, setEmail] = useState('');
+  const [own, setOwn] = useState(false);
+  return (
+    <section>
+      <h3>Sync across devices</h3>
+      {!sync.available ? (
+        <p className="hint">Sync isn’t switched on for this copy of Matilda yet. You can still move your library with a backup file below.</p>
+      ) : sync.email ? (
+        <>
+          <p className="hint">
+            Signed in as <strong>{sync.email}</strong>. Books, reading positions, quotes and summaries sync on their own.
+            {sync.lastSynced && <> Last synced at {new Date(sync.lastSynced).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.</>}
+          </p>
+          <div className="row">
+            <button className="btn" disabled={sync.busy} onClick={() => void sync.syncNow()}>
+              {sync.busy ? 'Syncing…' : 'Sync now'}
+            </button>
+            <button className="btn btn--ghost" onClick={() => void sync.signOut()}>
+              Sign out
+            </button>
+          </div>
+        </>
+      ) : sync.linkSentTo ? (
+        <p className="hint">
+          We’ve emailed a sign-in link to <strong>{sync.linkSentTo}</strong>. Open it on this device and Matilda will start syncing.
+        </p>
+      ) : (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (email.trim()) void sync.sendLink(email.trim());
+          }}
+        >
+          <p className="hint">Sign in with the same email on each device. No password: we email you a link.</p>
+          <input className="field" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button className="btn" type="submit" disabled={!email.trim()}>
+            Email me a sign-in link
+          </button>
+        </form>
+      )}
+      {sync.error && <p className="hint hint--error">{sync.error}</p>}
+      {!sync.builtIn && (
+        <details className="advanced" open={own || undefined} onToggle={(e) => setOwn((e.target as HTMLDetailsElement).open)}>
+          <summary>Use your own Supabase project</summary>
+          <label className="stack">
+            <span>Project URL</span>
+            <input className="field" placeholder="https://abcd.supabase.co" value={s.syncUrl} onChange={(e) => update({ syncUrl: e.target.value })} />
+          </label>
+          <label className="stack">
+            <span>Publishable key</span>
+            <input className="field" value={s.syncKey} onChange={(e) => update({ syncKey: e.target.value })} />
+          </label>
+        </details>
+      )}
+    </section>
   );
 }

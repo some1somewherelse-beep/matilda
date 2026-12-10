@@ -1775,3 +1775,25 @@ button {
 .quote__tags {
   margin-left: 0.4rem;
 }
+
+/* Settings: sync */
+.hint--error {
+  color: #a3283a;
+}
+:root[data-dark='true'] .hint--error {
+  color: #f08a8a;
+}
+.advanced {
+  margin-top: 0.9rem;
+  font-size: 0.92rem;
+}
+.advanced summary {
+  cursor: pointer;
+  color: var(--soft);
+}
+.advanced[open] summary {
+  margin-bottom: 0.6rem;
+}
+.advanced .stack + .stack {
+  margin-top: 0.6rem;
+}

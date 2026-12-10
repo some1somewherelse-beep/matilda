@@ -12,6 +12,7 @@ import { Reader } from './components/Reader';
 import { SettingsPanel } from './components/SettingsPanel';
 import { PasteDialog } from './components/PasteDialog';
 import { download, makeBackup, restoreBackup } from './lib/export';
+import { useSync } from './hooks/useSync';
 
 type View = { kind: 'library' } | { kind: 'reader'; book: StoredBook; index: number };
 
@@ -66,6 +67,8 @@ export default function App() {
     setProgress(await allProgress(list.map((b) => b.id)));
     setQuotes(await listQuotes());
   }, []);
+
+  const sync = useSync(settings, () => void refresh());
 
   useEffect(() => {
     void refresh();
@@ -239,6 +242,7 @@ export default function App() {
           }
         }}
         canInstall={canInstall}
+        sync={sync}
         onInstall={async () => {
           await installEvt.current?.prompt();
           installEvt.current = null;

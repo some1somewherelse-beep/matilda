@@ -26,6 +26,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx tsc -b && npx vite build --base=/${{ github.event.repository.name }}/
+        env:
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

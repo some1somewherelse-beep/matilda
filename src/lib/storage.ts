@@ -9,6 +9,7 @@ export async function saveBook(book: StoredBook): Promise<void> {
   const { chapters, ...meta } = book;
   await set(`book:${book.id}`, chapters);
   await update<BookMeta[]>(LIB, (list = []) => [meta, ...list.filter((b) => b.id !== book.id)]);
+  changed();
 }
 
 export async function loadBook(id: string): Promise<StoredBook | null> {
@@ -22,12 +23,14 @@ export async function touchBook(id: string): Promise<void> {
 }
 
 export async function renameBook(id: string, title: string, author?: string): Promise<void> {
-  await update<BookMeta[]>(LIB, (list = []) => list.map((b) => (b.id === id ? { ...b, title, author } : b)));
+  changedSoon();
+  await update<BookMeta[]>(LIB, (list = []) => list.map((b) => (b.id === id ? { ...b, title, author, updatedAt: Date.now() } : b)));
 }
 
 export async function deleteBook(id: string): Promise<void> {
   await update<BookMeta[]>(LIB, (list = []) => list.filter((b) => b.id !== id));
   await Promise.all([del(`book:${id}`), del(`progress:${id}`)]);
+  await tombstone(`book:${id}`);
 }
 
 export const getProgress = async (id: string): Promise<Progress | undefined> => get<Progress>(`progress:${id}`);
@@ -39,8 +42,14 @@ export async function allProgress(ids: string[]): Promise<Record<string, Progres
 }
 
 export const listQuotes = async (): Promise<Quote[]> => (await get<Quote[]>('quotes')) ?? [];
-export const addQuote = (q: Quote) => update<Quote[]>('quotes', (l = []) => [q, ...l]);
-export const removeQuote = (id: string) => update<Quote[]>('quotes', (l = []) => l.filter((q) => q.id !== id));
+export const addQuote = async (q: Quote) => {
+  await update<Quote[]>('quotes', (l = []) => [q, ...l]);
+  changed();
+};
+export const removeQuote = async (id: string) => {
+  await update<Quote[]>('quotes', (l = []) => l.filter((q) => q.id !== id));
+  await tombstone(`quote:${id}`);
+};
 
 export const getSummary = (bookId: string, chapter: number) => get<string>(`summary:${bookId}:${chapter}`);
 export const saveSummary = (bookId: string, chapter: number, text: string) => set(`summary:${bookId}:${chapter}`, text);
@@ -50,13 +59,44 @@ export const getAi = <T>(kind: string, bookId: string, scope: string | number) =
 export const saveAi = <T>(kind: string, bookId: string, scope: string | number, v: T) => set(`ai:${kind}:${bookId}:${scope}`, v);
 
 export async function updateQuote(id: string, patch: Partial<Quote>): Promise<void> {
-  await update<Quote[]>('quotes', (l = []) => l.map((q) => (q.id === id ? { ...q, ...patch } : q)));
+  changedSoon();
+  await update<Quote[]>('quotes', (l = []) => l.map((q) => (q.id === id ? { ...q, ...patch, updatedAt: Date.now() } : q)));
 }
 
 export async function setDeadline(id: string, deadline?: string): Promise<void> {
-  await update<BookMeta[]>(LIB, (list = []) => list.map((b) => (b.id === id ? { ...b, deadline } : b)));
+  changedSoon();
+  await update<BookMeta[]>(LIB, (list = []) => list.map((b) => (b.id === id ? { ...b, deadline, updatedAt: Date.now() } : b)));
 }
 
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+/* ---- Sync bookkeeping ---- */
+
+/** Deleted items, remembered so other devices delete them too. */
+export const listTombstones = async () => (await get<Record<string, number>>('tombstones')) ?? {};
+async function tombstone(key: string) {
+  await update<Record<string, number>>('tombstones', (t = {}) => ({ ...t, [key]: Date.now() }));
+  changed();
+}
+export const forgetTombstone = (key: string) => update<Record<string, number>>('tombstones', (t = {}) => {
+  const { [key]: _gone, ...rest } = t;
+  void _gone;
+  return rest;
+});
+
+const listeners = new Set<() => void>();
+/** Called whenever something worth syncing changes on this device. */
+export const onLocalChange = (fn: () => void) => {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+};
+function changed() {
+  listeners.forEach((fn) => fn());
+}
+function changedSoon() {
+  setTimeout(changed, 50);
+}
+
+export { set as rawSet, get as rawGet };

@@ -33,6 +33,8 @@ export interface BookMeta {
   lastOpened?: number;
   /** Reading plan: finish by this date (YYYY-MM-DD). */
   deadline?: string;
+  /** When the title, author or plan last changed (for sync). */
+  updatedAt?: number;
 }
 
 export interface StoredBook extends BookMeta {
@@ -60,6 +62,8 @@ export interface Quote {
   tags?: string[];
   /** Spaced repetition state for flashcards. */
   review?: { due: number; interval: number; ease: number };
+  /** When tags or review state last changed (for sync). */
+  updatedAt?: number;
 }
 
 /** Punctuation weight that ends a token, used for natural pauses. */
@@ -94,6 +98,9 @@ export interface Settings {
   removeFootnoteMarkers: boolean;
   apiKey: string;
   summaryModel: string;
+  /** Your own Supabase project, if the site wasn't built with one. */
+  syncUrl: string;
+  syncKey: string;
   studyMode: boolean;
   listen: boolean;
   voice: string;
