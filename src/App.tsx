@@ -1,0 +1,218 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { BookMeta, Progress, Quote, Settings, StoredBook } from './lib/types';
+import { loadSettings, saveSettings } from './lib/settings';
+import { applyTheme, themeById } from './lib/themes';
+import { applyFont, fontById } from './lib/fonts';
+import { allProgress, deleteBook, getProgress, getSummary, listBooks, listQuotes, loadBook, removeQuote, renameBook, saveBook, saveSummary, touchBook, uid } from './lib/storage';
+import { finalize, importFile, textBook } from './lib/importers';
+import { tokenize } from './lib/rsvp';
+import { SAMPLE_TEXT, SAMPLE_TITLE } from './lib/sample';
+import { Library } from './components/Library';
+import { Reader } from './components/Reader';
+import { SettingsPanel } from './components/SettingsPanel';
+import { PasteDialog } from './components/PasteDialog';
+
+type View = { kind: 'library' } | { kind: 'reader'; book: StoredBook; index: number };
+
+export default function App() {
+  const [settings, setSettings] = useState<Settings>(loadSettings);
+  const [view, setView] = useState<View>({ kind: 'library' });
+  const [books, setBooks] = useState<BookMeta[]>([]);
+  const [progress, setProgress] = useState<Record<string, Progress>>({});
+  const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [importing, setImporting] = useState<{ name: string; pct: number } | null>(null);
+  const [error, setError] = useState('');
+  const [summaries, setSummaries] = useState<Record<number, string>>({});
+  const [summaryBusy, setSummaryBusy] = useState<number | null>(null);
+  const [summaryError, setSummaryError] = useState<{ chapter: number; message: string } | null>(null);
+
+  const update = useCallback((p: Partial<Settings>) => setSettings((s) => ({ ...s, ...p })), []);
+
+  useEffect(() => {
+    saveSettings(settings);
+    applyTheme(themeById(settings.theme));
+    applyFont(fontById(settings.font));
+  }, [settings]);
+
+  const refresh = useCallback(async () => {
+    const list = await listBooks();
+    setBooks(list);
+    setProgress(await allProgress(list.map((b) => b.id)));
+    setQuotes(await listQuotes());
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    // Ask the browser to keep the library even when storage runs low.
+    void navigator.storage?.persist?.().catch(() => {});
+  }, [refresh]);
+
+  const addBook = useCallback(
+    async (parsed: Awaited<ReturnType<typeof importFile>>) => {
+      const book: StoredBook = {
+        id: uid(),
+        title: parsed.title,
+        author: parsed.author,
+        format: parsed.format,
+        addedAt: Date.now(),
+        wordCount: parsed.wordCount,
+        chapterCount: parsed.chapters.length,
+        hue: Math.floor(Math.random() * 6),
+        chapters: parsed.chapters,
+      };
+      await saveBook(book);
+      return book;
+    },
+    [],
+  );
+
+  const onImport = useCallback(
+    async (files: FileList | File[]) => {
+      setError('');
+      for (const file of Array.from(files)) {
+        setImporting({ name: file.name, pct: 0 });
+        try {
+          const parsed = await importFile(file, settings, (pct) => setImporting({ name: file.name, pct }));
+          await addBook(parsed);
+        } catch (e) {
+          setError(`Couldn’t add ${file.name}. ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+      setImporting(null);
+      await refresh();
+    },
+    [settings, addBook, refresh],
+  );
+
+  const openBook = useCallback(async (id: string, chapter?: number) => {
+    const book = await loadBook(id);
+    if (!book) return;
+    let index = (await getProgress(id))?.index ?? 0;
+    if (chapter !== undefined) index = tokenize(book.chapters.slice(0, chapter)).tokens.length;
+    await touchBook(id);
+    const cached: Record<number, string> = {};
+    await Promise.all(
+      book.chapters.map(async (_, i) => {
+        const s = await getSummary(id, i);
+        if (s) cached[i] = s;
+      }),
+    );
+    setSummaries(cached);
+    setSummaryError(null);
+    setView({ kind: 'reader', book, index });
+  }, []);
+
+  const abort = useRef<AbortController | null>(null);
+  const summarise = useCallback(
+    async (chapter: number) => {
+      if (view.kind !== 'reader') return;
+      if (!settings.apiKey) {
+        setSettingsOpen(true);
+        return;
+      }
+      const { book } = view;
+      abort.current?.abort();
+      abort.current = new AbortController();
+      setSummaryBusy(chapter);
+      setSummaryError(null);
+      try {
+        const c = book.chapters[chapter];
+        const { summarizeChapter } = await import('./lib/summarize');
+        const text = await summarizeChapter({
+          apiKey: settings.apiKey,
+          model: settings.summaryModel,
+          bookTitle: book.title,
+          author: book.author,
+          chapterTitle: c.title,
+          text: c.paras.map((p) => p.text).join('\n\n'),
+          signal: abort.current.signal,
+        });
+        await saveSummary(book.id, chapter, text);
+        setSummaries((s) => ({ ...s, [chapter]: text }));
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return;
+        setSummaryError({ chapter, message: (e as Error).name === 'SummaryError' ? (e as Error).message : `Something went wrong: ${(e as Error).message}` });
+      } finally {
+        setSummaryBusy(null);
+      }
+    },
+    [view, settings.apiKey, settings.summaryModel],
+  );
+
+  const exitReader = useCallback(async () => {
+    abort.current?.abort();
+    setView({ kind: 'library' });
+    // Give the reader a moment to save its final position.
+    window.setTimeout(() => void refresh(), 150);
+  }, [refresh]);
+
+  return (
+    <>
+      {view.kind === 'library' ? (
+        <Library
+          books={books}
+          progress={progress}
+          quotes={quotes}
+          settings={settings}
+          importing={importing}
+          error={error}
+          onImport={onImport}
+          onPaste={() => setPasting(true)}
+          onSample={async () => {
+            const b = await addBook(finalize(textBook(SAMPLE_TEXT, SAMPLE_TITLE), 'txt', settings));
+            await refresh();
+            void openBook(b.id);
+          }}
+          onOpen={openBook}
+          onDelete={async (id) => {
+            await deleteBook(id);
+            await refresh();
+          }}
+          onRename={async (id, title, author) => {
+            await renameBook(id, title, author);
+            await refresh();
+          }}
+          onRemoveQuote={async (id) => {
+            await removeQuote(id);
+            setQuotes(await listQuotes());
+          }}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onDismissError={() => setError('')}
+        />
+      ) : (
+        <Reader
+          key={view.book.id}
+          book={view.book}
+          initialIndex={view.index}
+          settings={settings}
+          update={update}
+          onExit={exitReader}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onSummarise={summarise}
+          summaryFor={(c) => summaries[c]}
+          summaryBusy={summaryBusy}
+          summaryError={summaryError}
+        />
+      )}
+
+      <SettingsPanel open={settingsOpen} settings={settings} update={update} onClose={() => setSettingsOpen(false)} />
+
+      {pasting && (
+        <PasteDialog
+          onClose={() => setPasting(false)}
+          onSave={async (title, text) => {
+            setPasting(false);
+            try {
+              await addBook(finalize(textBook(text, title), 'txt', settings));
+            } catch (e) {
+              setError((e as Error).message);
+            }
+            await refresh();
+          }}
+        />
+      )}
+    </>
+  );
+}

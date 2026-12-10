@@ -1,0 +1,182 @@
+import JSZip from 'jszip';
+import type { Chapter, ParsedBook, Para } from '../types';
+import { cleanParas, normalizeChars, type CleanOptions } from '../clean';
+import { parseHtmlString, walkHtml } from './html';
+import { autoChapters, chaptersFromHeadings, parasFromText, wordCount } from './structure';
+
+export const ACCEPT = '.pdf,.epub,.docx,.txt,.text,.md,.markdown,.html,.htm,.xhtml,.rtf,.odt,.fb2,.json';
+export const FORMATS_LABEL = 'PDF, EPUB, Word, text, Markdown, web pages, RTF, OpenDocument and FB2';
+
+const titleFromName = (name: string) =>
+  name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Untitled';
+
+function htmlBook(html: string, name: string, o: CleanOptions): ParsedBook {
+  const doc = parseHtmlString(html);
+  const paras = walkHtml(doc, o);
+  const title = doc.querySelector('title')?.textContent?.trim() || doc.querySelector('h1')?.textContent?.trim() || titleFromName(name);
+  // Use the highest heading level that appears more than once as chapters.
+  const levels = ['h1', 'h2', 'h3'].map((h) => doc.getElementsByTagName(h).length);
+  const lvl = levels.findIndex((n) => n >= 2);
+  if (lvl >= 0) {
+    const chapterHeads = new Set(Array.from(doc.getElementsByTagName(`h${lvl + 1}`)).map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()));
+    const marked = paras.map((p) => ({ ...p, heading: p.heading && chapterHeads.has(p.text.replace(/\s+/g, ' ')) ? true : undefined }));
+    return { title, chapters: chaptersFromHeadings(marked, 'Opening') };
+  }
+  return { title, chapters: autoChapters(paras, title) };
+}
+
+function markdownBook(text: string, name: string): ParsedBook {
+  const paras: Para[] = [];
+  const title = text.match(/^#\s+(.+)$/m)?.[1]?.trim() ?? titleFromName(name);
+  const body = text.replace(/```[\s\S]*?```/g, '');
+  for (const block of body.split(/\n\s*\n/)) {
+    const t = block.trim();
+    if (!t) continue;
+    const h = t.match(/^(#{1,3})\s+(.+)$/);
+    if (h && !t.includes('\n')) {
+      paras.push({ text: h[2].replace(/[*_`]/g, ''), heading: h[1].length <= 2 ? true : undefined });
+      continue;
+    }
+    const plain = t
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/^\s*[-*+>]\s+/gm, '')
+      .replace(/^\s*\d+\.\s+/gm, '')
+      .replace(/[*_`~]+/g, '')
+      .replace(/\n/g, ' ');
+    if (plain.trim()) paras.push({ text: plain.trim() });
+  }
+  const chapters = paras.some((p) => p.heading) ? chaptersFromHeadings(paras, title) : autoChapters(paras, title);
+  return { title, chapters };
+}
+
+function rtfToText(rtf: string): string {
+  let s = rtf.replace(/\\par[d]?\b/g, '\n').replace(/\\line\b/g, '\n').replace(/\\tab\b/g, ' ');
+  s = s.replace(/\\'([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  s = s.replace(/\\u(-?\d+)\??/g, (_, n) => String.fromCharCode((Number(n) + 65536) % 65536));
+  // Drop destination groups (fonts, colours, metadata, pictures).
+  s = s.replace(/\{\\\*[^{}]*\}/g, '').replace(/\{\\(fonttbl|colortbl|stylesheet|info|pict)[\s\S]*?\}\s*\}/g, '');
+  s = s.replace(/\\[a-z]+-?\d* ?/gi, '').replace(/[{}]/g, '').replace(/\\([\\{}])/g, '$1');
+  return s;
+}
+
+function fb2Book(text: string, name: string): ParsedBook {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  const title = doc.querySelector('book-title')?.textContent?.trim() || titleFromName(name);
+  const a = doc.querySelector('title-info author');
+  const author = a ? [a.querySelector('first-name')?.textContent, a.querySelector('last-name')?.textContent].filter(Boolean).join(' ') : undefined;
+  const chapters: Chapter[] = [];
+  const body = doc.querySelector('body:not([name="notes"])') ?? doc.querySelector('body');
+  const sections = body ? Array.from(body.children).filter((e) => e.tagName === 'section') : [];
+  for (const sec of sections) {
+    const head = sec.querySelector(':scope > title')?.textContent?.replace(/\s+/g, ' ').trim() || `Chapter ${chapters.length + 1}`;
+    const paras: Para[] = [];
+    sec.querySelectorAll('p, stanza').forEach((el) => {
+      if (el.tagName === 'stanza') paras.push({ text: Array.from(el.querySelectorAll('v')).map((v) => v.textContent ?? '').join('\n'), verse: true });
+      else if (!el.closest('stanza')) paras.push({ text: el.textContent ?? '', heading: el.closest('title') ? true : undefined });
+    });
+    chapters.push({ title: head, paras });
+  }
+  return { title, author, chapters };
+}
+
+async function odtBook(data: ArrayBuffer, name: string): Promise<ParsedBook> {
+  const zip = await JSZip.loadAsync(data);
+  const xml = await zip.file('content.xml')?.async('string');
+  if (!xml) throw new Error('This OpenDocument file has no text content.');
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const paras: Para[] = [];
+  const all = doc.getElementsByTagName('*');
+  for (const el of Array.from(all)) {
+    if (el.localName === 'h' || (el.localName === 'p' && el.parentElement?.localName !== 'note-body')) {
+      const clone = el.cloneNode(true) as Element;
+      Array.from(clone.getElementsByTagName('*')).forEach((n) => {
+        if (n.localName === 'note') n.remove();
+        if (n.localName === 'line-break') n.replaceWith('\n');
+        if (n.localName === 's' || n.localName === 'tab') n.replaceWith(' ');
+      });
+      const text = clone.textContent ?? '';
+      if (text.trim()) paras.push({ text, heading: el.localName === 'h' ? true : undefined, verse: text.includes('\n') ? true : undefined });
+    }
+  }
+  const title = titleFromName(name);
+  return { title, chapters: paras.some((p) => p.heading) ? chaptersFromHeadings(paras, title) : autoChapters(paras, title) };
+}
+
+export interface ImportResult extends ParsedBook {
+  format: string;
+  wordCount: number;
+}
+
+export async function importFile(file: File, o: CleanOptions, onProgress?: (f: number) => void): Promise<ImportResult> {
+  const ext = (file.name.match(/\.([^.]+)$/)?.[1] ?? '').toLowerCase();
+  let book: ParsedBook;
+  switch (ext) {
+    case 'pdf': {
+      const { parsePdf } = await import('./pdf');
+      book = await parsePdf(await file.arrayBuffer(), titleFromName(file.name), onProgress);
+      break;
+    }
+    case 'epub': {
+      const { parseEpub } = await import('./epub');
+      book = await parseEpub(await file.arrayBuffer(), o);
+      break;
+    }
+    case 'docx': {
+      const mammoth = await import('mammoth');
+      const res = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+      book = htmlBook(res.value, file.name, o);
+      book.title = titleFromName(file.name);
+      break;
+    }
+    case 'html': case 'htm': case 'xhtml':
+      book = htmlBook(await file.text(), file.name, o);
+      break;
+    case 'md': case 'markdown':
+      book = markdownBook(await file.text(), file.name);
+      break;
+    case 'rtf': {
+      const text = rtfToText(await file.text());
+      book = { title: titleFromName(file.name), chapters: autoChapters(parasFromText(text), titleFromName(file.name)) };
+      break;
+    }
+    case 'odt':
+      book = await odtBook(await file.arrayBuffer(), file.name);
+      break;
+    case 'fb2':
+      book = fb2Book(await file.text(), file.name);
+      break;
+    case 'mobi': case 'azw': case 'azw3': case 'kfx':
+      throw new Error('Kindle files (MOBI, AZW) are locked to Kindle apps. Convert the book to EPUB with the free Calibre app, then import the EPUB.');
+    case 'doc':
+      throw new Error('Older Word .doc files can’t be read in the browser. Open it in Word or Google Docs and save it as .docx, then import that.');
+    case 'pages':
+      throw new Error('Pages files can’t be read in the browser. In Pages, choose File, Export To, Word or EPUB, then import that file.');
+    default: {
+      const text = await file.text();
+      if (/^\s*<(!doctype html|html)/i.test(text)) book = htmlBook(text, file.name, o);
+      else book = textBook(text, titleFromName(file.name));
+    }
+  }
+  return finalize(book, ext || 'txt', o);
+}
+
+export function textBook(text: string, title: string): ParsedBook {
+  const t = normalizeChars(text);
+  // Project Gutenberg wrappers: keep only the book itself.
+  const start = t.search(/\*\*\*\s*START OF (THE|THIS) PROJECT GUTENBERG[^\n]*\n/i);
+  const end = t.search(/\*\*\*\s*END OF (THE|THIS) PROJECT GUTENBERG/i);
+  let body = t;
+  if (start >= 0) body = t.slice(t.indexOf('\n', start) + 1, end > start ? end : undefined);
+  const gTitle = t.match(/^Title:\s*(.+)$/m)?.[1]?.trim();
+  return { title: gTitle || title, author: t.match(/^Author:\s*(.+)$/m)?.[1]?.trim(), chapters: autoChapters(parasFromText(body), gTitle || title) };
+}
+
+export function finalize(book: ParsedBook, format: string, o: CleanOptions): ImportResult {
+  const chapters = book.chapters
+    .map((c) => ({ title: normalizeChars(c.title).replace(/\s+/g, ' ').trim() || 'Untitled section', paras: cleanParas(c.paras, o) }))
+    .filter((c) => c.paras.length > 0);
+  if (!chapters.length) throw new Error('No readable text was found in this file.');
+  const wc = chapters.reduce((n, c) => n + wordCount(c.paras), 0);
+  return { ...book, title: normalizeChars(book.title).trim(), chapters, format, wordCount: wc };
+}

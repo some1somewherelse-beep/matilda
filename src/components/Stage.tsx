@@ -1,0 +1,98 @@
+import { memo } from 'react';
+import { splitAtPivot, type Tokenized } from '../lib/rsvp';
+
+interface Props {
+  book: Tokenized;
+  index: number;
+  end: number;
+  pivot: boolean;
+  guides: boolean;
+}
+
+/** The word (or chunk) on the page, with its pivot letter held at a fixed point. */
+export const Stage = memo(function Stage({ book, index, end, pivot, guides }: Props) {
+  const words = book.tokens.slice(index, end).map((t) => t.text);
+  const text = words.join(' ');
+  // For chunks, pivot on the longest word so the eye lands mid-phrase.
+  let left = '';
+  let mid = '';
+  let right = '';
+  if (words.length <= 1) {
+    [left, mid, right] = splitAtPivot(text);
+  } else {
+    const longest = words.reduce((a, w, i) => (w.length > words[a].length ? i : a), 0);
+    const [l, m, r] = splitAtPivot(words[longest]);
+    left = (longest > 0 ? words.slice(0, longest).join(' ') + ' ' : '') + l;
+    mid = m;
+    right = r + (longest < words.length - 1 ? ' ' + words.slice(longest + 1).join(' ') : '');
+  }
+  const size = text.length > 22 ? 'is-long' : text.length > 14 ? 'is-mid' : '';
+  return (
+    <div className={`stage ${guides ? 'stage--guides' : ''}`} aria-live="off">
+      {guides && <span className="stage__tick stage__tick--top" aria-hidden="true" />}
+      <div className={`stage__word ${size}`}>
+        <span className="stage__left">{left}</span>
+        <span className={pivot ? 'stage__pivot' : 'stage__mid'}>{mid}</span>
+        <span className="stage__right">{right}</span>
+      </div>
+      {guides && <span className="stage__tick stage__tick--bottom" aria-hidden="true" />}
+    </div>
+  );
+});
+
+/** The surrounding paragraph, shown faintly while reading and fully when paused. */
+export function PageView({
+  book,
+  index,
+  onPick,
+}: {
+  book: Tokenized;
+  index: number;
+  onPick: (i: number) => void;
+}) {
+  const p = book.tokens[index]?.para ?? 0;
+  const ch = book.paras[p]?.chapter;
+  // Neighbouring paragraphs, but never from another chapter.
+  const from = p > 0 && book.paras[p - 1].chapter === ch ? p - 1 : p;
+  const to = p + 1 < book.paras.length && book.paras[p + 1].chapter === ch ? p + 1 : p;
+  const out = [];
+  for (let k = from; k <= to; k++) {
+    const start = book.paraStart[k];
+    const stop = k + 1 < book.paraStart.length ? book.paraStart[k + 1] : book.tokens.length;
+    const para = book.paras[k];
+    const words = [];
+    for (let i = start; i < stop; i++) {
+      const t = book.tokens[i];
+      words.push(
+        <span key={i} className={`pv__w ${i === index ? 'is-here' : ''}`} onClick={() => onPick(i)}>
+          {t.text}
+        </span>,
+        t.lineEnd ? <br key={`b${i}`} /> : ' ',
+      );
+    }
+    out.push(
+      <p key={k} className={`pv__p ${para.verse ? 'is-verse' : ''} ${para.heading ? 'is-heading' : ''} ${k === p ? 'is-current' : ''}`}>
+        {words}
+      </p>,
+    );
+  }
+  return <div className="pv">{out}</div>;
+}
+
+/** One faint line of context under the word: the current sentence. */
+export function ContextLine({ book, index }: { book: Tokenized; index: number }) {
+  const t = book.tokens;
+  let a = index;
+  while (a > 0 && !t[a].sentenceStart && index - a < 14) a--;
+  let b = index;
+  while (b < t.length - 1 && t[b].stop < 2 && b - index < 14) b++;
+  return (
+    <p className="context" aria-hidden="true">
+      {t.slice(a, b + 1).map((w, i) => (
+        <span key={a + i} className={a + i === index ? 'is-here' : ''}>
+          {w.text}{' '}
+        </span>
+      ))}
+    </p>
+  );
+}

@@ -1,0 +1,367 @@
+import { useEffect, useRef, useState } from 'react';
+import type { BookMeta, Progress, Quote, Settings, StoredBook } from '../lib/types';
+import { themeById } from '../lib/themes';
+import { ACCEPT, FORMATS_LABEL } from '../lib/importers';
+import { loadBook } from '../lib/storage';
+import { formatDuration } from '../lib/rsvp';
+import { Icon } from './Icon';
+import { Wordmark } from './Wordmark';
+
+interface Props {
+  books: BookMeta[];
+  progress: Record<string, Progress>;
+  quotes: Quote[];
+  settings: Settings;
+  importing: { name: string; pct: number } | null;
+  error: string;
+  onImport: (files: FileList | File[]) => void;
+  onPaste: () => void;
+  onSample: () => void;
+  onOpen: (id: string, chapter?: number) => void;
+  onDelete: (id: string) => void;
+  onRename: (id: string, title: string, author?: string) => void;
+  onRemoveQuote: (id: string) => void;
+  onOpenSettings: () => void;
+  onDismissError: () => void;
+}
+
+export function Library(p: Props) {
+  const theme = themeById(p.settings.theme);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const sorted = [...p.books].sort((a, b) => (b.lastOpened ?? b.addedAt) - (a.lastOpened ?? a.addedAt));
+  const current = sorted.find((b) => b.id === selected) ?? sorted[0];
+
+  useEffect(() => {
+    if (selected && !p.books.some((b) => b.id === selected)) setSelected(null);
+  }, [p.books, selected]);
+
+  const totalWords = Object.values(p.progress).reduce((n, x) => n + (x.wordsRead ?? 0), 0);
+  const totalSecs = Object.values(p.progress).reduce((n, x) => n + (x.secondsRead ?? 0), 0);
+
+  return (
+    <div
+      className={`library ${dragging ? 'is-dragging' : ''}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        if (e.dataTransfer.files.length) p.onImport(e.dataTransfer.files);
+      }}
+    >
+      <header className="library__top">
+        <Wordmark />
+        <nav className="library__nav">
+          <button className="btn btn--ghost" onClick={p.onOpenSettings}>
+            <Icon name="settings" /> Settings
+          </button>
+        </nav>
+      </header>
+
+      <input ref={fileInput} type="file" accept={ACCEPT} multiple hidden onChange={(e) => e.target.files && p.onImport(e.target.files)} />
+
+      {p.error && (
+        <div className="notice notice--error" role="alert">
+          <p>{p.error}</p>
+          <button className="btn btn--ghost" onClick={p.onDismissError} aria-label="Dismiss">
+            <Icon name="close" />
+          </button>
+        </div>
+      )}
+      {p.importing && (
+        <div className="notice" role="status">
+          <p>
+            Reading <em>{p.importing.name}</em>
+            {p.importing.pct > 0 && p.importing.pct < 1 ? `, ${Math.round(p.importing.pct * 100)}%` : '…'}
+          </p>
+        </div>
+      )}
+
+      {p.books.length === 0 ? (
+        <section className="welcome">
+          <div className="welcome__page">
+            <h1>Read the whole book. Faster.</h1>
+            <p>
+              Matilda shows a text one word at a time, holding your eye still on the letter it recognises fastest. Add a set text or a report and
+              read it at two or three times your normal pace, with every chapter a tap away.
+            </p>
+            <div className="welcome__actions">
+              <button className="btn btn--primary" onClick={() => fileInput.current?.click()}>
+                <Icon name="plus" /> Add a book
+              </button>
+              <button className="btn" onClick={p.onPaste}>
+                <Icon name="text" /> Paste text
+              </button>
+              <button className="btn btn--ghost" onClick={p.onSample}>
+                Try a short guide first
+              </button>
+            </div>
+            <p className="muted small">Accepts {FORMATS_LABEL}. You can also drop files anywhere on this page. Books stay on this device.</p>
+          </div>
+        </section>
+      ) : (
+        <>
+          <section className="shelf-wrap" aria-label="Your books">
+            <div className="shelf">
+              {sorted.map((b) => {
+                const pr = p.progress[b.id];
+                const pct = pr ? pr.index / Math.max(1, b.wordCount) : 0;
+                const height = 150 + Math.min(110, Math.log10(Math.max(1000, b.wordCount)) * 30 - 80);
+                const width = 30 + Math.min(30, b.wordCount / 6000);
+                const spine = theme.spines[b.hue % theme.spines.length];
+                return (
+                  <button
+                    key={b.id}
+                    className={`spine ${current?.id === b.id ? 'is-selected' : ''}`}
+                    style={{ height, width, background: spine, color: isLight(spine) ? '#1d1b16' : '#f4efe0' }}
+                    onClick={() => setSelected(b.id)}
+                    onDoubleClick={() => p.onOpen(b.id)}
+                    aria-pressed={current?.id === b.id}
+                    aria-label={`${b.title}${b.author ? ` by ${b.author}` : ''}, ${Math.round(pct * 100)}% read`}
+                  >
+                    <span className="spine__title">{b.title}</span>
+                    {pct > 0.005 && <span className="spine__ribbon" style={{ height: 14 + pct * 46 }} aria-hidden="true" />}
+                  </button>
+                );
+              })}
+              <button className="spine spine--add" onClick={() => fileInput.current?.click()} aria-label="Add a book">
+                <Icon name="plus" />
+              </button>
+            </div>
+            <div className="shelf__plank" aria-hidden="true" />
+            <div className="shelf__actions">
+              <button className="link" onClick={() => fileInput.current?.click()}>
+                Add a book
+              </button>
+              <button className="link" onClick={p.onPaste}>
+                Paste text
+              </button>
+              {totalWords > 0 && (
+                <span className="muted">
+                  {totalWords.toLocaleString()} words read so far
+                  {totalSecs > 60 ? `, averaging ${Math.round(totalWords / (totalSecs / 60))} a minute` : ''}
+                </span>
+              )}
+            </div>
+          </section>
+
+          {current && (
+            <OpenBook
+              key={current.id}
+              meta={current}
+              progress={p.progress[current.id]}
+              settings={p.settings}
+              onOpen={p.onOpen}
+              onDelete={p.onDelete}
+              onRename={p.onRename}
+            />
+          )}
+        </>
+      )}
+
+      <Notebook quotes={p.quotes} onRemove={p.onRemoveQuote} />
+    </div>
+  );
+}
+
+function OpenBook({
+  meta,
+  progress,
+  settings,
+  onOpen,
+  onDelete,
+  onRename,
+}: {
+  meta: BookMeta;
+  progress?: Progress;
+  settings: Settings;
+  onOpen: Props['onOpen'];
+  onDelete: Props['onDelete'];
+  onRename: Props['onRename'];
+}) {
+  const [book, setBook] = useState<StoredBook | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(meta.title);
+  const [author, setAuthor] = useState(meta.author ?? '');
+  const [confirm, setConfirm] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    loadBook(meta.id).then((b) => live && setBook(b));
+    return () => {
+      live = false;
+    };
+  }, [meta.id]);
+
+  const idx = progress?.index ?? 0;
+  const pct = Math.round((idx / Math.max(1, meta.wordCount)) * 100);
+  // A rough estimate: words left at the chosen speed plus pauses.
+  const leftMs = ((meta.wordCount - idx) / settings.wpm) * 60000 * 1.18;
+
+  let wordAt = 0;
+  const chapterStarts = book?.chapters.map((c) => {
+    const s = wordAt;
+    for (const p of c.paras) wordAt += p.text.split(/\s+/).filter(Boolean).length;
+    return s;
+  });
+  const currentChapter = chapterStarts ? Math.max(0, chapterStarts.filter((s) => s <= idx).length - 1) : 0;
+
+  return (
+    <section className="spread" aria-label={meta.title}>
+      <div className="spread__page spread__page--left">
+        {editing ? (
+          <form
+            className="rename"
+            onSubmit={(e) => {
+              e.preventDefault();
+              onRename(meta.id, title.trim() || meta.title, author.trim() || undefined);
+              setEditing(false);
+            }}
+          >
+            <label>
+              Title
+              <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
+            </label>
+            <label>
+              Author
+              <input className="field" value={author} onChange={(e) => setAuthor(e.target.value)} />
+            </label>
+            <div className="row">
+              <button className="btn btn--primary" type="submit">
+                Save
+              </button>
+              <button className="btn btn--ghost" type="button" onClick={() => setEditing(false)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <h2 className="spread__title">{meta.title}</h2>
+            {meta.author && <p className="spread__author">{meta.author}</p>}
+            <dl className="facts">
+              <div>
+                <dt>Read</dt>
+                <dd>{pct}%</dd>
+              </div>
+              <div>
+                <dt>Left at {settings.wpm} wpm</dt>
+                <dd>{formatDuration(leftMs)}</dd>
+              </div>
+              <div>
+                <dt>Length</dt>
+                <dd>{meta.wordCount.toLocaleString()} words</dd>
+              </div>
+            </dl>
+            <div className="progressbar" aria-hidden="true">
+              <span style={{ width: `${pct}%` }} />
+            </div>
+            <div className="spread__actions">
+              <button className="btn btn--primary" onClick={() => onOpen(meta.id)}>
+                <Icon name="play" /> {idx > 0 ? 'Continue reading' : 'Start reading'}
+              </button>
+            </div>
+            <div className="spread__minor">
+              <button className="link" onClick={() => setEditing(true)}>
+                Edit title
+              </button>
+              {confirm ? (
+                <span>
+                  Remove this book and its progress?{' '}
+                  <button className="link link--danger" onClick={() => onDelete(meta.id)}>
+                    Remove
+                  </button>{' '}
+                  <button className="link" onClick={() => setConfirm(false)}>
+                    Keep
+                  </button>
+                </span>
+              ) : (
+                <button className="link" onClick={() => setConfirm(true)}>
+                  Remove from shelf
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+      <div className="spread__page spread__page--right">
+        <p className="spread__label">Contents</p>
+        <ol className="mini-toc">
+          {book?.chapters.map((c, i) => (
+            <li key={i} className={i === currentChapter && idx > 0 ? 'is-current' : i < currentChapter ? 'is-read' : ''}>
+              <button onClick={() => onOpen(meta.id, i)}>
+                <span>{c.title}</span>
+              </button>
+            </li>
+          )) ?? <li className="muted">Opening…</li>}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+function Notebook({ quotes, onRemove }: { quotes: Quote[]; onRemove: (id: string) => void }) {
+  const [copied, setCopied] = useState('');
+  if (!quotes.length) return null;
+  const cite = (q: Quote) => `“${q.text}” (${q.author ? q.author + ', ' : ''}${q.bookTitle}, ${q.chapterTitle})`;
+  const copy = async (text: string, id: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopied(id);
+    window.setTimeout(() => setCopied(''), 1500);
+  };
+  const download = () => {
+    const md = quotes.map((q) => `> ${q.text}\n\n${q.author ? q.author + ', ' : ''}*${q.bookTitle}*, ${q.chapterTitle}\n`).join('\n---\n\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([`# Saved quotes\n\n${md}`], { type: 'text/markdown' }));
+    a.download = 'matilda-quotes.md';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  return (
+    <section className="notebook" aria-label="Saved quotes">
+      <div className="notebook__head">
+        <h2>Notebook</h2>
+        <div className="row">
+          <button className="link" onClick={() => copy(quotes.map(cite).join('\n\n'), 'all')}>
+            {copied === 'all' ? 'Copied' : 'Copy all with citations'}
+          </button>
+          <button className="link" onClick={download}>
+            Download as Markdown
+          </button>
+        </div>
+      </div>
+      <ul className="quotes">
+        {quotes.map((q) => (
+          <li key={q.id} className="quote">
+            <blockquote>{q.text}</blockquote>
+            <p className="quote__src">
+              <em>{q.bookTitle}</em>, {q.chapterTitle}
+            </p>
+            <div className="quote__tools">
+              <button className="btn btn--ghost btn--sm" onClick={() => copy(cite(q), q.id)} aria-label="Copy with citation">
+                <Icon name="copy" size={16} /> {copied === q.id ? 'Copied' : 'Copy'}
+              </button>
+              <button className="btn btn--ghost btn--sm" onClick={() => onRemove(q.id)} aria-label="Delete quote">
+                <Icon name="trash" size={16} />
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Whether a hex colour is light enough to need dark lettering. */
+function isLight(hex: string): boolean {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150;
+}

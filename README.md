@@ -1,0 +1,49 @@
+# Matilda
+
+A fast reader for books, set texts and documents, named after Roald Dahl's Matilda, who read everything in sight. Matilda shows text one word at a time (rapid serial visual presentation, or RSVP) at 200 to 1,000 words a minute, with the eye held on one fixed letter so it never has to travel across a line.
+
+It runs entirely in the browser. Books, progress and quotes are stored on your device in IndexedDB; nothing is uploaded unless you ask for an AI chapter summary.
+
+## What it does
+
+- **Reads well, not just fast.** A highlighted focus letter at a fixed point, natural pauses at commas, sentence ends and paragraph breaks, extra time for long words and names, an easing-in when you press read, and a short automatic step back when you resume.
+- **Lets you look back.** Tap or press ← to go back a sentence. Pause to see the whole paragraph with your place marked, and tap any word to restart from there. Speed reading research is clear that losing the ability to re-read is what costs comprehension, so this is built into every control.
+- **Set-text friendly.** Verse keeps its line breaks with a short rest at each line end. Imports strip margin line numbers (as in Emily Wilson's *Odyssey*), page numbers, running headers, footnote markers, ligatures and words split across lines.
+- **Chapters everywhere.** Chapters come from the EPUB contents, PDF bookmarks or headings in the text. Jump to any chapter from the chapters panel, the library or the scrubber under the page, without reloading the book. Search the full text and jump to any match.
+- **Notebook.** Press Q to save the current sentence with its book and chapter. Copy quotes with citations or download them as Markdown.
+- **AI chapter summaries.** Five-sentence summaries of any chapter from Claude, using your own API key, which is stored only in your browser.
+- **Your page, your way.** Ten themes, Calisto MT plus 20 popular typefaces, text size, one to three words at a time, adjustable pauses, rest reminders, hold-to-read on touch screens.
+- **Imports** PDF, EPUB, Word (.docx), plain text, Markdown, HTML, RTF, OpenDocument (.odt) and FB2, or pasted text. Kindle files need converting to EPUB first (Calibre does this for free).
+
+## Keyboard
+
+| Key | Action |
+| --- | --- |
+| Space | Read or pause |
+| ← → | Back or forward a sentence |
+| Shift ← → | Back or forward a word |
+| ↑ ↓ | Faster or slower, by preset |
+| [ ] | Previous or next chapter |
+| C | Chapters and search |
+| Q | Save the current sentence |
+| ? | Show shortcuts |
+| Esc | Pause, close or go back |
+
+On phones: tap the page to read or pause, swipe right to go back a sentence, swipe left to skip one.
+
+## About the default font
+
+Calisto MT is a Monotype typeface. Its licence doesn't allow serving it from a website, so Matilda asks the browser for the copy installed on your device (it ships with Microsoft Office on Windows and Mac) and falls back to Crimson Pro, a free old-style serif, if it isn't there.
+
+## Development
+
+```sh
+npm install
+npm run dev      # http://localhost:5173
+npm test         # unit tests for the reading engine and text clean-up
+npm run build    # static site in dist/
+```
+
+Built with Vite, React and TypeScript. PDF parsing uses pdf.js, EPUB and OpenDocument use JSZip, Word files use mammoth, and summaries use the Anthropic TypeScript SDK. The build is a static site, so it can be hosted free on GitHub Pages, Netlify, Vercel or Cloudflare Pages.
+
+See [docs/RESEARCH.md](docs/RESEARCH.md) for the research behind the reading engine.

@@ -1,0 +1,412 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Settings, StoredBook } from '../lib/types';
+import { estimateMs, formatDuration, sentenceEndAfter, sentenceStartBefore, tokenize } from '../lib/rsvp';
+import { addQuote, getProgress, saveProgress, uid } from '../lib/storage';
+import { useReader } from '../hooks/useReader';
+import { ContextLine, PageView, Stage } from './Stage';
+import { SpeedSlider } from './SpeedSlider';
+import { ChapterDrawer } from './ChapterDrawer';
+import { Icon } from './Icon';
+import { SPEED_PRESETS } from '../lib/settings';
+
+interface Props {
+  book: StoredBook;
+  initialIndex: number;
+  settings: Settings;
+  update: (p: Partial<Settings>) => void;
+  onExit: () => void;
+  onOpenSettings: () => void;
+  onSummarise: (chapter: number) => void;
+  summaryFor: (chapter: number) => string | undefined;
+  summaryBusy: number | null;
+  summaryError: { chapter: number; message: string } | null;
+}
+
+export function Reader(p: Props) {
+  const { book, settings } = p;
+  const tk = useMemo(() => tokenize(book.chapters), [book]);
+  const r = useReader(tk, settings, p.initialIndex);
+  const [drawer, setDrawer] = useState(false);
+  const [toast, setToast] = useState('');
+  const [awake, setAwake] = useState(true);
+  const [help, setHelp] = useState(false);
+  const awakeTimer = useRef<number | undefined>(undefined);
+
+  const chapter = r.chapterOf(r.index);
+  const chStart = tk.chapterStart[chapter];
+  const chEnd = tk.chapterStart[chapter + 1] ?? tk.tokens.length;
+  const chPct = Math.round(((r.index - chStart) / Math.max(1, chEnd - chStart)) * 100);
+  const bookPct = (r.index / Math.max(1, tk.tokens.length - 1)) * 100;
+  const leftInChapter = useMemo(() => estimateMs(tk.tokens, r.index, chEnd, settings), [tk, r.index, chEnd, settings]);
+  const leftInBook = useMemo(() => (r.playing ? 0 : estimateMs(tk.tokens, r.index, tk.tokens.length, settings)), [tk, r.index, settings, r.playing]);
+
+  // Save progress regularly and when leaving.
+  const save = useCallback(async () => {
+    const prev = await getProgress(book.id);
+    const s = r.takeStats();
+    await saveProgress(book.id, {
+      index: r.index,
+      updatedAt: Date.now(),
+      wordsRead: (prev?.wordsRead ?? 0) + s.words,
+      secondsRead: (prev?.secondsRead ?? 0) + s.ms / 1000,
+    });
+  }, [book.id, r]);
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    const t = window.setInterval(() => void saveRef.current(), 4000);
+    const onHide = () => void saveRef.current();
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', onHide);
+      void saveRef.current();
+    };
+  }, []);
+  useEffect(() => {
+    if (!r.playing) void saveRef.current();
+  }, [r.playing]);
+
+  const flash = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(''), 2200);
+  };
+
+  const saveQuote = useCallback(async () => {
+    const a = sentenceStartBefore(tk.tokens, r.index);
+    const b = sentenceEndAfter(tk.tokens, r.index);
+    const text = tk.tokens.slice(a, b + 1).map((t) => t.text).join(' ');
+    await addQuote({ id: uid(), bookId: book.id, bookTitle: book.title, author: book.author, chapterTitle: book.chapters[chapter].title, text, createdAt: Date.now() });
+    flash('Quote saved to your notebook');
+  }, [tk, r.index, book, chapter]);
+
+  const nudgeSpeed = useCallback(
+    (dir: 1 | -1) => {
+      const v = settings.wpm;
+      const next = dir > 0 ? SPEED_PRESETS.find((x) => x > v) ?? 1000 : [...SPEED_PRESETS].reverse().find((x) => x < v) ?? 200;
+      p.update({ wpm: next });
+      flash(`${next} words a minute`);
+    },
+    [settings.wpm, p],
+  );
+
+  // Keyboard shortcuts.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.closest('input, textarea, select, [contenteditable]')) return;
+      // Settings panel or a dialog is open on top of the reader.
+      if (document.querySelector('.drawer--settings.is-open, .modal')) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key;
+      if (k === ' ' || k === 'k') r.toggle();
+      else if (k === 'ArrowLeft') e.shiftKey ? r.step(-1) : r.prevSentence();
+      else if (k === 'ArrowRight') e.shiftKey ? r.step(1) : r.nextSentence();
+      else if (k === 'ArrowUp') nudgeSpeed(1);
+      else if (k === 'ArrowDown') nudgeSpeed(-1);
+      else if (k === '[') r.goChapter(chapter - 1);
+      else if (k === ']') r.goChapter(chapter + 1);
+      else if (k === 'c') setDrawer((d) => !d);
+      else if (k === 'q') void saveQuote();
+      else if (k === '?') setHelp((h) => !h);
+      else if (k === 'Escape') {
+        if (drawer) setDrawer(false);
+        else if (help) setHelp(false);
+        else if (r.playing) r.stop();
+        else p.onExit();
+      } else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [r, chapter, nudgeSpeed, saveQuote, drawer, help, p]);
+
+  // While reading, the controls fade back until the pointer moves.
+  const wake = useCallback(() => {
+    setAwake(true);
+    window.clearTimeout(awakeTimer.current);
+    awakeTimer.current = window.setTimeout(() => setAwake(false), 1800);
+  }, []);
+  useEffect(() => {
+    if (r.playing) wake();
+    else {
+      window.clearTimeout(awakeTimer.current);
+      setAwake(true);
+    }
+  }, [r.playing, wake]);
+
+  // Touch: tap to play or pause, swipe for sentences, optional hold-to-read.
+  const touch = useRef<{ x: number; y: number; t: number } | null>(null);
+  const onPointerDown = (e: React.PointerEvent) => {
+    touch.current = { x: e.clientX, y: e.clientY, t: Date.now() };
+    if (settings.holdToRead && e.pointerType !== 'mouse') r.play();
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    const s = touch.current;
+    touch.current = null;
+    if (!s) return;
+    const dx = e.clientX - s.x;
+    const dy = e.clientY - s.y;
+    if (settings.holdToRead && e.pointerType !== 'mouse') {
+      r.stop();
+      return;
+    }
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (dx > 0) r.prevSentence();
+      else r.nextSentence();
+    } else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) r.toggle();
+  };
+
+  const end = r.chunkEnd(r.index);
+  const it = r.interrupt;
+  const chapters = book.chapters;
+
+  return (
+    <div className={`reader ${r.playing ? 'is-playing' : ''} ${r.playing && !awake ? 'is-quiet' : ''}`} onPointerMove={r.playing ? wake : undefined}>
+      <header className="reader__bar">
+        <button className="btn btn--ghost" onClick={p.onExit} aria-label="Back to your library">
+          <Icon name="back" /> <span className="hide-sm">Library</span>
+        </button>
+        <div className="reader__where">
+          <span className="reader__title">{book.title}</span>
+        </div>
+        <div className="reader__tools">
+          <button className="btn btn--ghost" onClick={() => void saveQuote()} title="Save this sentence (Q)">
+            <Icon name="quote" /> <span className="hide-sm">Save quote</span>
+          </button>
+          <button className="btn btn--ghost" onClick={() => setDrawer(true)} title="Chapters (C)">
+            <Icon name="chapters" /> <span className="hide-sm">Chapters</span>
+          </button>
+          <button className="btn btn--ghost" onClick={p.onOpenSettings} aria-label="Reading settings">
+            <Icon name="settings" />
+          </button>
+        </div>
+      </header>
+
+      <main className="sheet" style={{ ['--scale' as string]: settings.textScale }}>
+        <p className="sheet__head">{chapters[chapter]?.title}</p>
+
+        <div className="sheet__body" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
+          {it ? (
+            <Interruption
+              it={it}
+              chapters={chapters.map((c) => c.title)}
+              onContinue={() => {
+                r.setInterrupt(null);
+                if (it.kind === 'finished') r.seek(0);
+                else r.play();
+              }}
+              onSummarise={(c) => {
+                p.onSummarise(c);
+                setDrawer(true);
+              }}
+              summary={it.kind === 'chapter-end' ? p.summaryFor(it.chapter) : undefined}
+            />
+          ) : (
+            <>
+              <Stage book={tk} index={r.index} end={end} pivot={settings.pivot} guides={settings.guides} />
+              {r.playing ? (
+                settings.showContext && <ContextLine book={tk} index={r.index} />
+              ) : (
+                <div className="sheet__paused" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+                  <PageView book={tk} index={r.index} onPick={(i) => r.seek(i)} />
+                  <p className="sheet__hint">Tap any word to start from there.</p>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <footer className="sheet__folio">
+          <span>
+            Chapter {chapter + 1} of {chapters.length}, {chPct}% through
+          </span>
+          <span>{r.playing ? `${formatDuration(leftInChapter)} left in chapter` : `${formatDuration(leftInBook)} left in book`}</span>
+        </footer>
+        <Rail tk={tk} index={r.index} pct={bookPct} titles={chapters.map((c) => c.title)} onSeek={(i) => r.seek(i)} />
+      </main>
+
+      <div className="controls">
+        <div className="controls__buttons">
+          <button className="btn btn--round" onClick={() => r.goChapter(r.index > chStart + 30 ? chapter : chapter - 1)} aria-label="Start of chapter" title="Start of chapter ([)">
+            <Icon name="chapter-back" />
+          </button>
+          <button className="btn btn--round" onClick={r.prevSentence} aria-label="Back one sentence" title="Back one sentence (←)">
+            <Icon name="rewind" />
+          </button>
+          <button className="btn btn--play" onClick={r.toggle} aria-label={r.playing ? 'Pause' : 'Read'}>
+            <Icon name={r.playing ? 'pause' : 'play'} />
+          </button>
+          <button className="btn btn--round" onClick={r.nextSentence} aria-label="Forward one sentence" title="Forward one sentence (→)">
+            <Icon name="forward" />
+          </button>
+          <button className="btn btn--round" onClick={() => r.goChapter(chapter + 1)} aria-label="Next chapter" title="Next chapter (])">
+            <Icon name="chapter-next" />
+          </button>
+        </div>
+        <SpeedSlider value={settings.wpm} onChange={(wpm) => p.update({ wpm })} compact />
+      </div>
+
+      {toast && <div className="toast" role="status">{toast}</div>}
+
+      {help && <Shortcuts onClose={() => setHelp(false)} />}
+
+      <ChapterDrawer
+        open={drawer}
+        onClose={() => setDrawer(false)}
+        book={book}
+        tk={tk}
+        current={chapter}
+        settings={settings}
+        onJump={(c) => {
+          r.goChapter(c);
+          setDrawer(false);
+        }}
+        onJumpTo={(i) => {
+          r.seek(i);
+          setDrawer(false);
+        }}
+        onSummarise={p.onSummarise}
+        summaryFor={p.summaryFor}
+        summaryBusy={p.summaryBusy}
+        summaryError={p.summaryError}
+        onOpenSettings={p.onOpenSettings}
+      />
+    </div>
+  );
+}
+
+function Interruption({
+  it,
+  chapters,
+  onContinue,
+  onSummarise,
+  summary,
+}: {
+  it: NonNullable<ReturnType<typeof useReader>['interrupt']>;
+  chapters: string[];
+  onContinue: () => void;
+  onSummarise: (c: number) => void;
+  summary?: string;
+}) {
+  const stop = (e: React.PointerEvent) => e.stopPropagation();
+  if (it.kind === 'break') {
+    return (
+      <div className="pause-card" onPointerDown={stop} onPointerUp={stop}>
+        <h2>Rest your eyes</h2>
+        <p>Speed reading cuts down blinking. Look at something across the room for twenty seconds and blink a few times.</p>
+        <button className="btn btn--primary" onClick={onContinue} autoFocus>
+          Carry on reading
+        </button>
+      </div>
+    );
+  }
+  if (it.kind === 'finished') {
+    return (
+      <div className="pause-card" onPointerDown={stop} onPointerUp={stop}>
+        <h2>The end</h2>
+        <p>You’ve reached the last word. Your saved quotes are waiting in the notebook on your library page.</p>
+        <button className="btn" onClick={onContinue}>
+          Read again from the start
+        </button>
+      </div>
+    );
+  }
+  const next = chapters[it.chapter + 1];
+  return (
+    <div className="pause-card" onPointerDown={stop} onPointerUp={stop}>
+      <p className="pause-card__kicker">End of</p>
+      <h2>{chapters[it.chapter]}</h2>
+      {summary ? <p className="pause-card__summary">{summary}</p> : null}
+      <div className="pause-card__actions">
+        <button className="btn btn--primary" onClick={onContinue} autoFocus>
+          Continue to {next ?? 'next chapter'}
+        </button>
+        {!summary && (
+          <button className="btn" onClick={() => onSummarise(it.chapter)}>
+            Summarise this chapter
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Whole-book scrubber with chapter marks. Drag or tap to jump anywhere. */
+function Rail({ tk, index, pct, titles, onSeek }: { tk: ReturnType<typeof tokenize>; index: number; pct: number; titles: string[]; onSeek: (i: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState<{ x: number; i: number } | null>(null);
+  const total = tk.tokens.length;
+  const at = (clientX: number) => {
+    const box = ref.current!.getBoundingClientRect();
+    const f = Math.max(0, Math.min(1, (clientX - box.left) / box.width));
+    return { x: f * box.width, i: Math.round(f * (total - 1)) };
+  };
+  const hoverChapter = hover ? tk.tokens[hover.i]?.chapter ?? 0 : 0;
+  return (
+    <div
+      ref={ref}
+      className="rail"
+      role="slider"
+      tabIndex={0}
+      aria-label="Position in book"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(pct)}
+      aria-valuetext={`${Math.round(pct)}% through the book`}
+      onPointerMove={(e) => setHover(at(e.clientX))}
+      onPointerLeave={() => setHover(null)}
+      onClick={(e) => {
+        const { i } = at(e.clientX);
+        const s = sentenceStartBefore(tk.tokens, i);
+        onSeek(s);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'PageDown') onSeek(Math.min(total - 1, index + Math.round(total / 50)));
+        if (e.key === 'PageUp') onSeek(Math.max(0, index - Math.round(total / 50)));
+      }}
+    >
+      <div className="rail__fill" style={{ width: `${pct}%` }} />
+      {tk.chapterStart.slice(1).map((s, c) => (
+        <span key={c} className="rail__mark" style={{ left: `${(s / total) * 100}%` }} />
+      ))}
+      {hover && (
+        <span className="rail__tip" style={{ left: hover.x }}>
+          {titles[hoverChapter]}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Shortcuts({ onClose }: { onClose: () => void }) {
+  const rows: [string, string][] = [
+    ['Space', 'Read or pause'],
+    ['← →', 'Back or forward a sentence'],
+    ['Shift ← →', 'Back or forward a word'],
+    ['↑ ↓', 'Faster or slower'],
+    ['[ ]', 'Previous or next chapter'],
+    ['C', 'Chapters and search'],
+    ['Q', 'Save the current sentence as a quote'],
+    ['Esc', 'Pause, close, or go back'],
+  ];
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="modal__card" onClick={(e) => e.stopPropagation()}>
+        <h2>Keyboard shortcuts</h2>
+        <dl className="keys">
+          {rows.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="muted">On a phone: tap the page to read or pause, swipe right to go back a sentence, swipe left to skip one.</p>
+        <button className="btn" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { frameEnd, pivotIndex, sentenceStartBefore, splitAtPivot, tokenize, weight } from '../rsvp';
+import { cleanParas, hasLineNumbers, joinHyphenation, normalizeChars, stripFootnoteMarkers, stripRunningHeads } from '../clean';
+import { autoChapters, looksLikeHeading, parasFromLines } from '../importers/structure';
+
+describe('pivot letter', () => {
+  it('sits slightly left of centre', () => {
+    expect(pivotIndex('a')).toBe(0);
+    expect(pivotIndex('read')).toBe(1);
+    expect(pivotIndex('reading')).toBe(2);
+    expect(pivotIndex('comprehension')).toBe(3);
+    expect(splitAtPivot('Matilda')).toEqual(['Ma', 't', 'ilda']);
+  });
+  it('ignores leading punctuation', () => {
+    expect(splitAtPivot('“Tell')).toEqual(['“T', 'e', 'll']);
+  });
+});
+
+describe('tokenize', () => {
+  const tk = tokenize([
+    { title: 'One', paras: [{ text: 'Tell me about a complicated man. Muse, tell me how he wandered.' }] },
+    { title: 'Two', paras: [{ text: 'Sing to me\nof the man, Muse,\nthe man of twists', verse: true }] },
+  ]);
+  it('marks stops', () => {
+    const t = tk.tokens;
+    expect(t[5].text).toBe('man.');
+    expect(t[5].stop).toBe(2);
+    expect(t[6].sentenceStart).toBe(true);
+    expect(t[6].stop).toBe(1); // "Muse,"
+    expect(t[t.length - 1].stop).toBe(3);
+  });
+  it('keeps verse line ends', () => {
+    const verse = tk.tokens.filter((x) => x.chapter === 1);
+    expect(verse[2].text).toBe('me');
+    expect(verse[2].lineEnd).toBe(true);
+  });
+  it('records chapter starts', () => {
+    expect(tk.chapterStart).toEqual([0, 12]);
+  });
+  it('does not end sentences at Mr.', () => {
+    const t = tokenize([{ title: 'x', paras: [{ text: 'Mr. Darcy bowed.' }] }]).tokens;
+    expect(t[0].stop).toBe(0);
+  });
+  it('gives pauses more time', () => {
+    const t = tk.tokens;
+    expect(weight(t[5], 1)).toBeGreaterThan(weight(t[4], 1));
+    expect(weight(t[5], 0)).toBeLessThan(weight(t[5], 1));
+  });
+  it('chunks never cross a pause', () => {
+    const t = tk.tokens;
+    expect(frameEnd(t, 0, 3)).toBe(3);
+    expect(frameEnd(t, 4, 3)).toBe(6); // "complicated man." ends the chunk
+  });
+  it('finds sentence starts', () => {
+    expect(sentenceStartBefore(tk.tokens, 9)).toBe(6);
+  });
+});
+
+describe('cleaning', () => {
+  it('normalises ligatures and soft hyphens', () => {
+    expect(normalizeChars('ﬁne ex­ample')).toBe('fine example');
+  });
+  it('joins hyphenated line breaks', () => {
+    expect(joinHyphenation('a compli-\ncated man')).toBe('a complicated man');
+  });
+  it('removes footnote markers but keeps numbers in prose', () => {
+    expect(stripFootnoteMarkers('the wine-dark sea.12 Then')).toBe('the wine-dark sea. Then');
+    expect(stripFootnoteMarkers('a note[3] here')).toBe('a note here');
+    expect(stripFootnoteMarkers('in 1984 there were 3 ships')).toBe('in 1984 there were 3 ships');
+  });
+  it('removes verse line numbers every five lines', () => {
+    const words = ['sing', 'goddess', 'the', 'anger', 'of', 'Achilles', 'and', 'its', 'devastation'];
+    const lines: string[] = [];
+    for (let i = 1; i <= 40; i++) {
+      const l = `${words[i % 9]} the line of verse ${words[(i * 7) % 9]}`;
+      lines.push(i % 5 === 0 ? `${l}   ${i}` : l);
+    }
+    expect(hasLineNumbers(lines)).toBe(true);
+    const out = cleanParas([{ text: lines.join('\n'), verse: true }], { removeLineNumbers: true, removeFootnoteMarkers: true });
+    expect(out[0].text.split('\n')[4]).toBe(lines[4].replace(/\s+5$/, ''));
+    expect(out[0].text).not.toMatch(/\d/);
+  });
+  it('leaves prose with occasional numbers alone', () => {
+    const lines = ['He was born in 1850', 'and had 3 sons', 'who left at 20', 'for the war of 1870'];
+    expect(hasLineNumbers(lines)).toBe(false);
+  });
+  it('removes running heads', () => {
+    const pages = Array.from({ length: 8 }, (_, i) => ['THE ODYSSEY', ...['sing', 'goddess', 'anger', 'ships', 'wine', 'sea', 'home', 'dawn'].map((w) => `${w} on page ${'abcdefgh'[i]}`), `${i + 1}`]);
+    const out = stripRunningHeads(pages);
+    expect(out[0][0]).toBe('sing on page a');
+    expect(out[0]).not.toContain('THE ODYSSEY');
+    expect(out[3]).not.toContain('4');
+  });
+});
+
+describe('structure', () => {
+  it('recognises chapter headings', () => {
+    expect(looksLikeHeading('Chapter 12')).toBe(true);
+    expect(looksLikeHeading('BOOK IV')).toBe(true);
+    expect(looksLikeHeading('XIV')).toBe(true);
+    expect(looksLikeHeading('It was a truth universally acknowledged.')).toBe(false);
+  });
+  it('splits plain text into chapters', () => {
+    const paras = [
+      { text: 'Chapter 1' },
+      { text: 'It was the best of times.' },
+      { text: 'Chapter 2' },
+      { text: 'It was the worst of times.' },
+    ];
+    const ch = autoChapters(paras, 'Book');
+    expect(ch.map((c) => c.title)).toEqual(['Chapter 1', 'Chapter 2']);
+  });
+  it('detects verse blocks', () => {
+    const v = parasFromLines(['Tell me about a complicated man.', 'Muse, tell me how he wandered and was lost', 'when he had wrecked the holy town of Troy,', 'and where he went, and who he met']);
+    expect(v[0].verse).toBeFalsy(); // long and even lines: prose
+    const poem = parasFromLines(['Shall I compare thee', 'to a summer’s day?', 'Thou art more lovely', 'and more temperate', 'Rough winds do shake the darling buds of May']);
+    expect(poem[0].verse).toBe(true);
+  });
+});

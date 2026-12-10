@@ -1,0 +1,40 @@
+import { useState } from 'react';
+
+export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: (title: string, text: string) => void }) {
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const words = text.split(/\s+/).filter(Boolean).length;
+  return (
+    <div className="modal" onClick={onClose}>
+      <form
+        className="modal__card modal__card--wide"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (words) onSave(title.trim() || text.trim().split('\n')[0].slice(0, 60), text);
+        }}
+      >
+        <h2>Paste text</h2>
+        <label>
+          Title
+          <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional" />
+        </label>
+        <label>
+          Text
+          <textarea className="field field--area" value={text} onChange={(e) => setText(e.target.value)} autoFocus placeholder="An article, an email thread, a chapter…" />
+        </label>
+        <div className="row row--between">
+          <span className="muted">{words.toLocaleString()} words</span>
+          <div className="row">
+            <button type="button" className="btn btn--ghost" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn--primary" disabled={!words}>
+              Add to shelf
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
