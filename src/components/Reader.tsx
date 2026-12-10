@@ -6,6 +6,7 @@ import { useReader } from '../hooks/useReader';
 import { ContextLine, PageView, Stage } from './Stage';
 import { SpeedSlider } from './SpeedSlider';
 import { ChapterDrawer } from './ChapterDrawer';
+import { Quiz } from './Quiz';
 import { Icon } from './Icon';
 import { SPEED_PRESETS } from '../lib/settings';
 
@@ -30,6 +31,7 @@ export function Reader(p: Props) {
   const [toast, setToast] = useState('');
   const [awake, setAwake] = useState(true);
   const [help, setHelp] = useState(false);
+  const [quiz, setQuiz] = useState<number | null>(null);
   const awakeTimer = useRef<number | undefined>(undefined);
 
   const chapter = r.chapterOf(r.index);
@@ -213,6 +215,7 @@ export function Reader(p: Props) {
                 setDrawer(true);
               }}
               summary={it.kind === 'chapter-end' ? p.summaryFor(it.chapter) : undefined}
+              onQuiz={(c) => setQuiz(c)}
             />
           ) : (
             <>
@@ -262,6 +265,18 @@ export function Reader(p: Props) {
       {toast && <div className="toast" role="status">{toast}</div>}
 
       {help && <Shortcuts onClose={() => setHelp(false)} />}
+      {quiz !== null && (
+        <Quiz
+          book={book}
+          chapter={quiz}
+          settings={settings}
+          onClose={() => setQuiz(null)}
+          onOpenSettings={() => {
+            setQuiz(null);
+            p.onOpenSettings();
+          }}
+        />
+      )}
 
       <ChapterDrawer
         open={drawer}
@@ -284,6 +299,10 @@ export function Reader(p: Props) {
         summaryBusy={p.summaryBusy}
         summaryError={p.summaryError}
         onOpenSettings={p.onOpenSettings}
+        onQuiz={(c) => {
+          setDrawer(false);
+          setQuiz(c);
+        }}
       />
     </div>
   );
@@ -295,12 +314,14 @@ function Interruption({
   onContinue,
   onSummarise,
   summary,
+  onQuiz,
 }: {
   it: NonNullable<ReturnType<typeof useReader>['interrupt']>;
   chapters: string[];
   onContinue: () => void;
   onSummarise: (c: number) => void;
   summary?: string;
+  onQuiz: (c: number) => void;
 }) {
   const stop = (e: React.PointerEvent) => e.stopPropagation();
   if (it.kind === 'break') {
@@ -340,6 +361,9 @@ function Interruption({
             Summarise this chapter
           </button>
         )}
+        <button className="btn" onClick={() => onQuiz(it.chapter)}>
+          Quiz me
+        </button>
       </div>
     </div>
   );

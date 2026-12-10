@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings, StoredBook } from '../lib/types';
 import { formatDuration, spanMs, type Tokenized } from '../lib/rsvp';
 import { Icon } from './Icon';
+import { TrackerPanel } from './TrackerPanel';
 
 interface Props {
   open: boolean;
@@ -18,10 +19,11 @@ interface Props {
   summaryBusy: number | null;
   summaryError: { chapter: number; message: string } | null;
   onOpenSettings: () => void;
+  onQuiz: (chapter: number) => void;
 }
 
 export function ChapterDrawer(p: Props) {
-  const [tab, setTab] = useState<'chapters' | 'search'>('chapters');
+  const [tab, setTab] = useState<'chapters' | 'search' | 'tracker'>('chapters');
   const [q, setQ] = useState('');
   const list = useRef<HTMLOListElement>(null);
 
@@ -67,7 +69,10 @@ export function ChapterDrawer(p: Props) {
               Chapters
             </button>
             <button role="tab" aria-selected={tab === 'search'} className={tab === 'search' ? 'is-on' : ''} onClick={() => setTab('search')}>
-              Search the text
+              Search
+            </button>
+            <button role="tab" aria-selected={tab === 'tracker'} className={tab === 'tracker' ? 'is-on' : ''} onClick={() => setTab('tracker')}>
+              People and themes
             </button>
           </div>
           <button className="btn btn--ghost" onClick={p.onClose} aria-label="Close">
@@ -88,9 +93,15 @@ export function ChapterDrawer(p: Props) {
                     <span className="toc__title">{c.title}</span>
                     <span className="toc__time">{formatDuration(durations[i].ms)}</span>
                   </button>
-                  {summary ? (
-                    <p className="toc__summary">{summary}</p>
-                  ) : (
+                  {summary && <p className="toc__summary">{summary}</p>}
+                  {i <= p.current && p.settings.apiKey && (
+                    <div className="toc__actions">
+                      <button className="link" onClick={() => p.onQuiz(i)}>
+                        Quiz me on this chapter
+                      </button>
+                    </div>
+                  )}
+                  {!summary && (
                     <div className="toc__actions">
                       {busy ? (
                         <span className="muted">Summarising…</span>
@@ -110,6 +121,8 @@ export function ChapterDrawer(p: Props) {
               );
             })}
           </ol>
+        ) : tab === 'tracker' ? (
+          <TrackerPanel book={p.book} current={p.current} settings={p.settings} onOpenSettings={p.onOpenSettings} />
         ) : (
           <div className="search">
             <input

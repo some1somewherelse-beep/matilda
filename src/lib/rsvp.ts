@@ -149,3 +149,6 @@ export function weightPrefix(tokens: Token[], pauseStrength: number): Float64Arr
 
 export const spanMs = (prefix: Float64Array, from: number, to: number, wpm: number) =>
   ((prefix[Math.min(to, prefix.length - 1)] - prefix[Math.max(0, from)]) * 60000) / wpm;
+
+/** A chapter's plain text, paragraphs separated by blank lines. */
+export const chapterText = (c: Chapter) => c.paras.map((p) => p.text).join('\n\n');

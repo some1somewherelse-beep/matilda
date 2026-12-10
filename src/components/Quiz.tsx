@@ -1,0 +1,99 @@
+import { useEffect, useState } from 'react';
+import type { Settings, StoredBook } from '../lib/types';
+import type { QuizQuestion } from '../lib/ai';
+import { useAi } from '../hooks/useAi';
+import { chapterText } from '../lib/rsvp';
+
+/** Three questions on a chapter, answered one tap each. */
+export function Quiz({ book, chapter, settings, onClose, onOpenSettings }: { book: StoredBook; chapter: number; settings: Settings; onClose: () => void; onOpenSettings: () => void }) {
+  const c = book.chapters[chapter];
+  const ai = useAi<QuizQuestion[]>('quiz', book.id, chapter, async (signal) => {
+    const { quizChapter } = await import('../lib/ai');
+    return quizChapter({ apiKey: settings.apiKey, model: settings.summaryModel }, book, c.title, chapterText(c), signal);
+  });
+  const [picked, setPicked] = useState<Record<number, number>>({});
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const qs = ai.data ?? [];
+  const done = qs.length > 0 && qs.every((_, i) => picked[i] !== undefined);
+  const score = qs.filter((q, i) => picked[i] === q.answer).length;
+
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="modal__card modal__card--wide quiz" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`Quiz on ${c.title}`}>
+        <p className="pause-card__kicker">Quick quiz</p>
+        <h2>{c.title}</h2>
+
+        {!settings.apiKey ? (
+          <>
+            <p>Quizzes are written by Claude from the chapter’s text. Add your Claude API key in Settings to use them.</p>
+            <button className="btn btn--primary" onClick={onOpenSettings}>
+              Open Settings
+            </button>
+          </>
+        ) : qs.length === 0 ? (
+          <>
+            <p>Three questions on what happens, why, and one telling detail. It takes about a minute.</p>
+            {ai.error && <p className="error">{ai.error}</p>}
+            <button className="btn btn--primary" onClick={() => void ai.start()} disabled={ai.busy} autoFocus>
+              {ai.busy ? 'Writing your questions…' : 'Quiz me'}
+            </button>
+          </>
+        ) : (
+          <>
+            <ol className="quiz__list">
+              {qs.map((q, i) => {
+                const pick = picked[i];
+                return (
+                  <li key={i} className="quiz__q">
+                    <p className="quiz__ask">{q.question}</p>
+                    <div className="quiz__opts">
+                      {q.options.map((o, j) => {
+                        const state = pick === undefined ? '' : j === q.answer ? 'is-right' : j === pick ? 'is-wrong' : 'is-dim';
+                        return (
+                          <button key={j} className={`quiz__opt ${state}`} disabled={pick !== undefined} onClick={() => setPicked((p) => ({ ...p, [i]: j }))}>
+                            {o}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {pick !== undefined && (
+                      <p className="quiz__why">
+                        <strong>{pick === q.answer ? 'Right.' : 'Not quite.'}</strong> {q.explanation}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+            {done && (
+              <p className="quiz__score">
+                {score} of {qs.length}. {score === qs.length ? 'You took it all in.' : score === 0 ? 'Worth a slower second pass.' : 'Have a look back at the ones you missed.'}
+              </p>
+            )}
+            <div className="row">
+              <button className="btn btn--primary" onClick={onClose}>
+                Done
+              </button>
+              <button
+                className="btn btn--ghost"
+                disabled={ai.busy}
+                onClick={() => {
+                  setPicked({});
+                  void ai.start();
+                }}
+              >
+                {ai.busy ? 'Writing…' : 'New questions'}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

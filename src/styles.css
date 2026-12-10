@@ -1797,3 +1797,132 @@ button {
 .advanced .stack + .stack {
   margin-top: 0.6rem;
 }
+
+/* Quiz */
+.quiz {
+  max-height: min(88vh, 46rem);
+  overflow-y: auto;
+}
+.quiz__list {
+  list-style: none;
+  margin: 0.4rem 0 1rem;
+  padding: 0;
+  counter-reset: q;
+}
+.quiz__q {
+  counter-increment: q;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--rule);
+}
+.quiz__ask {
+  margin: 0 0 0.6rem;
+  font-weight: 600;
+}
+.quiz__ask::before {
+  content: counter(q) '. ';
+  color: var(--soft);
+}
+.quiz__opts {
+  display: grid;
+  gap: 0.4rem;
+}
+.quiz__opt {
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  cursor: pointer;
+}
+.quiz__opt:not(:disabled):hover {
+  border-color: var(--accent);
+}
+.quiz__opt:disabled {
+  cursor: default;
+}
+.quiz__opt.is-right {
+  border-color: #2f7a4a;
+  background: color-mix(in srgb, #2f7a4a 14%, var(--paper));
+}
+.quiz__opt.is-wrong {
+  border-color: #a3283a;
+  background: color-mix(in srgb, #a3283a 12%, var(--paper));
+}
+.quiz__opt.is-dim {
+  opacity: 0.55;
+}
+.quiz__why {
+  margin: 0.6rem 0 0;
+  font-size: 0.95rem;
+}
+.quiz__score {
+  font-style: italic;
+  margin: 0 0 1rem;
+}
+
+/* People and themes */
+.tracker {
+  padding: 0.25rem 1.25rem 2rem;
+  overflow-y: auto;
+}
+.tracker h4 {
+  margin: 1.3rem 0 0.4rem;
+  font-size: 1rem;
+}
+.tracker .field {
+  width: 100%;
+  margin-top: 0.8rem;
+}
+.tracker__list {
+  margin: 0;
+}
+.tracker__list > div {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.tracker__list dt {
+  font-weight: 600;
+}
+.tracker__list dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.95rem;
+}
+.tracker__count,
+.tracker__ch {
+  color: var(--soft);
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+.tracker__ch {
+  font-style: italic;
+}
+.tracker__motifs {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.tracker__motifs li {
+  margin: 0.25rem 0;
+}
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 2px;
+  margin-top: 0.5rem;
+}
+.seg button {
+  font: inherit;
+  font-size: 0.9rem;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.3rem 0.85rem;
+  cursor: pointer;
+}
+.seg button.is-on {
+  background: var(--ink);
+  color: var(--paper);
+}
