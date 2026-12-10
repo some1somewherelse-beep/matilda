@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import type { Chapter, ParsedBook, Para } from '../types';
 import { cleanParas, normalizeChars, type CleanOptions } from '../clean';
 import { parseHtmlString, walkHtml } from './html';
-import { autoChapters, chaptersFromHeadings, mergeVerseLines, parasFromText, prettyTitle, wordCount } from './structure';
+import { autoChapters, chaptersFromHeadings, looksLikeHeading, mergeVerseLines, parasFromText, prettyTitle, wordCount } from './structure';
 
 export const ACCEPT = '.pdf,.epub,.docx,.txt,.text,.md,.markdown,.html,.htm,.xhtml,.rtf,.odt,.fb2,.json';
 export const FORMATS_LABEL = 'PDF, EPUB, Word, text, Markdown, web pages, RTF, OpenDocument and FB2';
@@ -174,9 +174,21 @@ export function textBook(text: string, title: string): ParsedBook {
 
 export function finalize(book: ParsedBook, format: string, o: CleanOptions): ImportResult {
   const chapters = book.chapters
-    .map((c) => ({ title: prettyTitle(normalizeChars(c.title)) || 'Untitled section', paras: cleanParas(mergeVerseLines(c.paras), o) }))
+    .map((c) => ({ title: prettyTitle(normalizeChars(c.title)) || 'Untitled section', paras: cleanParas(mergeVerseLines(markTitleLines(c.title, c.paras)), o) }))
     .filter((c) => c.paras.length > 0);
   if (!chapters.length) throw new Error('No readable text was found in this file.');
   const wc = chapters.reduce((n, c) => n + wordCount(c.paras), 0);
   return { ...book, title: normalizeChars(book.title).trim(), chapters, format, wordCount: wc };
+}
+
+/** Lines at the top of a chapter that repeat its title are headings, not text to run on from. */
+function markTitleLines(title: string, paras: Para[]): Para[] {
+  const key = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const t = key(title);
+  return paras.map((p, i) => {
+    if (p.heading || p.text.includes('\n')) return p;
+    const k = key(p.text);
+    if ((i < 4 && k && t.includes(k)) || looksLikeHeading(p.text)) return { ...p, heading: true };
+    return p;
+  });
 }

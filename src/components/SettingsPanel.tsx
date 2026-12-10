@@ -21,6 +21,13 @@ export function SettingsPanel({ open, settings: s, update, onClose }: Props) {
     if (open) FONTS.forEach(loadFont);
   }, [open]);
 
+  // Don't leave keyboard focus inside the closed panel.
+  useEffect(() => {
+    if (!open && document.activeElement instanceof HTMLElement && document.activeElement.closest('.drawer--settings')) {
+      document.activeElement.blur();
+    }
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

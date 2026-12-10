@@ -1635,7 +1635,8 @@ button {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(7.5rem + env(safe-area-inset-bottom));
+  top: calc(4.2rem + env(safe-area-inset-top));
+  pointer-events: none;
   transform: translateX(-50%);
   padding: 0.5rem 1rem;
   border-radius: 6px;

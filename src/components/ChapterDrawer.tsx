@@ -44,7 +44,7 @@ export function ChapterDrawer(p: Props) {
   const results = useMemo(() => {
     const term = q.trim().toLowerCase();
     if (term.length < 3) return [];
-    const out: { para: number; before: string; hit: string; after: string }[] = [];
+    const out: { para: number; word: number; before: string; hit: string; after: string }[] = [];
     p.tk.paras.forEach((para, i) => {
       if (out.length >= 60) return;
       const low = para.text.toLowerCase();
@@ -52,6 +52,8 @@ export function ChapterDrawer(p: Props) {
       if (at < 0) return;
       out.push({
         para: i,
+        // Which word of the paragraph the match is in.
+        word: para.text.slice(0, at).split(/\s+/).filter(Boolean).length - (/\S$/.test(para.text.slice(0, at)) ? 1 : 0),
         before: (at > 60 ? '…' : '') + para.text.slice(Math.max(0, at - 60), at),
         hit: para.text.slice(at, at + term.length),
         after: para.text.slice(at + term.length, at + term.length + 80) + '…',
@@ -127,7 +129,7 @@ export function ChapterDrawer(p: Props) {
             <ul className="search__results">
               {results.map((r) => (
                 <li key={r.para}>
-                  <button onClick={() => p.onJumpTo(p.tk.paraStart[r.para])}>
+                  <button onClick={() => p.onJumpTo(p.tk.paraStart[r.para] + Math.max(0, r.word))}>
                     <span className="search__ch">{p.book.chapters[p.tk.paras[r.para].chapter].title}</span>
                     <span className="search__snip">
                       {r.before}

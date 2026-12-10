@@ -64,7 +64,9 @@ export function PageView({
   const ch = book.paras[p]?.chapter;
   // Neighbouring paragraphs, but never from another chapter.
   const from = p > 0 && book.paras[p - 1].chapter === ch ? p - 1 : p;
-  const to = p + 1 < book.paras.length && book.paras[p + 1].chapter === ch ? p + 1 : p;
+  let to = p;
+  // Show the next paragraph, and past any headings so the text itself shows.
+  while (to + 1 < book.paras.length && book.paras[to + 1].chapter === ch && (to === p || book.paras[to].heading) && to - p < 3) to++;
   const out = [];
   for (let k = from; k <= to; k++) {
     let start = book.paraStart[k];
