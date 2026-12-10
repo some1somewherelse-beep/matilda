@@ -26,6 +26,7 @@ interface Props {
   onSetDeadline: (id: string, deadline?: string) => void;
   onRemoveQuote: (id: string) => void;
   onOpenSettings: () => void;
+  onStudy?: (id: string) => void;
   onDismissError: () => void;
 }
 
@@ -166,6 +167,7 @@ export function Library(p: Props) {
               onDelete={p.onDelete}
               onRename={p.onRename}
               onSetDeadline={p.onSetDeadline}
+              onStudy={p.onStudy}
             />
           )}
         </>
@@ -184,6 +186,7 @@ function OpenBook({
   onDelete,
   onRename,
   onSetDeadline,
+  onStudy,
 }: {
   meta: BookMeta;
   progress?: Progress;
@@ -192,6 +195,7 @@ function OpenBook({
   onDelete: Props['onDelete'];
   onRename: Props['onRename'];
   onSetDeadline: Props['onSetDeadline'];
+  onStudy: Props['onStudy'];
 }) {
   const [book, setBook] = useState<StoredBook | null>(null);
   const [editing, setEditing] = useState(false);
@@ -274,6 +278,11 @@ function OpenBook({
               <button className="btn btn--primary" onClick={() => onOpen(meta.id)}>
                 <Icon name="play" /> {idx > 0 ? 'Continue reading' : 'Start reading'}
               </button>
+              {onStudy && (
+                <button className="btn" onClick={() => onStudy(meta.id)}>
+                  <Icon name="study" /> Study
+                </button>
+              )}
             </div>
             <PlanBlock meta={meta} progress={progress} wpm={settings.wpm} onSet={(d) => onSetDeadline(meta.id, d)} />
             <div className="spread__minor">

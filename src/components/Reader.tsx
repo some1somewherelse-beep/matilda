@@ -19,6 +19,7 @@ interface Props {
   update: (p: Partial<Settings>) => void;
   onExit: () => void;
   onOpenSettings: () => void;
+  onStudy?: (index: number) => void;
   onSummarise: (chapter: number) => void;
   summaryFor: (chapter: number) => string | undefined;
   summaryBusy: number | null;
@@ -214,6 +215,20 @@ export function Reader(p: Props) {
           <button className="btn btn--ghost" onClick={() => void saveQuote()} title="Save this sentence (Q)">
             <Icon name="quote" /> <span className="hide-sm">Save quote</span>
           </button>
+          {p.onStudy && (
+            <button
+              className="btn btn--ghost"
+              onClick={async () => {
+                r.stop();
+                await saveRef.current();
+                p.onStudy!(r.index);
+              }}
+              title="Study this passage"
+              aria-label="Study"
+            >
+              <Icon name="study" /> <span className="hide-sm">Study</span>
+            </button>
+          )}
           {canSpeak && (
             <button
               className={`btn btn--ghost ${settings.listen ? 'is-on' : ''}`}

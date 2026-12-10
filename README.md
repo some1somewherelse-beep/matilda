@@ -10,8 +10,12 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 - **Lets you look back.** Tap or press ← to go back a sentence. Pause to see the whole paragraph with your place marked, and tap any word to restart from there. Speed reading research is clear that losing the ability to re-read is what costs comprehension, so this is built into every control.
 - **Set-text friendly.** Verse keeps its line breaks with a short rest at each line end. Imports strip margin line numbers (as in Emily Wilson's *Odyssey*), page numbers, running headers, footnote markers, ligatures and words split across lines.
 - **Chapters everywhere.** Chapters come from the EPUB contents, PDF bookmarks or headings in the text. Jump to any chapter from the chapters panel, the library or the scrubber under the page, without reloading the book. Search the full text and jump to any match.
-- **Notebook.** Press Q to save the current sentence with its book and chapter. Copy quotes with citations or download them as Markdown.
-- **AI chapter summaries.** Five-sentence summaries of any chapter from Claude, using your own API key, which is stored only in your browser.
+- **Notebook and essay export.** Press Q to save the current sentence with its book, chapter and printed page. Copy quotes with citations or export them to Word or Markdown.
+- **AI help, with your own key.** Five-sentence chapter summaries, a character and theme tracker, and a three-question quiz at the end of each chapter, from Claude. Your API key is stored only in your browser.
+- **Reading plan.** Set a finish date and Matilda gives you a daily target in minutes at your speed, with today's progress on the page.
+- **Listen along.** Your device's voice reads aloud while the words show, sentence by sentence.
+- **Works offline, installs as an app, syncs.** Add Matilda to your home screen or dock and read with no connection. Sign in by emailed link to sync books, places and quotes across devices (Supabase), or move them with a backup file.
+- **Study page (optional).** Switch it on in Settings for close-reading notes, an inline glossary, allusions, a metre view with stresses marked, two translations side by side, critical context, seminar briefs, theme tags for quotes, and spaced-repetition flashcards.
 - **Your page, your way.** Ten themes, Calisto MT plus 20 popular typefaces, text size, one to three words at a time, adjustable pauses, rest reminders, hold-to-read on touch screens.
 - **Imports** PDF, EPUB, Word (.docx), plain text, Markdown, HTML, RTF, OpenDocument (.odt) and FB2, or pasted text. Kindle files need converting to EPUB first (Calibre does this for free).
 
@@ -26,6 +30,7 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 | [ ] | Previous or next chapter |
 | C | Chapters and search |
 | Q | Save the current sentence |
+| L | Listen along on or off |
 | ? | Show shortcuts |
 | Esc | Pause, close or go back |
 

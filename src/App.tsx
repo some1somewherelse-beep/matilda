@@ -3,7 +3,7 @@ import type { BookMeta, Progress, Quote, Settings, StoredBook } from './lib/type
 import { loadSettings, saveSettings } from './lib/settings';
 import { applyTheme, themeById } from './lib/themes';
 import { applyFont, fontById } from './lib/fonts';
-import { allProgress, deleteBook, getProgress, getSummary, listBooks, listQuotes, loadBook, removeQuote, renameBook, saveBook, saveSummary, setDeadline, touchBook, uid } from './lib/storage';
+import { allProgress, deleteBook, getProgress, getSummary, saveProgress, listBooks, listQuotes, loadBook, removeQuote, renameBook, saveBook, saveSummary, setDeadline, touchBook, uid } from './lib/storage';
 import { finalize, importFile, textBook } from './lib/importers';
 import { tokenize } from './lib/rsvp';
 import { SAMPLE_TEXT, SAMPLE_TITLE } from './lib/sample';
@@ -11,10 +11,11 @@ import { Library } from './components/Library';
 import { Reader } from './components/Reader';
 import { SettingsPanel } from './components/SettingsPanel';
 import { PasteDialog } from './components/PasteDialog';
+import { Study } from './components/Study';
 import { download, makeBackup, restoreBackup } from './lib/export';
 import { useSync } from './hooks/useSync';
 
-type View = { kind: 'library' } | { kind: 'reader'; book: StoredBook; index: number };
+type View = { kind: 'library' } | { kind: 'reader'; book: StoredBook; index: number } | { kind: 'study'; book: StoredBook; index: number; fromReader: boolean };
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings);
@@ -131,6 +132,14 @@ export default function App() {
     setView({ kind: 'reader', book, index });
   }, []);
 
+  const openStudy = useCallback(async (id: string, index?: number, fromReader = false) => {
+    const book = await loadBook(id);
+    if (!book) return;
+    const at = index ?? (await getProgress(id))?.index ?? 0;
+    setView({ kind: 'study', book, index: at, fromReader });
+    void listQuotes().then(setQuotes);
+  }, []);
+
   const abort = useRef<AbortController | null>(null);
   const summarise = useCallback(
     async (chapter: number) => {
@@ -175,7 +184,24 @@ export default function App() {
 
   return (
     <>
-      {view.kind === 'library' ? (
+      {view.kind === 'study' ? (
+        <Study
+          key={view.book.id}
+          book={view.book}
+          index={view.index}
+          books={books}
+          quotes={quotes}
+          settings={settings}
+          fromReader={view.fromReader}
+          onBack={() => (view.fromReader ? void openBook(view.book.id) : void exitReader())}
+          onRead={async (index) => {
+            await saveProgress(view.book.id, { ...((await getProgress(view.book.id)) ?? { wordsRead: 0, secondsRead: 0 }), index, updatedAt: Date.now() });
+            void openBook(view.book.id);
+          }}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onQuotesChanged={async () => setQuotes(await listQuotes())}
+        />
+      ) : view.kind === 'library' ? (
         <Library
           books={books}
           progress={progress}
@@ -208,6 +234,7 @@ export default function App() {
             setQuotes(await listQuotes());
           }}
           onOpenSettings={() => setSettingsOpen(true)}
+          onStudy={settings.studyMode ? (id) => void openStudy(id) : undefined}
           onDismissError={() => setError('')}
         />
       ) : (
@@ -219,6 +246,7 @@ export default function App() {
           update={update}
           onExit={exitReader}
           onOpenSettings={() => setSettingsOpen(true)}
+          onStudy={settings.studyMode ? (index) => void openStudy(view.book.id, index, true) : undefined}
           onSummarise={summarise}
           summaryFor={(c) => summaries[c]}
           summaryBusy={summaryBusy}
