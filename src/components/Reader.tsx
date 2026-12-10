@@ -196,7 +196,7 @@ export function Reader(p: Props) {
       </header>
 
       <main className="sheet" style={{ ['--scale' as string]: settings.textScale }}>
-        <p className="sheet__head">{chapters[chapter]?.title}</p>
+        <p className="sheet__head">{chapters[r.interrupt?.kind === 'chapter-end' ? r.interrupt.chapter : chapter]?.title}</p>
 
         <div className="sheet__body" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
           {it ? (
