@@ -103,9 +103,9 @@ describe('structure', () => {
   it('splits plain text into chapters', () => {
     const paras = [
       { text: 'Chapter 1' },
-      { text: 'It was the best of times.' },
+      { text: 'It was the best of times, it was the worst of times.' },
       { text: 'Chapter 2' },
-      { text: 'It was the worst of times.' },
+      { text: 'It was the age of wisdom, it was the age of foolishness.' },
     ];
     const ch = autoChapters(paras, 'Book');
     expect(ch.map((c) => c.title)).toEqual(['Chapter 1', 'Chapter 2']);
@@ -115,5 +115,32 @@ describe('structure', () => {
     expect(v[0].verse).toBeFalsy(); // long and even lines: prose
     const poem = parasFromLines(['Shall I compare thee', 'to a summer’s day?', 'Thou art more lovely', 'and more temperate', 'Rough winds do shake the darling buds of May']);
     expect(poem[0].verse).toBe(true);
+  });
+});
+
+describe('chapter detection', () => {
+  it('ignores a printed contents list but finds real chapters', async () => {
+    const { chaptersFromText, prettyTitle, mergeVerseLines } = await import('../importers/structure');
+    const body = 'Sing to me of the man, Muse, the man of twists and turns driven time and again off course.';
+    const paras = [
+      { text: 'CONTENTS' },
+      { text: 'BOOK 1 The Boy and the Goddess' },
+      { text: 'BOOK 2 A Dangerous Journey' },
+      { text: 'BOOK 3 An Old King Remembers' },
+      { text: 'BOOK 1' },
+      { text: 'The Boy and the Goddess' },
+      { text: body },
+      { text: 'BOOK 2' },
+      { text: 'A Dangerous Journey' },
+      { text: body },
+    ];
+    const ch = chaptersFromText(paras);
+    expect(ch.map((c) => c.title)).toEqual(['Opening pages', 'Book 1: The Boy and the Goddess', 'Book 2: A Dangerous Journey']);
+    expect(prettyTitle('BOOK 1The Boy and the Goddess')).toBe('Book 1: The Boy and the Goddess');
+    expect(prettyTitle('TRANSLATOR’S NOTE')).toBe('Translator’s Note');
+    const lines = ['Tell me about a complicated man.', 'Muse, tell me how he wandered and was lost', 'when he had wrecked the holy town of Troy,', 'and where he went, and who he met, the pain'];
+    const merged = mergeVerseLines(lines.map((text) => ({ text })));
+    expect(merged).toHaveLength(1);
+    expect(merged[0].verse).toBe(true);
   });
 });

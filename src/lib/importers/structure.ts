@@ -148,8 +148,8 @@ export function chaptersFromText(paras: Para[]): Chapter[] {
     if (isCand[i]) {
       // Words until the next heading: a contents list has almost none.
       let gap = 0;
-      for (let j = i + 1; j < paras.length && !isCand[j] && gap < 60; j++) gap += words[j];
-      if (gap >= 60) {
+      for (let j = i + 1; j < paras.length && !isCand[j] && gap < 8; j++) gap += words[j];
+      if (gap >= 8) {
         if (cur.paras.length) out.push(cur);
         let title = paras[i].text;
         const heads: Para[] = [{ ...paras[i], heading: true }];
