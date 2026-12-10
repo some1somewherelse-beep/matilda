@@ -934,7 +934,14 @@ button {
 .pv__p.is-verse {
   text-align: left;
   text-indent: 0;
-  padding-left: 1.4em;
+  padding-left: 0.4em;
+}
+
+.pv__line {
+  display: block;
+  hyphens: manual;
+  padding-left: 1.2em;
+  text-indent: -1.2em;
 }
 
 .pv__p.is-heading {

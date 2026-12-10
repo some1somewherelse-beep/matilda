@@ -69,6 +69,7 @@ export function PageView({
   while (to + 1 < book.paras.length && book.paras[to + 1].chapter === ch && (to === p || book.paras[to].heading) && to - p < 3) to++;
   const out = [];
   for (let k = from; k <= to; k++) {
+    const para = book.paras[k];
     let start = book.paraStart[k];
     let stop = k + 1 < book.paraStart.length ? book.paraStart[k + 1] : book.tokens.length;
     // Long passages (a whole book of verse can be one block): show a window.
@@ -81,16 +82,23 @@ export function PageView({
       if (k < p) start = stop - Math.min(stop - start, 40);
       else stop = start + 40;
     }
-    const para = book.paras[k];
-    const words = [];
+    const words: React.ReactNode[] = [];
+    let line: React.ReactNode[] = [];
     for (let i = start; i < stop; i++) {
       const t = book.tokens[i];
-      words.push(
+      line.push(
         <span key={i} className={`pv__w ${i === index ? 'is-here' : ''}`} onClick={() => onPick(i)}>
           {t.text}
         </span>,
-        t.lineEnd ? <br key={`b${i}`} /> : ' ',
+        ' ',
       );
+      // Verse lines are blocks with a hanging indent, so a wrapped line
+      // on a narrow screen doesn't look like a new line of the poem.
+      if (t.lineEnd || i === stop - 1) {
+        if (para.verse) words.push(<span key={`l${i}`} className="pv__line">{line}</span>);
+        else words.push(...line, t.lineEnd ? <br key={`b${i}`} /> : null);
+        line = [];
+      }
     }
     out.push(
       <p key={k} className={`pv__p ${para.verse ? 'is-verse' : ''} ${para.heading ? 'is-heading' : ''} ${k === p ? 'is-current' : ''}`}>

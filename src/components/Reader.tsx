@@ -80,10 +80,13 @@ export function Reader(p: Props) {
   };
 
   const saveQuote = useCallback(async () => {
-    const a = sentenceStartBefore(tk.tokens, r.index);
-    const b = sentenceEndAfter(tk.tokens, r.index);
+    // On a heading, quote the first sentence of the text after it.
+    let i = r.index;
+    while (i < tk.tokens.length - 1 && tk.paras[tk.tokens[i].para].heading) i++;
+    const a = sentenceStartBefore(tk.tokens, i);
+    const b = sentenceEndAfter(tk.tokens, i);
     const text = tk.tokens.slice(a, b + 1).map((t) => t.text).join(' ');
-    await addQuote({ id: uid(), bookId: book.id, bookTitle: book.title, author: book.author, chapterTitle: book.chapters[chapter].title, text, createdAt: Date.now() });
+    await addQuote({ id: uid(), bookId: book.id, bookTitle: book.title, author: book.author, chapterTitle: book.chapters[tk.tokens[i].chapter].title, text, createdAt: Date.now() });
     flash('Quote saved to your notebook');
   }, [tk, r.index, book, chapter]);
 
@@ -362,7 +365,7 @@ function Rail({ tk, index, pct, titles, onSeek }: { tk: ReturnType<typeof tokeni
       aria-valuemax={100}
       aria-valuenow={Math.round(pct)}
       aria-valuetext={`${Math.round(pct)}% through the book`}
-      onPointerMove={(e) => setHover(at(e.clientX))}
+      onPointerMove={(e) => e.pointerType === 'mouse' && setHover(at(e.clientX))}
       onPointerLeave={() => setHover(null)}
       onClick={(e) => {
         const { i } = at(e.clientX);
