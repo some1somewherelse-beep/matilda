@@ -89,7 +89,10 @@ function pageParas(lines: Line[], page: number, bodySize: number): PagePara[] {
 }
 
 export async function parsePdf(data: ArrayBuffer, fallbackTitle: string, onProgress?: (f: number) => void): Promise<ParsedBook> {
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(data) }).promise;
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(data) }).promise.catch((e: Error) => {
+    if (e?.name === 'PasswordException') throw new Error('This PDF is password-protected. Open it, save an unprotected copy, and add that instead.');
+    throw new Error('This file isn’t a readable PDF. It may be damaged or only partly downloaded.');
+  });
   const meta = await doc.getMetadata().catch(() => null);
   const info = (meta?.info ?? {}) as { Title?: string; Author?: string };
 
@@ -106,12 +109,13 @@ export async function parsePdf(data: ArrayBuffer, fallbackTitle: string, onProgr
   }
 
   // Remove running heads and footers by comparing text, keeping positions.
+  // Large-type lines are headings, even when a running head repeats their words.
+  const bodySize = median(pages.flat().map((l) => l.size)) || 10;
   const kept = stripRunningHeads(pages.map((p) => p.map((l) => l.text)));
   const cleanPages = pages.map((p, i) => {
     const keep = new Set(kept[i]);
-    return p.filter((l) => keep.has(l.text));
+    return p.filter((l) => keep.has(l.text) || l.size > bodySize * 1.25);
   });
-  const bodySize = median(cleanPages.flat().map((l) => l.size)) || 10;
 
   const paras: PagePara[] = [];
   cleanPages.forEach((lines, i) => {

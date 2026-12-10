@@ -64,7 +64,17 @@ async function readToc(zip: JSZip, opf: Document, opfPath: string): Promise<TocE
 }
 
 export async function parseEpub(data: ArrayBuffer, o: WalkOptions): Promise<ParsedBook> {
-  const zip = await JSZip.loadAsync(data);
+  let zip: JSZip;
+  try {
+    zip = await JSZip.loadAsync(data);
+  } catch {
+    throw new Error('This file isn’t a readable EPUB. It may be damaged or only partly downloaded; try downloading it again.');
+  }
+  const encryption = await zip.file('META-INF/encryption.xml')?.async('string');
+  // Font obfuscation is harmless; encrypted chapter files mean DRM.
+  if (encryption && /<(\w+:)?CipherReference[^>]*URI="[^"]*\.x?html?"/i.test(encryption)) {
+    throw new Error('This EPUB is copy-protected (DRM), so its text can’t be read outside the store’s own app. A DRM-free copy of the book will work.');
+  }
   const container = await zip.file('META-INF/container.xml')?.async('string');
   if (!container) throw new Error('This EPUB is missing its container file, so it may be damaged.');
   const opfPath = xml(container).getElementsByTagName('rootfile')[0]?.getAttribute('full-path') ?? '';

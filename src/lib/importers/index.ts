@@ -124,7 +124,9 @@ export async function importFile(file: File, o: CleanOptions, onProgress?: (f: n
     }
     case 'docx': {
       const mammoth = await import('mammoth');
-      const res = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+      const res = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() }).catch(() => {
+        throw new Error('This file isn’t a readable Word document. It may be damaged, or it may be an older .doc file renamed to .docx.');
+      });
       book = htmlBook(res.value, file.name, o);
       book.title = titleFromName(file.name);
       break;
@@ -141,13 +143,15 @@ export async function importFile(file: File, o: CleanOptions, onProgress?: (f: n
       break;
     }
     case 'odt':
-      book = await odtBook(await file.arrayBuffer(), file.name);
+      book = await odtBook(await file.arrayBuffer(), file.name).catch((e) => {
+        throw /zip/i.test(String(e)) ? new Error('This file isn’t a readable OpenDocument file. It may be damaged.') : e;
+      });
       break;
     case 'fb2':
       book = fb2Book(await file.text(), file.name);
       break;
     case 'mobi': case 'azw': case 'azw3': case 'kfx':
-      throw new Error('Kindle files (MOBI, AZW) are locked to Kindle apps. Convert the book to EPUB with the free Calibre app, then import the EPUB.');
+      throw new Error('Matilda can’t open Kindle files (MOBI, AZW). Convert the book to EPUB with the free Calibre app, then add the EPUB.');
     case 'doc':
       throw new Error('Older Word .doc files can’t be read in the browser. Open it in Word or Google Docs and save it as .docx, then import that.');
     case 'pages':
