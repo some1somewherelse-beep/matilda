@@ -2,9 +2,9 @@
   "name": "Matilda",
   "short_name": "Matilda",
   "description": "Read books and documents one word at a time, fast.",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#D9DDD0",
   "theme_color": "#D9DDD0",
-  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+  "icons": [{ "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }
