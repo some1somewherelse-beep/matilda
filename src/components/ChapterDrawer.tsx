@@ -94,26 +94,24 @@ export function ChapterDrawer(p: Props) {
                     <span className="toc__time">{formatDuration(durations[i].ms)}</span>
                   </button>
                   {summary && <p className="toc__summary">{summary}</p>}
-                  {i <= p.current && p.settings.apiKey && (
+                  {(p.settings.apiKey || i === p.current) && (
                     <div className="toc__actions">
-                      <button className="link" onClick={() => p.onQuiz(i)}>
-                        Quiz me on this chapter
-                      </button>
-                    </div>
-                  )}
-                  {!summary && (
-                    <div className="toc__actions">
-                      {busy ? (
+                      {summary ? null : busy ? (
                         <span className="muted">Summarising…</span>
                       ) : p.settings.apiKey ? (
                         <button className="link" onClick={() => p.onSummarise(i)}>
                           Summarise in five sentences
                         </button>
-                      ) : i === p.current ? (
+                      ) : (
                         <button className="link" onClick={p.onOpenSettings}>
                           Add your Claude API key to get chapter summaries
                         </button>
-                      ) : null}
+                      )}
+                      {p.settings.apiKey && i <= p.current && (
+                        <button className="link" onClick={() => p.onQuiz(i)}>
+                          Quiz me
+                        </button>
+                      )}
                       {err && <span className="error">{err}</span>}
                     </div>
                   )}
