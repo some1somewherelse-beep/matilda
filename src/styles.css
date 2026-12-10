@@ -777,6 +777,7 @@ button {
 }
 
 .sheet__paused {
+  position: relative;
   overflow-y: auto;
   cursor: auto;
   max-height: 48%;

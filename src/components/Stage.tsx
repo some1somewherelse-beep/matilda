@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useLayoutEffect, useRef } from 'react';
 import { splitAtPivot, type Tokenized } from '../lib/rsvp';
 
 interface Props {
@@ -50,6 +50,16 @@ export function PageView({
   index: number;
   onPick: (i: number) => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Keep the current word in view, even inside a very long verse passage.
+  useLayoutEffect(() => {
+    const here = ref.current?.querySelector('.is-here');
+    const box = ref.current?.closest('.sheet__paused');
+    if (here && box) {
+      const h = here as HTMLElement;
+      box.scrollTop = h.offsetTop - box.clientHeight / 2;
+    }
+  }, [index]);
   const p = book.tokens[index]?.para ?? 0;
   const ch = book.paras[p]?.chapter;
   // Neighbouring paragraphs, but never from another chapter.
@@ -57,8 +67,18 @@ export function PageView({
   const to = p + 1 < book.paras.length && book.paras[p + 1].chapter === ch ? p + 1 : p;
   const out = [];
   for (let k = from; k <= to; k++) {
-    const start = book.paraStart[k];
-    const stop = k + 1 < book.paraStart.length ? book.paraStart[k + 1] : book.tokens.length;
+    let start = book.paraStart[k];
+    let stop = k + 1 < book.paraStart.length ? book.paraStart[k + 1] : book.tokens.length;
+    // Long passages (a whole book of verse can be one block): show a window.
+    const WINDOW = 160;
+    if (k === p && stop - start > WINDOW * 2) {
+      start = Math.max(start, index - WINDOW);
+      while (start > book.paraStart[k] && !book.tokens[start - 1].lineEnd && book.tokens[start - 1].stop < 2) start--;
+      stop = Math.min(stop, index + WINDOW);
+    } else if (k !== p && stop - start > WINDOW) {
+      if (k < p) start = stop - Math.min(stop - start, 40);
+      else stop = start + 40;
+    }
     const para = book.paras[k];
     const words = [];
     for (let i = start; i < stop; i++) {
@@ -76,7 +96,11 @@ export function PageView({
       </p>,
     );
   }
-  return <div className="pv">{out}</div>;
+  return (
+    <div className="pv" ref={ref}>
+      {out}
+    </div>
+  );
 }
 
 /** One faint line of context under the word: the current sentence. */

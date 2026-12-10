@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import type { Chapter, ParsedBook, Para } from '../types';
 import { walkHtml, type WalkOptions } from './html';
-import { chaptersFromHeadings } from './structure';
+import { chaptersFromText, pickStructure } from './structure';
 
 interface TocEntry {
   title: string;
@@ -85,61 +85,111 @@ export async function parseEpub(data: ArrayBuffer, o: WalkOptions): Promise<Pars
     .map((r) => manifest.get(r.getAttribute('idref') ?? ''))
     .filter((x): x is { href: string; type: string } => !!x && /html|xml/.test(x.type));
 
-  const toc = await readToc(zip, opf, opfPath);
-  // Keep only TOC entries we can place, in reading order.
-  const byFile = new Map<string, TocEntry[]>();
-  for (const t of toc) {
-    if (!t.title) continue;
-    if (!byFile.has(t.file)) byFile.set(t.file, []);
-    byFile.get(t.file)!.push(t);
-  }
+  const toc = (await readToc(zip, opf, opfPath)).filter((t) => t.title);
 
-  const chapters: Chapter[] = [];
-  let cur: Chapter | null = null;
-  const allParas: Para[] = [];
-
+  // Load every spine document once.
+  const docs: { href: string; doc: Document }[] = [];
   for (const item of spine) {
     const text = await zip.file(item.href)?.async('string');
     if (!text) continue;
     let doc = xml(text, 'application/xhtml+xml');
     if (doc.getElementsByTagName('parsererror').length) doc = xml(text, 'text/html');
-    const entries = byFile.get(item.href) ?? [];
-    const fragTitles = new Map(entries.filter((e) => e.frag).map((e) => [e.frag!, e.title]));
-    const whole = entries.find((e) => !e.frag);
-    if (whole) {
-      cur = { title: whole.title, paras: [] };
-      chapters.push(cur);
-    }
-    const startMarks: { at: number; title: string }[] = [];
-    const paras = walkHtml(doc, {
-      ...o,
-      anchors: new Set(fragTitles.keys()),
-      onAnchor: (id, at) => startMarks.push({ at, title: fragTitles.get(id)! }),
-    });
-    allParas.push(...paras);
-    let k = 0;
-    paras.forEach((p, i) => {
-      while (k < startMarks.length && startMarks[k].at === i) {
-        // Two anchors at the same spot: keep the later (more specific) one.
-        if (cur && cur.paras.length === 0 && chapters.length) cur.title = startMarks[k].title;
-        else {
-          cur = { title: startMarks[k].title, paras: [] };
-          chapters.push(cur);
-        }
-        k++;
-      }
-      if (!cur) {
-        cur = { title: 'Opening pages', paras: [] };
-        chapters.push(cur);
-      }
-      cur.paras.push(p);
-    });
+    docs.push({ href: item.href, doc });
   }
 
-  let result = chapters.filter((c) => c.paras.length > 0);
-  // Some EPUBs have no usable TOC: fall back to headings in the text.
-  if (result.length <= 1 && allParas.some((p) => p.heading)) {
-    result = chaptersFromHeadings(allParas, 'Opening pages');
+  // Many converted books (Calibre from PDF, for example) have a useless TOC
+  // but a printed contents page full of links. Collect those as well.
+  const contents = findContentsPage(docs);
+  const candidates: TocEntry[][] = [toc, contents].filter((c) => c.length >= 2);
+
+  // Walk every document, recording where each candidate anchor lands.
+  const anchorsByFile = new Map<string, Set<string>>();
+  for (const list of candidates)
+    for (const e of list) {
+      if (!e.frag) continue;
+      if (!anchorsByFile.has(e.file)) anchorsByFile.set(e.file, new Set());
+      anchorsByFile.get(e.file)!.add(e.frag);
+    }
+  const allParas: Para[] = [];
+  const fileStart = new Map<string, number>();
+  const anchorAt = new Map<string, number>();
+  for (const { href, doc } of docs) {
+    fileStart.set(href, allParas.length);
+    const base = allParas.length;
+    const paras = walkHtml(doc, {
+      ...o,
+      anchors: anchorsByFile.get(href),
+      onAnchor: (id, at) => {
+        if (!anchorAt.has(`${href}#${id}`)) anchorAt.set(`${href}#${id}`, base + at);
+      },
+    });
+    allParas.push(...paras);
   }
-  return { title, author, chapters: result };
+
+  const fromEntries = (list: TocEntry[]): Chapter[] => {
+    const starts: { at: number; title: string }[] = [];
+    for (const e of list) {
+      const at = e.frag ? anchorAt.get(`${e.file}#${e.frag}`) ?? fileStart.get(e.file) : fileStart.get(e.file);
+      if (at !== undefined) starts.push({ at, title: e.title });
+    }
+    starts.sort((x, y) => x.at - y.at);
+    const out: Chapter[] = [];
+    if (starts.length && starts[0].at > 0) out.push({ title: 'Opening pages', paras: allParas.slice(0, starts[0].at) });
+    starts.forEach((st, k) => {
+      const end = k + 1 < starts.length ? starts[k + 1].at : allParas.length;
+      if (end > st.at) out.push({ title: st.title, paras: allParas.slice(st.at, end) });
+    });
+    return out;
+  };
+
+  const options: Chapter[][] = candidates.map(fromEntries);
+  options.push(chaptersFromText(allParas));
+  return { title, author, chapters: pickStructure(options) };
+}
+
+/**
+ * A printed contents page: one document whose links mostly point forward to
+ * other documents in the book. Notes pages link backwards, so they're skipped.
+ */
+function findContentsPage(docs: { href: string; doc: Document }[]): TocEntry[] {
+  const order = new Map(docs.map((d, i) => [d.href, i]));
+  let best: TocEntry[] = [];
+  docs.forEach(({ href, doc }, i) => {
+    if (i > docs.length / 2) return;
+    const links = Array.from(doc.getElementsByTagName('a'));
+    const entries: TocEntry[] = [];
+    let forward = 0;
+    for (const a of links) {
+      const raw = a.getAttribute('href') ?? '';
+      if (!raw || /^[a-z]+:/i.test(raw)) continue;
+      const file = resolve(href, raw);
+      const target = order.get(file);
+      if (target === undefined || file === href) continue;
+      if (target > i) forward++;
+      let text = (a.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (!text) {
+        const block = a.closest('p, li, div, h1, h2, h3, h4, h5, h6, td');
+        text = block ? spacedText(block) : '';
+      }
+      if (!text || /^\[?\d{1,3}\]?$/.test(text)) continue;
+      entries.push({ title: text, file, frag: raw.split('#')[1] });
+    }
+    const files = new Set(entries.map((e) => e.file));
+    if (entries.length >= 5 && files.size >= 3 && forward / entries.length > 0.7 && entries.length > best.length) best = entries;
+  });
+  return best;
+}
+
+/** Text of an element with a space between child elements ("BOOK 1" + "The Boy"). */
+function spacedText(el: Element): string {
+  const parts: string[] = [];
+  const walk = (n: Node) => {
+    if (n.nodeType === 3) parts.push(n.nodeValue ?? '');
+    else n.childNodes.forEach((c) => {
+      walk(c);
+      if (c.nodeType === 1) parts.push(' ');
+    });
+  };
+  walk(el);
+  return parts.join('').replace(/\s+/g, ' ').trim();
 }

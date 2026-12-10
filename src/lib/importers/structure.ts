@@ -50,11 +50,12 @@ export function chaptersFromHeadings(paras: Para[], fallbackTitle: string): Chap
 
 /** Plain text (or PDF lines with no outline): detect headings, else split evenly. */
 export function autoChapters(paras: Para[], title: string): Chapter[] {
-  const marked = paras.map((p) => ({ ...p, heading: p.heading || (!p.text.includes('\n') && looksLikeHeading(p.text)) }));
-  const headingCount = marked.filter((p) => p.heading).length;
-  const total = wordCount(paras);
-  if (headingCount >= 2 && headingCount <= Math.max(400, total / 200)) {
-    return chaptersFromHeadings(marked, 'Opening');
+  const found = chaptersFromText(paras);
+  if (found.length >= 2) return found;
+  // Fall back to marked headings (from HTML or font size in a PDF).
+  if (paras.filter((p) => p.heading).length >= 2) {
+    const byHeading = chaptersFromHeadings(paras, 'Opening pages');
+    if (byHeading.length >= 2) return byHeading;
   }
   return evenSections(paras, title);
 }
@@ -105,4 +106,114 @@ export function parasFromLines(lines: string[]): Para[] {
   // Prose with hard wraps: join with spaces, rejoin broken hyphenation.
   const joined = lines.join('\n').replace(/(\p{Ll})[-‐]\n(\p{Ll})/gu, '$1$2').replace(/\n/g, ' ');
   return [{ text: joined }];
+}
+
+const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with', 'from']);
+
+/** Tidy a chapter title: "BOOK 1The Boy" → "Book 1: The Boy", "INTRODUCTION" → "Introduction". */
+export function prettyTitle(raw: string): string {
+  let t = raw.replace(/\s+/g, ' ').trim();
+  t = t.replace(/^((?:book|chapter|part|canto|act|volume|section)\s+(?:\d+|[IVXLC]+\b))\s*[:.—–-]?\s*(?=\S)/i, '$1: ');
+  const letters = t.replace(/[^\p{L}]/gu, '');
+  // Mostly capitals: set in title case, but keep roman numerals.
+  const titlePart = t.includes(': ') ? t.split(': ') : [t];
+  const fix = (part: string) => {
+    const l = part.replace(/[^\p{L}]/gu, '');
+    if (l.length < 3 || l.replace(/[^\p{Lu}]/gu, '').length / l.length < 0.8) return part;
+    return part
+      .toLowerCase()
+      .split(' ')
+      .map((w, i) => {
+        if (/^[ivxlc]+$/.test(w) && w.length <= 5 && i > 0) return w.toUpperCase();
+        if (i > 0 && SMALL_WORDS.has(w)) return w;
+        return w.charAt(0).toUpperCase() + w.slice(1);
+      })
+      .join(' ');
+  };
+  if (letters.length) t = titlePart.map(fix).join(': ');
+  return t;
+}
+
+/**
+ * Find chapter headings in running text ("BOOK 1", "Chapter Twelve", "IV"),
+ * attach a following subtitle line, and ignore dense lists of headings
+ * (a printed contents page).
+ */
+export function chaptersFromText(paras: Para[]): Chapter[] {
+  const isCand = paras.map((p) => !p.text.includes('\n') && looksLikeHeading(p.text));
+  const words = paras.map((p) => p.text.split(/\s+/).filter(Boolean).length);
+  const out: Chapter[] = [];
+  let cur: Chapter = { title: 'Opening pages', paras: [] };
+  for (let i = 0; i < paras.length; i++) {
+    if (isCand[i]) {
+      // Words until the next heading: a contents list has almost none.
+      let gap = 0;
+      for (let j = i + 1; j < paras.length && !isCand[j] && gap < 60; j++) gap += words[j];
+      if (gap >= 60) {
+        if (cur.paras.length) out.push(cur);
+        let title = paras[i].text;
+        const heads: Para[] = [{ ...paras[i], heading: true }];
+        const next = paras[i + 1];
+        if (title.split(/\s+/).length <= 3 && next && !next.text.includes('\n') && next.text.length < 70 && !/[.,;:!?]$/.test(next.text) && !isCand[i + 1]) {
+          title += ': ' + next.text;
+          heads.push({ ...next, heading: true });
+          i++;
+        }
+        cur = { title: prettyTitle(title), paras: heads };
+        continue;
+      }
+    }
+    cur.paras.push(paras[i]);
+  }
+  if (cur.paras.length) out.push(cur);
+  return out;
+}
+
+/**
+ * Choose between candidate chapter structures (EPUB contents, printed
+ * contents page, headings in the text). The best one splits the book most
+ * evenly; earlier candidates win near-ties.
+ */
+export function pickStructure(options: Chapter[][]): Chapter[] {
+  const scored = options
+    .map((chs) => chs.filter((c) => c.paras.length > 0))
+    .filter((chs) => chs.length >= 2)
+    .map((chs) => {
+      const w = chs.map((c) => wordCount(c.paras));
+      const total = w.reduce((a, b) => a + b, 0) || 1;
+      return { chs, share: Math.max(...w) / total };
+    });
+  if (!scored.length) {
+    const all = options.flat().flatMap((c) => c.paras);
+    return options[0]?.length ? options[0] : [{ title: 'Text', paras: all }];
+  }
+  const best = Math.min(...scored.map((s) => s.share));
+  return scored.find((s) => s.share <= best + 0.05)!.chs.map((c) => ({ ...c, title: prettyTitle(c.title) }));
+}
+
+/**
+ * Some books (EPUBs converted from PDF, many web pages) put each line of a
+ * poem in its own paragraph. Join runs of short, unpunctuated lines into
+ * verse paragraphs so they read as lines, not as separate paragraphs.
+ */
+export function mergeVerseLines(paras: Para[]): Para[] {
+  const out: Para[] = [];
+  const isLine = (p: Para) => !p.heading && !p.text.includes('\n') && p.text.trim().length > 0 && p.text.trim().length <= 80;
+  let i = 0;
+  while (i < paras.length) {
+    if (!isLine(paras[i])) {
+      out.push(paras[i]);
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < paras.length && isLine(paras[j])) j++;
+    const run = paras.slice(i, j);
+    const open = run.filter((p) => !/[.!?"”’)]\s*\d*$/.test(p.text.trim())).length;
+    if (run.length >= 4 && open / run.length >= 0.35) {
+      out.push({ text: run.map((p) => p.text.trim()).join('\n'), verse: true });
+    } else out.push(...run);
+    i = j;
+  }
+  return out;
 }

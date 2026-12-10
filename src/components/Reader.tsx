@@ -67,6 +67,13 @@ export function Reader(p: Props) {
     if (!r.playing) void saveRef.current();
   }, [r.playing]);
 
+  // Save the final position before leaving so the shelf shows it.
+  const exit = useCallback(async () => {
+    r.stop();
+    await saveRef.current();
+    p.onExit();
+  }, [r, p]);
+
   const flash = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(''), 2200);
@@ -99,6 +106,7 @@ export function Reader(p: Props) {
       if (document.querySelector('.drawer--settings.is-open, .modal')) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
+      if (drawer && k !== 'Escape') return;
       if (k === ' ' || k === 'k') r.toggle();
       else if (k === 'ArrowLeft') e.shiftKey ? r.step(-1) : r.prevSentence();
       else if (k === 'ArrowRight') e.shiftKey ? r.step(1) : r.nextSentence();
@@ -113,13 +121,13 @@ export function Reader(p: Props) {
         if (drawer) setDrawer(false);
         else if (help) setHelp(false);
         else if (r.playing) r.stop();
-        else p.onExit();
+        else void exit();
       } else return;
       e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [r, chapter, nudgeSpeed, saveQuote, drawer, help, p]);
+  }, [r, chapter, nudgeSpeed, saveQuote, drawer, help, exit]);
 
   // While reading, the controls fade back until the pointer moves.
   const wake = useCallback(() => {
@@ -164,7 +172,7 @@ export function Reader(p: Props) {
   return (
     <div className={`reader ${r.playing ? 'is-playing' : ''} ${r.playing && !awake ? 'is-quiet' : ''}`} onPointerMove={r.playing ? wake : undefined}>
       <header className="reader__bar">
-        <button className="btn btn--ghost" onClick={p.onExit} aria-label="Back to your library">
+        <button className="btn btn--ghost" onClick={() => void exit()} aria-label="Back to your library">
           <Icon name="back" /> <span className="hide-sm">Library</span>
         </button>
         <div className="reader__where">
