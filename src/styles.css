@@ -1963,3 +1963,10 @@ button {
 .plan__links {
   font-size: 0.9rem;
 }
+
+.btn--ghost.is-on {
+  color: var(--accent);
+}
+.btn--ghost.is-on svg {
+  stroke-width: 2;
+}

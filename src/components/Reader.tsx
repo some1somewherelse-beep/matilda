@@ -25,6 +25,8 @@ interface Props {
   summaryError: { chapter: number; message: string } | null;
 }
 
+const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
+
 export function Reader(p: Props) {
   const { book, settings } = p;
   const tk = useMemo(() => tokenize(book.chapters), [book]);
@@ -109,6 +111,10 @@ export function Reader(p: Props) {
     flash('Quote saved to your notebook');
   }, [tk, r.index, book, chapter]);
 
+  useEffect(() => {
+    if (r.speechFailed) flash('This device couldn’t read aloud, so Matilda carries on silently.');
+  }, [r.speechFailed]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const nudgeSpeed = useCallback(
     (dir: 1 | -1) => {
       const v = settings.wpm;
@@ -136,6 +142,10 @@ export function Reader(p: Props) {
       else if (k === 'ArrowDown') nudgeSpeed(-1);
       else if (k === '[') r.goChapter(chapter - 1);
       else if (k === ']') r.goChapter(chapter + 1);
+      else if ((k === 'l' || k === 'L') && canSpeak) {
+        p.update({ listen: !settings.listen });
+        flash(settings.listen ? 'Listen along off' : 'Listen along on');
+      }
       else if (k === 'c') setDrawer((d) => !d);
       else if (k === 'q') void saveQuote();
       else if (k === '?') setHelp((h) => !h);
@@ -149,7 +159,7 @@ export function Reader(p: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [r, chapter, nudgeSpeed, saveQuote, drawer, help, exit]);
+  }, [r, chapter, nudgeSpeed, saveQuote, drawer, help, exit, settings.listen, p, flash]);
 
   // While reading, the controls fade back until the pointer moves.
   const wake = useCallback(() => {
@@ -204,6 +214,16 @@ export function Reader(p: Props) {
           <button className="btn btn--ghost" onClick={() => void saveQuote()} title="Save this sentence (Q)">
             <Icon name="quote" /> <span className="hide-sm">Save quote</span>
           </button>
+          {canSpeak && (
+            <button
+              className={`btn btn--ghost ${settings.listen ? 'is-on' : ''}`}
+              aria-pressed={settings.listen}
+              onClick={() => p.update({ listen: !settings.listen })}
+              title="Listen along (L)"
+            >
+              <Icon name="listen" /> <span className="hide-sm">Listen</span>
+            </button>
+          )}
           <button className="btn btn--ghost" onClick={() => setDrawer(true)} title="Chapters (C)">
             <Icon name="chapters" /> <span className="hide-sm">Chapters</span>
           </button>
@@ -447,6 +467,7 @@ function Shortcuts({ onClose }: { onClose: () => void }) {
     ['[ ]', 'Previous or next chapter'],
     ['C', 'Chapters and search'],
     ['Q', 'Save the current sentence as a quote'],
+    ['L', 'Listen along on or off'],
     ['Esc', 'Pause, close, or go back'],
   ];
   return (

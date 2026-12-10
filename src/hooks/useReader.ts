@@ -9,6 +9,8 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
   const [index, setIndex] = useState(() => Math.min(initialIndex, Math.max(0, tokens.length - 1)));
   const [playing, setPlaying] = useState(false);
   const [interrupt, setInterrupt] = useState<Interrupt>(null);
+  const [speechFailed, setSpeechFailed] = useState(0);
+  const tickRef = useRef<() => void>(() => {});
 
   const s = useRef(settings);
   s.current = settings;
@@ -18,14 +20,133 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
   const ramp = useRef(0);
   const playStarted = useRef(0);
   const stats = useRef({ words: 0, ms: 0 });
+  /** True while reading, whether driven by the timer or by the voice. */
+  const active = useRef(false);
+  const speech = useRef<{ utter: SpeechSynthesisUtterance; tick?: number } | null>(null);
 
   const chunkEnd = useCallback((i: number) => frameEnd(tokens, i, s.current.chunk), [tokens]);
+
+  const stopSpeech = useCallback(() => {
+    const sp = speech.current;
+    speech.current = null;
+    if (sp) {
+      window.clearInterval(sp.tick);
+      sp.utter.onend = sp.utter.onboundary = sp.utter.onerror = null;
+      speechSynthesis.cancel();
+    }
+  }, []);
 
   const stop = useCallback(() => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
+    stopSpeech();
+    active.current = false;
     setPlaying(false);
-  }, []);
+  }, [stopSpeech]);
+
+  /**
+   * After a frame or sentence ends at `end`: stop for the end of the book,
+   * a chapter end or a rest break. Returns true if reading should carry on.
+   */
+  const carryOn = useCallback(
+    (end: number) => {
+      if (end >= tokens.length) {
+        stop();
+        setInterrupt({ kind: 'finished' });
+        return false;
+      }
+      const crossing = chapterStart.indexOf(end);
+      if (crossing > 0 && s.current.pauseAtChapterEnd) {
+        idx.current = end;
+        setIndex(end);
+        stop();
+        setInterrupt({ kind: 'chapter-end', chapter: crossing - 1 });
+        return false;
+      }
+      const mins = s.current.breakMinutes;
+      if (mins > 0 && Date.now() - playStarted.current > mins * 60000 && tokens[end].sentenceStart) {
+        idx.current = end;
+        setIndex(end);
+        stop();
+        setInterrupt({ kind: 'break' });
+        return false;
+      }
+      return true;
+    },
+    [tokens, chapterStart, stop],
+  );
+
+  /** Listen along: speak a sentence at a time and move the word with the voice. */
+  const speakFrom = useCallback(
+    (i: number) => {
+      const cfg = s.current;
+      // A sentence, but never across a chapter and never too long for the voice.
+      const nextChapter = chapterStart.find((c) => c > i) ?? tokens.length;
+      let j = i + 1;
+      while (j < nextChapter && j - i < 60 && !tokens[j].sentenceStart) j++;
+      const offsets: number[] = [];
+      let text = '';
+      for (let k = i; k < j; k++) {
+        offsets.push(text.length);
+        text += tokens[k].text + (tokens[k].stop >= 3 || tokens[k].lineEnd ? '\n' : ' ');
+      }
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = document.documentElement.lang || 'en-GB';
+      const voice = cfg.voice ? speechSynthesis.getVoices().find((v) => v.voiceURI === cfg.voice) : undefined;
+      if (voice) utter.voice = voice;
+      // Voices speak about 180 words a minute at rate 1, and sound wrong much past 2.
+      const rate = Math.min(2, Math.max(0.6, cfg.wpm / 180));
+      utter.rate = rate;
+      const started = Date.now();
+      let heard = false;
+      const show = (k: number) => {
+        const at = Math.min(j - 1, Math.max(i, k));
+        if (at > idx.current || at === i) {
+          idx.current = at;
+          setIndex(at);
+        }
+      };
+      const entry: { utter: SpeechSynthesisUtterance; tick?: number } = { utter };
+      utter.onboundary = (e) => {
+        if (e.name && e.name !== 'word') return;
+        heard = true;
+        window.clearInterval(entry.tick);
+        let k = 0;
+        while (k + 1 < offsets.length && offsets[k + 1] <= e.charIndex) k++;
+        show(i + k);
+      };
+      utter.onend = () => {
+        if (speech.current !== entry) return;
+        window.clearInterval(entry.tick);
+        speech.current = null;
+        stats.current.words += j - i;
+        stats.current.ms += Date.now() - started;
+        if (!carryOn(j)) return;
+        idx.current = j;
+        setIndex(j);
+        speakFrom(j);
+      };
+      utter.onerror = (e) => {
+        if (speech.current !== entry || e.error === 'interrupted' || e.error === 'canceled') return;
+        // The device couldn't speak: carry on silently rather than stall.
+        window.clearInterval(entry.tick);
+        speech.current = null;
+        setSpeechFailed(Date.now());
+        tickRef.current();
+      };
+      // Some voices never report word boundaries: then move at the voice's pace.
+      const perWord = 60000 / (rate * 180);
+      entry.tick = window.setInterval(() => {
+        if (!heard && Date.now() - started > 400) show(idx.current + 1);
+      }, perWord);
+      speech.current = entry;
+      show(i);
+      speechSynthesis.speak(utter);
+    },
+    [tokens, chapterStart, carryOn, stop],
+  );
+
+  const listening = () => s.current.listen && typeof speechSynthesis !== 'undefined';
 
   const tick = useCallback(() => {
     const i = idx.current;
@@ -39,33 +160,18 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
     timer.current = window.setTimeout(() => {
       stats.current.words += end - i;
       stats.current.ms += delay;
-      if (end >= tokens.length) {
-        stop();
-        setInterrupt({ kind: 'finished' });
-        return;
-      }
-      const crossing = chapterStart.indexOf(end);
-      if (crossing > 0 && s.current.pauseAtChapterEnd) {
-        setIndex(end);
-        stop();
-        setInterrupt({ kind: 'chapter-end', chapter: crossing - 1 });
-        return;
-      }
-      const mins = s.current.breakMinutes;
-      if (mins > 0 && Date.now() - playStarted.current > mins * 60000 && tokens[end].sentenceStart) {
-        setIndex(end);
-        stop();
-        setInterrupt({ kind: 'break' });
-        return;
-      }
+      if (!carryOn(end)) return;
       idx.current = end;
       setIndex(end);
       tick();
     }, delay);
-  }, [chunkEnd, tokens, chapterStart, stop]);
+  }, [chunkEnd, tokens, carryOn]);
+
+  tickRef.current = tick;
+  const run = useCallback(() => (listening() ? speakFrom(idx.current) : tick()), [speakFrom, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const play = useCallback(() => {
-    if (timer.current !== undefined || !tokens.length) return;
+    if (active.current || !tokens.length) return;
     setInterrupt(null);
     let i = idx.current;
     if (i >= tokens.length - 1) i = 0;
@@ -79,27 +185,32 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
     setIndex(i);
     ramp.current = 0;
     playStarted.current = Date.now();
+    active.current = true;
     setPlaying(true);
-    tick();
-  }, [tokens, chapterStart, tick]);
+    run();
+  }, [tokens, chapterStart, run]);
 
-  const toggle = useCallback(() => (timer.current !== undefined ? stop() : play()), [play, stop]);
+  const toggle = useCallback(() => (active.current ? stop() : play()), [play, stop]);
 
   const seek = useCallback(
     (i: number, keepPlaying = false) => {
-      const was = timer.current !== undefined;
+      const was = active.current;
       window.clearTimeout(timer.current);
       timer.current = undefined;
+      stopSpeech();
       const clamped = Math.max(0, Math.min(tokens.length - 1, i));
       idx.current = clamped;
       setIndex(clamped);
       setInterrupt(null);
       if (was && keepPlaying) {
         ramp.current = 4;
-        tick();
-      } else setPlaying(false);
+        run();
+      } else {
+        active.current = false;
+        setPlaying(false);
+      }
     },
-    [tokens.length, tick],
+    [tokens.length, run, stopSpeech],
   );
 
   const prevSentence = useCallback(() => {
@@ -122,7 +233,25 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
 
   const goChapter = useCallback((c: number) => seek(chapterStart[Math.max(0, Math.min(chapterStart.length - 1, c))]), [chapterStart, seek]);
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      stopSpeech();
+    },
+    [stopSpeech],
+  );
+
+  // Switching the voice on or off mid-read restarts from the current word.
+  const wasListening = useRef(settings.listen);
+  useEffect(() => {
+    if (wasListening.current === settings.listen) return;
+    wasListening.current = settings.listen;
+    if (!active.current) return;
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+    stopSpeech();
+    run();
+  }, [settings.listen, run, stopSpeech]);
 
   // Keep the screen awake while reading.
   useEffect(() => {
@@ -138,5 +267,5 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
     return out;
   }, []);
 
-  return { index, playing, interrupt, setInterrupt, play, stop, toggle, seek, prevSentence, nextSentence, step, chapterOf, goChapter, chunkEnd, takeStats };
+  return { index, playing, interrupt, setInterrupt, play, stop, toggle, seek, prevSentence, nextSentence, step, chapterOf, goChapter, chunkEnd, takeStats, speechFailed };
 }
