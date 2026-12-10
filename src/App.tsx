@@ -3,7 +3,7 @@ import type { BookMeta, Progress, Quote, Settings, StoredBook } from './lib/type
 import { loadSettings, saveSettings } from './lib/settings';
 import { applyTheme, themeById } from './lib/themes';
 import { applyFont, fontById } from './lib/fonts';
-import { allProgress, deleteBook, getProgress, getSummary, listBooks, listQuotes, loadBook, removeQuote, renameBook, saveBook, saveSummary, touchBook, uid } from './lib/storage';
+import { allProgress, deleteBook, getProgress, getSummary, listBooks, listQuotes, loadBook, removeQuote, renameBook, saveBook, saveSummary, setDeadline, touchBook, uid } from './lib/storage';
 import { finalize, importFile, textBook } from './lib/importers';
 import { tokenize } from './lib/rsvp';
 import { SAMPLE_TEXT, SAMPLE_TITLE } from './lib/sample';
@@ -197,6 +197,10 @@ export default function App() {
           }}
           onRename={async (id, title, author) => {
             await renameBook(id, title, author);
+            await refresh();
+          }}
+          onSetDeadline={async (id, d) => {
+            await setDeadline(id, d);
             await refresh();
           }}
           onRemoveQuote={async (id) => {

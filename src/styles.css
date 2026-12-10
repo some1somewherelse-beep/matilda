@@ -1926,3 +1926,40 @@ button {
   background: var(--ink);
   color: var(--paper);
 }
+
+/* Reading plan */
+.plan {
+  margin: 1.1rem 0 0;
+  font-size: 0.95rem;
+}
+.plan p {
+  margin: 0 0 0.4rem;
+}
+.plan--edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.plan--edit label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.plan__today {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.plan__today .progressbar {
+  flex: 1;
+  margin: 0;
+}
+.progressbar--thin {
+  height: 3px;
+}
+.plan__links {
+  font-size: 0.9rem;
+}

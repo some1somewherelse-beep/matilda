@@ -182,7 +182,20 @@ export function finalize(book: ParsedBook, format: string, o: CleanOptions): Imp
     .filter((c) => c.paras.length > 0);
   if (!chapters.length) throw new Error('No readable text was found in this file.');
   const wc = chapters.reduce((n, c) => n + wordCount(c.paras), 0);
-  return { ...book, title: normalizeChars(book.title).trim(), chapters, format, wordCount: wc };
+  return { ...book, ...titleAndAuthor(book.title, book.author), chapters, format, wordCount: wc };
+}
+
+/** Tidy metadata: drop placeholder authors and split "Title by Author". */
+export function titleAndAuthor(rawTitle: string, rawAuthor?: string): { title: string; author?: string } {
+  let title = normalizeChars(rawTitle).trim();
+  let author = rawAuthor ? normalizeChars(rawAuthor).trim() : undefined;
+  if (author && /^(unknown|anonymous|n\/?a|none|author|calibre.*|admin(istrator)?|user)$/i.test(author)) author = undefined;
+  const by = title.match(/^(.{2,}?),?\s+by\s+([A-Z][\p{L}.'’ -]{2,60})$/u);
+  if (by && (!author || by[2].trim().toLowerCase() === author.toLowerCase())) {
+    title = by[1].trim();
+    author = by[2].trim();
+  }
+  return { title, author };
 }
 
 /** Lines at the top of a chapter that repeat its title are headings, not text to run on from. */

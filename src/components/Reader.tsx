@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings, StoredBook } from '../lib/types';
 import { formatDuration, sentenceEndAfter, sentenceStartBefore, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
-import { addQuote, getProgress, saveProgress, uid } from '../lib/storage';
+import { addQuote, getProgress, saveProgress, today, uid } from '../lib/storage';
+import { readingPlan } from '../lib/plan';
+import type { Progress } from '../lib/types';
 import { useReader } from '../hooks/useReader';
 import { ContextLine, PageView, Stage } from './Stage';
 import { SpeedSlider } from './SpeedSlider';
@@ -43,16 +45,30 @@ export function Reader(p: Props) {
   const leftInChapter = spanMs(prefix, r.index, chEnd, settings.wpm);
   const leftInBook = spanMs(prefix, r.index, tk.tokens.length, settings.wpm);
 
+  const [prog, setProg] = useState<Progress | undefined>(undefined);
+  useEffect(() => {
+    void getProgress(book.id).then(setProg);
+  }, [book.id]);
+  const plan = readingPlan(book, prog ? { ...prog, index: r.index } : undefined, settings.wpm);
+
   // Save progress regularly and when leaving.
   const save = useCallback(async () => {
     const prev = await getProgress(book.id);
     const s = r.takeStats();
-    await saveProgress(book.id, {
+    const day = today();
+    const daily = { ...(prev?.daily ?? {}) };
+    daily[day] = (daily[day] ?? 0) + s.ms / 1000;
+    // Keep two months of history.
+    for (const k of Object.keys(daily).sort().slice(0, -60)) delete daily[k];
+    const next = {
       index: r.index,
       updatedAt: Date.now(),
       wordsRead: (prev?.wordsRead ?? 0) + s.words,
       secondsRead: (prev?.secondsRead ?? 0) + s.ms / 1000,
-    });
+      daily,
+    };
+    await saveProgress(book.id, next);
+    setProg(next);
   }, [book.id, r]);
   const saveRef = useRef(save);
   saveRef.current = save;
@@ -236,7 +252,13 @@ export function Reader(p: Props) {
           <span>
             Chapter {chapter + 1} of {chapters.length}, {chPct}% through
           </span>
-          <span>{r.playing ? `${formatDuration(leftInChapter)} left in chapter` : `${formatDuration(leftInBook)} left in book`}</span>
+          <span>
+            {r.playing
+              ? `${formatDuration(leftInChapter)} left in chapter`
+              : plan && !plan.finished
+                ? `Today ${plan.todayMinutes} of ${plan.minutesPerDay} min`
+                : `${formatDuration(leftInBook)} left in book`}
+          </span>
         </footer>
         <Rail tk={tk} index={r.index} pct={bookPct} titles={chapters.map((c) => c.title)} onSeek={(i) => r.seek(i)} />
       </main>

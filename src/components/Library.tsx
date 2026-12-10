@@ -7,6 +7,8 @@ import { formatDuration } from '../lib/rsvp';
 import { citation, download, quotesDocx, quotesMarkdown } from '../lib/export';
 import { Icon } from './Icon';
 import { Wordmark } from './Wordmark';
+import { formatDeadline, readingPlan } from '../lib/plan';
+import { today } from '../lib/storage';
 
 interface Props {
   books: BookMeta[];
@@ -21,6 +23,7 @@ interface Props {
   onOpen: (id: string, chapter?: number) => void;
   onDelete: (id: string) => void;
   onRename: (id: string, title: string, author?: string) => void;
+  onSetDeadline: (id: string, deadline?: string) => void;
   onRemoveQuote: (id: string) => void;
   onOpenSettings: () => void;
   onDismissError: () => void;
@@ -162,6 +165,7 @@ export function Library(p: Props) {
               onOpen={p.onOpen}
               onDelete={p.onDelete}
               onRename={p.onRename}
+              onSetDeadline={p.onSetDeadline}
             />
           )}
         </>
@@ -179,6 +183,7 @@ function OpenBook({
   onOpen,
   onDelete,
   onRename,
+  onSetDeadline,
 }: {
   meta: BookMeta;
   progress?: Progress;
@@ -186,6 +191,7 @@ function OpenBook({
   onOpen: Props['onOpen'];
   onDelete: Props['onDelete'];
   onRename: Props['onRename'];
+  onSetDeadline: Props['onSetDeadline'];
 }) {
   const [book, setBook] = useState<StoredBook | null>(null);
   const [editing, setEditing] = useState(false);
@@ -269,6 +275,7 @@ function OpenBook({
                 <Icon name="play" /> {idx > 0 ? 'Continue reading' : 'Start reading'}
               </button>
             </div>
+            <PlanBlock meta={meta} progress={progress} wpm={settings.wpm} onSet={(d) => onSetDeadline(meta.id, d)} />
             <div className="spread__minor">
               <button className="link" onClick={() => setEditing(true)}>
                 Edit title
@@ -375,4 +382,80 @@ function isLight(hex: string): boolean {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   return 0.299 * r + 0.587 * g + 0.114 * b > 150;
+}
+
+function PlanBlock({ meta, progress, wpm, onSet }: { meta: BookMeta; progress?: Progress; wpm: number; onSet: (d?: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const plan = readingPlan(meta, progress, wpm);
+  if (editing || (!plan && editing)) {
+    return (
+      <form
+        className="plan plan--edit"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = (e.currentTarget.elements.namedItem('deadline') as HTMLInputElement).value;
+          onSet(v || undefined);
+          setEditing(false);
+        }}
+      >
+        <label>
+          Finish by
+          <input className="field field--inline" type="date" name="deadline" min={today()} defaultValue={meta.deadline ?? ''} autoFocus />
+        </label>
+        <button className="btn btn--primary" type="submit">
+          Set plan
+        </button>
+        <button className="btn btn--ghost" type="button" onClick={() => setEditing(false)}>
+          Cancel
+        </button>
+      </form>
+    );
+  }
+  if (!plan) {
+    return (
+      <p className="plan">
+        <button className="link" onClick={() => setEditing(true)}>
+          Set a finish date
+        </button>{' '}
+        <span className="muted">and get a daily reading target.</span>
+      </p>
+    );
+  }
+  const pct = plan.minutesPerDay ? Math.min(100, (plan.todayMinutes / plan.minutesPerDay) * 100) : 100;
+  return (
+    <div className="plan">
+      {plan.finished ? (
+        <p>Finished, ahead of {formatDeadline(meta.deadline!)}.</p>
+      ) : (
+        <>
+          <p>
+            {plan.overdue ? (
+              <>The finish date, {formatDeadline(meta.deadline!)}, has passed. </>
+            ) : (
+              <>
+                Finish by {formatDeadline(meta.deadline!)}: {plan.daysLeft === 1 ? 'today is the last day' : `${plan.daysLeft} days including today`}.{' '}
+              </>
+            )}
+            Read about <strong>{plan.minutesPerDay} minutes</strong> {plan.overdue || plan.daysLeft === 1 ? 'today' : 'a day'} at {wpm} wpm.
+          </p>
+          <div className="plan__today">
+            <div className="progressbar progressbar--thin" aria-hidden="true">
+              <span style={{ width: `${pct}%` }} />
+            </div>
+            <span>
+              Today {plan.todayMinutes} of {plan.minutesPerDay} min{plan.todayMinutes >= plan.minutesPerDay ? ', done for today' : ''}
+            </span>
+          </div>
+        </>
+      )}
+      <p className="plan__links">
+        <button className="link" onClick={() => setEditing(true)}>
+          Change date
+        </button>{' '}
+        <button className="link" onClick={() => onSet(undefined)}>
+          Remove plan
+        </button>
+      </p>
+    </div>
+  );
 }

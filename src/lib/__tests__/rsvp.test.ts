@@ -144,3 +144,12 @@ describe('chapter detection', () => {
     expect(merged[0].verse).toBe(true);
   });
 });
+
+import { titleAndAuthor } from '../importers';
+describe('book metadata', () => {
+  it('splits "Title by Author" and drops placeholder authors', () => {
+    expect(titleAndAuthor('The Odyssey by Emily Wilson', 'Unknown')).toEqual({ title: 'The Odyssey', author: 'Emily Wilson' });
+    expect(titleAndAuthor('Stand by Me', 'Stephen King')).toEqual({ title: 'Stand by Me', author: 'Stephen King' });
+    expect(titleAndAuthor('Middlemarch', 'George Eliot')).toEqual({ title: 'Middlemarch', author: 'George Eliot' });
+  });
+});
