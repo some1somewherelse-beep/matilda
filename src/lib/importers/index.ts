@@ -140,7 +140,15 @@ export async function importFile(file: File, o: CleanOptions, onProgress?: (f: n
         throw new Error('This file isn’t a readable Word document. It may be damaged, or it may be an older .doc file renamed to .docx.');
       });
       book = htmlBook(res.value, file.name, o);
-      book.title = titleFromName(file.name);
+      // The document's own title and author, when Word has them.
+      const core = await JSZip.loadAsync(await file.arrayBuffer())
+        .then((z) => z.file('docProps/core.xml')?.async('string'))
+        .catch(() => undefined);
+      const meta = core ? new DOMParser().parseFromString(core, 'application/xml') : null;
+      const metaTitle = meta?.getElementsByTagName('dc:title')[0]?.textContent?.trim();
+      const metaAuthor = meta?.getElementsByTagName('dc:creator')[0]?.textContent?.trim();
+      book.title = metaTitle && metaTitle.length > 1 ? metaTitle : titleFromName(file.name);
+      if (metaAuthor) book.author = metaAuthor;
       break;
     }
     case 'html': case 'htm': case 'xhtml':
