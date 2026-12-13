@@ -1,13 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: (title: string, text: string) => void }) {
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const words = text.split(/\s+/).filter(Boolean).length;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
     <div className="modal" onClick={onClose}>
       <form
         className="modal__card modal__card--wide"
+        role="dialog"
+        aria-label="Paste text"
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();

@@ -659,7 +659,7 @@ function Shortcuts({ onClose }: { onClose: () => void }) {
   ];
   return (
     <div className="modal" onClick={onClose}>
-      <div className="modal__card" onClick={(e) => e.stopPropagation()}>
+      <div className="modal__card" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
         <h2>Keyboard shortcuts</h2>
         <dl className="keys">
           {rows.map(([k, v]) => (
