@@ -31,6 +31,11 @@ export function AiSettings({ s, update }: { s: Settings; update: (p: Partial<Set
       {s.aiProvider === 'gemini' && (
         <>
           <KeyField label="Gemini API key" placeholder="AIza…" value={s.geminiKey} show={show} onShow={setShow} onChange={(geminiKey) => update({ geminiKey })} />
+          {s.geminiKey && !/^AIza[\w-]{30,}$/.test(s.geminiKey) && (
+            <p className="hint hint--error">
+              {s.geminiKey.startsWith('sk-ant') ? 'That looks like a Claude key. Choose Claude above to use it.' : 'Gemini keys start with “AIza” and are 39 characters long. Check you copied the whole key.'}
+            </p>
+          )}
           <p className="hint">
             Get a free key in{' '}
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
@@ -85,6 +90,11 @@ export function AiSettings({ s, update }: { s: Settings; update: (p: Partial<Set
       {s.aiProvider === 'claude' && (
         <>
           <KeyField label="Claude API key" placeholder="sk-ant-…" value={s.apiKey} show={show} onShow={setShow} onChange={(apiKey) => update({ apiKey })} />
+          {s.apiKey && !s.apiKey.startsWith('sk-ant-') && (
+            <p className="hint hint--error">
+              {s.apiKey.startsWith('AIza') ? 'That looks like a Gemini key. Choose Gemini above to use it.' : 'Claude keys start with “sk-ant-”. Check you copied the whole key.'}
+            </p>
+          )}
           <p className="hint">
             <a href="https://platform.claude.com/docs/en/get-api-key" target="_blank" rel="noreferrer">
               How to get a key
