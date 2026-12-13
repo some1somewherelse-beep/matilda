@@ -151,6 +151,26 @@ export function Reader(p: Props) {
     flash('Quote saved to your notebook');
   }, [picked, tk, book]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Speed training: step the speed up while reading continuously.
+  const training = useRef<{ base: number; steps: number; since: number } | null>(null);
+  useEffect(() => {
+    if (!r.playing || !settings.speedTraining || settings.listen) {
+      training.current = null;
+      return;
+    }
+    training.current = { base: settings.wpm, steps: 0, since: Date.now() };
+    const t = window.setInterval(() => {
+      const tr = training.current;
+      if (!tr || tr.steps >= 5 || Date.now() - tr.since < 60_000) return;
+      tr.steps++;
+      tr.since = Date.now();
+      const next = Math.min(1000, tr.base + tr.steps * 20);
+      p.update({ wpm: next });
+      flash(`Speed training: ${next} words a minute`);
+    }, 5000);
+    return () => window.clearInterval(t);
+  }, [r.playing, settings.speedTraining, settings.listen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const pickedRef = useRef(picked);
   pickedRef.current = picked;
   const savePickedRef = useRef(savePicked);

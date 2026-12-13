@@ -83,6 +83,8 @@ export interface Settings {
   theme: string;
   /** Dark theme to switch to when the device is in dark mode; empty for never. */
   darkTheme: string;
+  /** Speed training: add 20 wpm each minute of reading, up to 100 more than you started. */
+  speedTraining: boolean;
   font: string;
   wpm: number;
   chunk: 1 | 2 | 3;

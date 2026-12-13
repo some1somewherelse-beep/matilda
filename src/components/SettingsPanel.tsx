@@ -91,6 +91,12 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
               display={s.pauseStrength === 0 ? 'None' : s.pauseStrength < 0.8 ? 'Short' : s.pauseStrength <= 1.2 ? 'Natural' : 'Long'}
             />
             <Toggle label="Ease into speed when you press read" checked={s.rampUp} onChange={(rampUp) => update({ rampUp })} />
+            <Toggle
+              label="Speed training"
+              hint="Adds 20 words a minute for each minute you keep reading, up to 100 more than you started at. Drop back down whenever it feels too quick."
+              checked={s.speedTraining}
+              onChange={(speedTraining) => update({ speedTraining })}
+            />
             <Choice
               label="Step back when resuming"
               value={s.autoRewind}
