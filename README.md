@@ -57,3 +57,7 @@ npm run build    # static site in dist/
 Built with Vite, React and TypeScript. PDF parsing uses pdf.js, EPUB and OpenDocument use JSZip, Word files use mammoth, summaries call Gemini's REST API, WebLLM, Ollama or the Anthropic TypeScript SDK, and definitions come from the free Dictionary API. The build is a static site, so it can be hosted free on GitHub Pages, Netlify, Vercel or Cloudflare Pages.
 
 See [docs/RESEARCH.md](docs/RESEARCH.md) for the research behind the reading engine.
+
+## Desktop app
+
+A Windows, macOS and Linux app lives in [desktop/](desktop/README.md). It wraps the same web app in Electron, and the **Desktop app** workflow builds installers for all three.
