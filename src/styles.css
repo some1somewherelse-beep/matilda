@@ -2756,3 +2756,40 @@ button.tag.is-on {
   gap: 0.5rem;
   justify-content: center;
 }
+
+/* Find my speed */
+.speedtest {
+  max-width: 38rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  text-align: left;
+}
+.speedtest__text {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  margin-bottom: 1rem;
+}
+.speedtest__text p {
+  margin: 0 0 0.7rem;
+}
+.speedtest__q {
+  border: 0;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+.speedtest__q legend {
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+.speedtest__opt {
+  display: block;
+  padding: 0.25rem 0;
+  cursor: pointer;
+}
+.speedtest__score {
+  font-size: 1.1rem;
+}
+.speedtest .row {
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}

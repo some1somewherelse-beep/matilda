@@ -1,3 +1,4 @@
+import { SpeedTest } from './SpeedTest';
 import { useEffect, useRef, useState } from 'react';
 import type { SyncState } from '../hooks/useSync';
 import type { Settings } from '../lib/types';
@@ -22,6 +23,7 @@ interface Props {
 export function SettingsPanel({ open, settings: s, update, onClose, onBackup, onRestore, canInstall, onInstall, sync }: Props) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const restoreInput = useRef<HTMLInputElement>(null);
+  const [test, setTest] = useState(false);
 
   useEffect(() => {
     if (!('speechSynthesis' in window)) return;
@@ -46,11 +48,11 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || test) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, onClose, test]);
 
   return (
     <>
@@ -69,6 +71,21 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
           <section>
             <h3>Speed</h3>
             <SpeedSlider value={s.wpm} onChange={(wpm) => update({ wpm })} />
+            <p className="hint">
+              Not sure where to start?{' '}
+              <button className="link" onClick={() => setTest(true)}>
+                Find my speed
+              </button>
+            </p>
+            {test && (
+              <SpeedTest
+                onClose={() => setTest(false)}
+                onUse={(wpm) => {
+                  update({ wpm });
+                  setTest(false);
+                }}
+              />
+            )}
             <Choice
               label="Words at a time"
               value={s.chunk}
