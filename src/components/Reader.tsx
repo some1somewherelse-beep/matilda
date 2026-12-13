@@ -82,9 +82,15 @@ export function Reader(p: Props) {
   }, [book.id, r]);
   const saveRef = useRef(save);
   saveRef.current = save;
+  const pauseOnHide = useRef<(() => void) | null>(null);
+  pauseOnHide.current = r.playing && !settings.listen ? () => r.stop() : null;
   useEffect(() => {
     const t = window.setInterval(() => void saveRef.current(), 4000);
-    const onHide = () => void saveRef.current();
+    const onHide = () => {
+      // Words flashing in a hidden tab are words missed, so pause (unless the voice is reading aloud).
+      if (document.hidden && pauseOnHide.current) pauseOnHide.current();
+      void saveRef.current();
+    };
     document.addEventListener('visibilitychange', onHide);
     return () => {
       window.clearInterval(t);
