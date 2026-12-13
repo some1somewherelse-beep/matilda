@@ -36,8 +36,26 @@ function parseJson<T>(text: string): T {
   }
 }
 
+/** Seconds Google asks us to wait before retrying, from its RetryInfo detail. */
+export function retryDelay(data: unknown): number | null {
+  const details = (data as { error?: { details?: { '@type'?: string; retryDelay?: string }[] } })?.error?.details ?? [];
+  const d = details.find((x) => x['@type']?.endsWith('RetryInfo'))?.retryDelay;
+  const m = d?.match(/^([\d.]+)s$/);
+  return m ? Math.ceil(Number(m[1]) * 1000) : null;
+}
+
+function sleep(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(t);
+      reject(new DOMException('Aborted', 'AbortError'));
+    });
+  });
+}
+
 /** One request to Google's Gemini API from the browser, using the reader's own free key. */
-async function askGemini<T>(a: Ask): Promise<T> {
+async function askGemini<T>(a: Ask, attempt = 0): Promise<T> {
   if (!a.apiKey) throw new AiError('Add your free Gemini API key in Settings to use this.');
   let res: Response;
   try {
@@ -64,6 +82,14 @@ async function askGemini<T>(a: Ask): Promise<T> {
     if (res.status === 400 && /api key/i.test(msg)) throw new AiError('Your Gemini API key was rejected. Check it in Settings.');
     if (res.status === 403) throw new AiError('Your Gemini API key isn’t allowed to do this. Check it in Google AI Studio.');
     if (res.status === 404) throw new AiError('That Gemini model isn’t available. Pick another model in Settings.');
+    if (res.status === 429) {
+      // The free tier allows only a few requests a minute. A short wait usually clears it; the daily limit doesn't.
+      const wait = retryDelay(data);
+      if (attempt < 2 && wait !== null && wait <= 65_000 && !/per ?day/i.test(JSON.stringify(data))) {
+        await sleep(wait + 500, a.signal);
+        return askGemini<T>(a, attempt + 1);
+      }
+    }
     if (res.status === 429) throw new AiError('You’ve reached the free Gemini limit for now. Wait a minute (or until tomorrow for the daily limit), or switch model in Settings.');
     throw new AiError(`The Gemini API returned an error: ${msg}`);
   }
