@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BookMeta, Progress, Quote, Settings, StoredBook } from '../lib/types';
 import { themeById } from '../lib/themes';
 import { ACCEPT, FORMATS_LABEL } from '../lib/importers';
 import { loadBook } from '../lib/storage';
-import { formatDuration } from '../lib/rsvp';
+import { formatDuration, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
 import { citation, download, quotesDocx, quotesMarkdown } from '../lib/export';
 import { Icon } from './Icon';
 import { Wordmark } from './Wordmark';
+import { ReadingLog } from './ReadingLog';
 import { formatDeadline, readingPlan } from '../lib/plan';
 import { today } from '../lib/storage';
 
@@ -173,6 +174,8 @@ export function Library(p: Props) {
         </>
       )}
 
+      <ReadingLog progress={p.progress} />
+
       <Notebook quotes={p.quotes} onRemove={p.onRemoveQuote} />
     </div>
   );
@@ -213,16 +216,11 @@ function OpenBook({
 
   const idx = progress?.index ?? 0;
   const pct = Math.round((idx / Math.max(1, meta.wordCount)) * 100);
-  // A rough estimate: words left at the chosen speed plus pauses.
-  const leftMs = ((meta.wordCount - idx) / settings.wpm) * 60000 * 1.18;
-
-  let wordAt = 0;
-  const chapterStarts = book?.chapters.map((c) => {
-    const s = wordAt;
-    for (const p of c.paras) wordAt += p.text.split(/\s+/).filter(Boolean).length;
-    return s;
-  });
-  const currentChapter = chapterStarts ? Math.max(0, chapterStarts.filter((s) => s <= idx).length - 1) : 0;
+  // Same estimate as the reader: words left with their natural pauses.
+  const tk = useMemo(() => (book ? tokenize(book.chapters) : null), [book]);
+  const prefix = useMemo(() => (tk ? weightPrefix(tk.tokens, settings.pauseStrength) : null), [tk, settings.pauseStrength]);
+  const leftMs = tk && prefix ? spanMs(prefix, idx, tk.tokens.length, settings.wpm) : ((meta.wordCount - idx) / settings.wpm) * 60000 * 1.18;
+  const currentChapter = tk ? Math.max(0, tk.chapterStart.filter((s) => s <= idx).length - 1) : 0;
 
   return (
     <section className="spread" aria-label={meta.title}>

@@ -32,3 +32,30 @@ export function readingPlan(meta: Pick<BookMeta, 'deadline' | 'wordCount'>, prog
 }
 
 export const formatDeadline = (d: string) => new Date(parse(d)).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+
+export interface ReadingLog {
+  days: { date: string; minutes: number }[];
+  today: number;
+  week: number;
+  /** Days in a row with at least a minute of reading, counting today only once it has some. */
+  streak: number;
+  best: number;
+}
+
+/** Minutes read per day across every book, for the last `span` days. */
+export function readingLog(progress: Record<string, Progress | undefined>, span = 14, now = new Date()): ReadingLog {
+  const secs: Record<string, number> = {};
+  for (const p of Object.values(progress)) for (const [d, s] of Object.entries(p?.daily ?? {})) secs[d] = (secs[d] ?? 0) + s;
+  const back = (n: number) => today(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+  const mins = (d: string) => Math.floor((secs[d] ?? 0) / 60);
+  const days = Array.from({ length: span }, (_, i) => back(span - 1 - i)).map((date) => ({ date, minutes: mins(date) }));
+  let streak = 0;
+  for (let i = mins(back(0)) > 0 ? 0 : 1; mins(back(i)) > 0; i++) streak++;
+  return {
+    days,
+    today: mins(back(0)),
+    week: Array.from({ length: 7 }, (_, i) => mins(back(i))).reduce((a, b) => a + b, 0),
+    streak,
+    best: Math.max(0, ...days.map((d) => d.minutes)),
+  };
+}

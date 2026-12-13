@@ -2444,3 +2444,69 @@ button.tag.is-on {
     display: none !important;
   }
 }
+
+/* Reading log */
+.log {
+  max-width: 46rem;
+  margin: 0 0 2.5rem;
+}
+.log h2 {
+  font-size: var(--t2);
+  font-style: italic;
+  font-weight: 400;
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--rule);
+}
+.log__chart {
+  margin: 1rem 0 0;
+  max-width: 24rem;
+}
+.log__chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.log__chart g {
+  cursor: default;
+  outline: none;
+}
+.log__base {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.log__bar {
+  fill: color-mix(in srgb, var(--accent) 55%, var(--paper));
+}
+.log__bar.is-on {
+  fill: var(--accent);
+}
+.log__chart g:focus-visible .log__bar {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.log__none {
+  fill: var(--rule);
+}
+.log__chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--soft);
+}
+.log__chart figcaption strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.log__table {
+  margin-top: 0.6rem;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.log__table th {
+  text-align: left;
+  font-weight: 400;
+  padding: 0.15rem 1.5rem 0.15rem 0;
+}
