@@ -44,10 +44,13 @@ export const Stage = memo(function Stage({ book, index, end, pivot, guides }: Pr
 export function PageView({
   book,
   index,
+  end,
   onPick,
 }: {
   book: Tokenized;
   index: number;
+  /** End of the word group on the stage, so the whole group is marked. */
+  end?: number;
   onPick: (i: number) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -87,7 +90,7 @@ export function PageView({
     for (let i = start; i < stop; i++) {
       const t = book.tokens[i];
       line.push(
-        <span key={i} data-i={i} className={`pv__w ${i === index ? 'is-here' : ''}`} onClick={() => !window.getSelection()?.toString() && onPick(i)}>
+        <span key={i} data-i={i} className={`pv__w ${i === index ? 'is-here' : i > index && i < (end ?? 0) ? 'is-here-too' : ''}`} onClick={() => !window.getSelection()?.toString() && onPick(i)}>
           {t.text}
         </span>,
         ' ',

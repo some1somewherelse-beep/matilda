@@ -959,7 +959,8 @@ button {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
-.pv__w.is-here {
+.pv__w.is-here,
+.pv__w.is-here-too {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
   color: var(--ink);
