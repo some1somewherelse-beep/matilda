@@ -2793,3 +2793,10 @@ button.tag.is-on {
   gap: 0.6rem;
   flex-wrap: wrap;
 }
+.define__ctx {
+  margin: 0.4rem 0 0;
+  line-height: 1.5;
+}
+.define__ctx em {
+  color: var(--soft);
+}

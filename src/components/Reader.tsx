@@ -13,7 +13,7 @@ import { ChapterDrawer } from './ChapterDrawer';
 import { Quiz } from './Quiz';
 import { Recap } from './Recap';
 import { Icon } from './Icon';
-import { SPEED_PRESETS, hasAi } from '../lib/settings';
+import { SPEED_PRESETS, aiKeys, hasAi } from '../lib/settings';
 
 interface Props {
   book: StoredBook;
@@ -121,7 +121,7 @@ export function Reader(p: Props) {
 
   // Words selected in the paused page view, as a token range.
   const [picked, setPicked] = useState<[number, number] | null>(null);
-  const [lookup, setLookup] = useState<string | null>(null);
+  const [lookup, setLookup] = useState<{ word: string; sentence: string } | null>(null);
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
   useEffect(() => {
@@ -384,14 +384,22 @@ export function Reader(p: Props) {
                     <Recap book={book} tk={tk} index={r.index} settings={settings} summaryFor={p.summaryFor} onClose={() => setRecap(false)} onOpenSettings={p.onOpenSettings} />
                   )}
                   <PageView book={tk} index={r.index} onPick={(i) => r.seek(i)} />
-                  {lookup && <DefineCard word={lookup} onClose={() => setLookup(null)} />}
+                  {lookup && <DefineCard word={lookup.word} sentence={lookup.sentence} book={book} settings={settings} onClose={() => setLookup(null)} />}
                   {picked ? (
                     <p className="sheet__hint sheet__hint--action">
                       <button className="btn" onClick={() => void savePicked()}>
                         <Icon name="quote" /> Save {picked[1] - picked[0] + 1 === 1 ? 'this word' : `these ${picked[1] - picked[0] + 1} words`} as a quote
                       </button>
                       {picked[0] === picked[1] && headword(tk.tokens[picked[0]].text) && (
-                        <button className="btn btn--ghost" onClick={() => setLookup(tk.tokens[picked[0]].text)}>
+                        <button
+                          className="btn btn--ghost"
+                          onClick={() => {
+                            const i = picked[0];
+                            const a = sentenceStartBefore(tk.tokens, i);
+                            const b = sentenceEndAfter(tk.tokens, i);
+                            setLookup({ word: tk.tokens[i].text, sentence: tk.tokens.slice(a, b + 1).map((t) => t.text).join(' ') });
+                          }}
+                        >
                           Define “{headword(tk.tokens[picked[0]].text)}”
                         </button>
                       )}
@@ -656,9 +664,21 @@ function Shortcuts({ onClose }: { onClose: () => void }) {
 }
 
 /** A dictionary entry for one word picked on the paused page. */
-function DefineCard({ word, onClose }: { word: string; onClose: () => void }) {
+function DefineCard({ word, sentence, book, settings, onClose }: { word: string; sentence: string; book: StoredBook; settings: Settings; onClose: () => void }) {
   const [st, setSt] = useState<{ def?: Definition | null; error?: string }>({});
+  const [ctx, setCtx] = useState<{ busy?: boolean; text?: string; error?: string }>({});
+  const work = useAiWork(settings.aiProvider);
   const w = headword(word);
+  useEffect(() => setCtx({}), [word, sentence]);
+  const explain = async () => {
+    setCtx({ busy: true });
+    try {
+      const { explainWord } = await import('../lib/ai');
+      setCtx({ text: await explainWord(aiKeys(settings), book, w, sentence) });
+    } catch (e) {
+      setCtx({ error: (e as Error).message });
+    }
+  };
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
     box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
@@ -697,6 +717,21 @@ function DefineCard({ word, onClose }: { word: string; onClose: () => void }) {
             </li>
           ))}
         </ol>
+      )}
+      {ctx.text ? (
+        <p className="define__ctx">
+          <em>In this sentence:</em> {ctx.text}
+        </p>
+      ) : ctx.error ? (
+        <p className="hint hint--error">{ctx.error}</p>
+      ) : (
+        hasAi(settings) && (
+          <p className="hint">
+            <button className="link" disabled={ctx.busy} onClick={() => void explain()}>
+              {ctx.busy ? (work ?? 'Thinking…') : 'Explain it in this sentence'}
+            </button>
+          </p>
+        )
       )}
       <p className="hint">
         <a href={`https://en.wiktionary.org/wiki/${encodeURIComponent(w)}`} target="_blank" rel="noreferrer">

@@ -376,3 +376,14 @@ export async function checkAi(k: Keys, signal?: AbortSignal): Promise<string> {
   });
   return reply.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 }
+
+/** What one word means in this sentence: for older senses, names and allusions a dictionary misses. */
+export function explainWord(k: Keys, book: BookRef, word: string, sentence: string, signal?: AbortSignal) {
+  return askClaude<string>({
+    ...k,
+    effort: 'low',
+    signal,
+    system: `You explain words to a student reading a literary text. ${READER}\n\nIn one or two plain sentences, say what the word means in this sentence. If it is a name, say who or what it refers to as far as the sentence and the book make clear. If it is an older or unusual sense, say so. Do not repeat the sentence.`,
+    prompt: `<book title="${esc(book.title)}"${book.author ? ` author="${esc(book.author)}"` : ''}>\n<sentence>${sentence}</sentence>\n</book>\n\nWhat does “${word}” mean here?`,
+  });
+}
