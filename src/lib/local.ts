@@ -258,6 +258,13 @@ async function askLocalInner<T>(a: Ask): Promise<T> {
     prompt = prompt.replace(m[0], `${m[1]}[The chapter was too long to include in full. These are careful notes on each part, in order. Treat them as the text.]\n\n${notes.join('\n\n')}${m[3]}`);
   }
 
+  // A recap's recent text: keep only the end, which is what matters, so it fits the model's memory.
+  const cur = prompt.match(/(<current_chapter title="[^"]*">\n)([\s\S]*?)(\n<\/current_chapter>)/);
+  if (cur) {
+    const room = Math.max(800, limit - words(prompt.replace(cur[0], '')));
+    const w = cur[2].split(/\s+/).filter(Boolean);
+    if (w.length > room) prompt = prompt.replace(cur[0], `${cur[1]}…${w.slice(-room).join(' ')}${cur[3]}`);
+  }
   setWork(work?.startsWith('Reading part') ? 'Writing it up' : work);
   const system = `${a.system}\n\nStay strictly faithful to the text you are given. If something isn’t in it, leave it out.${a.schema ? ' Reply with JSON only.' : ''}`;
   const out = await chat([

@@ -38,4 +38,17 @@ describe('open-source models on long chapters', () => {
     expect(out.terms).toEqual([]);
     expect(n).toBe(1);
   });
+  it('keeps only the end of a long recap passage', async () => {
+    let sent = '';
+    vi.stubGlobal('fetch', async (_u: string, init: RequestInit) => {
+      sent = JSON.parse(init.body as string).messages[1].content;
+      return new Response(JSON.stringify({ message: { content: 'Recap.' } }), { status: 200 });
+    });
+    const { recap } = await import('../ai');
+    const before = Array.from({ length: 30000 }, (_, i) => `w${i}`).join(' ');
+    await recap({ provider: 'ollama', apiKey: 'http://x', model: 'm' }, { title: 'B' }, [], 'Ch', before);
+    expect(sent).toContain('w29999');
+    expect(sent).not.toContain('w100 ');
+    expect(sent.split(/\s+/).length).toBeLessThan(18500);
+  });
 });
