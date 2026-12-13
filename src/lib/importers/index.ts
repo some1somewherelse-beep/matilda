@@ -4,7 +4,12 @@ import { cleanParas, normalizeChars, type CleanOptions } from '../clean';
 import { parseHtmlString, walkHtml } from './html';
 import { autoChapters, chaptersFromHeadings, looksLikeHeading, mergeVerseLines, parasFromText, prettyTitle, wordCount } from './structure';
 
-export const ACCEPT = '.pdf,.epub,.docx,.txt,.text,.md,.markdown,.html,.htm,.xhtml,.rtf,.odt,.fb2,.json';
+// Extensions plus MIME types: some phone file pickers (iOS in particular) grey out files matched only by extension.
+export const ACCEPT = [
+  '.pdf,.epub,.docx,.txt,.text,.md,.markdown,.html,.htm,.xhtml,.rtf,.odt,.fb2,.json',
+  'application/pdf,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'text/plain,text/markdown,text/html,application/xhtml+xml,application/rtf,text/rtf,application/vnd.oasis.opendocument.text,application/json',
+].join(',');
 export const FORMATS_LABEL = 'PDF, EPUB, Word, text, Markdown, web pages, RTF, OpenDocument and FB2';
 
 const titleFromName = (name: string) =>
