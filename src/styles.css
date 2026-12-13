@@ -2673,6 +2673,25 @@ button.tag.is-on {
 .choice__opts--wrap {
   flex-wrap: wrap;
 }
+@media (max-width: 520px) {
+  /* Four providers sit in a tidy 2 × 2 grid on phones instead of a ragged wrap. */
+  .choice__opts--wrap {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .choice__opts--wrap button {
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .choice__opts--wrap button:nth-child(odd) {
+    border-right: 1px solid var(--rule);
+  }
+  .choice__opts--wrap button:nth-last-child(-n + 2):nth-child(odd),
+  .choice__opts--wrap button:last-child {
+    border-bottom: 0;
+  }
+}
 .steps {
   padding-left: 1.2rem;
 }
