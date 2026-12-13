@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import type { Chapter, ParsedBook, Para } from '../types';
 import { cleanParas, normalizeChars, type CleanOptions } from '../clean';
 import { parseHtmlString, walkHtml } from './html';
@@ -90,6 +89,7 @@ function fb2Book(text: string, name: string): ParsedBook {
 }
 
 async function odtBook(data: ArrayBuffer, name: string): Promise<ParsedBook> {
+  const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(data);
   const xml = await zip.file('content.xml')?.async('string');
   if (!xml) throw new Error('This OpenDocument file has no text content.');
@@ -141,6 +141,7 @@ export async function importFile(file: File, o: CleanOptions, onProgress?: (f: n
       });
       book = htmlBook(res.value, file.name, o);
       // The document's own title and author, when Word has them.
+      const { default: JSZip } = await import('jszip');
       const core = await JSZip.loadAsync(await file.arrayBuffer())
         .then((z) => z.file('docProps/core.xml')?.async('string'))
         .catch(() => undefined);
