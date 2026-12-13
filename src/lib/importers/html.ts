@@ -79,6 +79,8 @@ export function walkHtml(root: Element | Document, o: WalkOptions): Para[] {
     const el = node as Element;
     const tag = el.tagName.toUpperCase();
     if (SKIP.has(tag)) return;
+    // Project Gutenberg's licence header and footer in its HTML and EPUB editions.
+    if (el.id === 'pg-header' || el.id === 'pg-footer' || el.classList?.contains('pg-boilerplate')) return;
     if (o.removeFootnoteMarkers && isFootnoteRef(el)) return;
     if (isFootnoteBody(el)) return;
     if (o.removeLineNumbers && isLineNumber(el)) return;

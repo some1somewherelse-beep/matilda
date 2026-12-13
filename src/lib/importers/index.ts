@@ -195,7 +195,7 @@ export function finalize(book: ParsedBook, format: string, o: CleanOptions): Imp
 
 /** Tidy metadata: drop placeholder authors and split "Title by Author". */
 export function titleAndAuthor(rawTitle: string, rawAuthor?: string): { title: string; author?: string } {
-  let title = normalizeChars(rawTitle).trim();
+  let title = normalizeChars(rawTitle).trim().replace(/^The Project Gutenberg e?Book of\s+/i, '');
   let author = rawAuthor ? normalizeChars(rawAuthor).trim() : undefined;
   if (author && /^(unknown|anonymous|n\/?a|none|author|calibre.*|admin(istrator)?|user)$/i.test(author)) author = undefined;
   const by = title.match(/^(.{2,}?),?\s+by\s+([A-Z][\p{L}.'’ -]{2,60})$/u);

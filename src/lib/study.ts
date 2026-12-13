@@ -189,7 +189,7 @@ export function cloze(text: string, count = 2): { parts: { text: string; hidden:
 
 /* ---------- Where a new book starts ---------- */
 
-const FRONT = /^(opening pages|cover|title( page)?|half[- ]title|copyright|imprint|contents|table of contents|dedication|epigraph|also by\b|by the same author|praise for\b|about the (author|publisher)|frontispiece|maps?)$/i;
+const FRONT = /^(opening( pages)?|cover|title( page)?|half[- ]title|copyright|imprint|contents|table of contents|dedication|epigraph|also by\b|by the same author|praise for\b|about the (author|publisher)|frontispiece|maps?)$/i;
 
 /** The first chapter worth reading: skips the cover, copyright page, contents and the like. */
 export function firstRealChapter(chapters: Chapter[]): number {
