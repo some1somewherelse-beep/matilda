@@ -17,37 +17,37 @@ export interface Theme {
 export const THEMES: Theme[] = [
   {
     id: 'library', name: 'Library paper', dark: false,
-    paper: '#EEF0E7', desk: '#D9DDD0', ink: '#1D2620', soft: '#5E6A60', rule: '#BCC3B4', accent: '#2C4F93',
+    paper: '#EEF0E7', desk: '#D9DDD0', ink: '#1D2620', soft: '#566258', rule: '#BCC3B4', accent: '#2C4F93',
     spines: ['#2F4A3A', '#6B2E2E', '#2C3F66', '#7A6A3A', '#4B3B5C', '#355E5B'],
   },
   {
     id: 'ivory', name: 'Ivory and oxblood', dark: false,
-    paper: '#FAF7EF', desk: '#E9E2D2', ink: '#24201C', soft: '#6C6358', rule: '#D6CCB8', accent: '#8C1D2C',
+    paper: '#FAF7EF', desk: '#E9E2D2', ink: '#24201C', soft: '#6B6257', rule: '#D6CCB8', accent: '#8C1D2C',
     spines: ['#8C1D2C', '#2E3B4E', '#4F5D3A', '#5A3E2B', '#7B6B4A', '#3E2C41'],
   },
   {
     id: 'sepia', name: 'Sepia folio', dark: false,
-    paper: '#EADDC4', desk: '#CDBB98', ink: '#3A2918', soft: '#6E5636', rule: '#C2AC85', accent: '#8A3F0E',
+    paper: '#EADDC4', desk: '#CDBB98', ink: '#3A2918', soft: '#5C472C', rule: '#C2AC85', accent: '#783A10',
     spines: ['#5B3A1E', '#7D4E22', '#3F4A2A', '#6A2B1F', '#2E3A3F', '#8B6A2F'],
   },
   {
     id: 'slate', name: 'Slate office', dark: false,
-    paper: '#F6F7F9', desk: '#E1E5EB', ink: '#1A2230', soft: '#5B6677', rule: '#CBD2DC', accent: '#1F5FD1',
+    paper: '#F6F7F9', desk: '#E1E5EB', ink: '#1A2230', soft: '#5A6576', rule: '#CBD2DC', accent: '#1F5ECE',
     spines: ['#1F3B63', '#3A4A5E', '#245C5A', '#5A4C7A', '#6B5032', '#2B2F38'],
   },
   {
     id: 'lavender', name: 'Lavender margin', dark: false,
-    paper: '#F1EDF5', desk: '#DDD5E6', ink: '#2A2236', soft: '#675C78', rule: '#C9BEDA', accent: '#6A3FB0',
+    paper: '#F1EDF5', desk: '#DDD5E6', ink: '#2A2236', soft: '#625773', rule: '#C9BEDA', accent: '#6A3FB0',
     spines: ['#4A3270', '#7A4A6E', '#2F4A66', '#5E6B3E', '#6B3A3A', '#3A3A5E'],
   },
   {
     id: 'endpaper', name: 'Rose endpaper', dark: false,
-    paper: '#F7E9E6', desk: '#E6CFCA', ink: '#3A2125', soft: '#7A5A5E', rule: '#DBBDB8', accent: '#A62F45',
+    paper: '#F7E9E6', desk: '#E6CFCA', ink: '#3A2125', soft: '#715256', rule: '#DBBDB8', accent: '#A42F44',
     spines: ['#7A2E3B', '#3F4F6B', '#5F6B4A', '#8A5A3A', '#4A2F4F', '#2F5550'],
   },
   {
     id: 'butter', name: 'Butter and cornflower', dark: false,
-    paper: '#FFF7DC', desk: '#F1E2A8', ink: '#22304A', soft: '#5A6680', rule: '#E2D193', accent: '#2F62D0',
+    paper: '#FFF7DC', desk: '#F1E2A8', ink: '#22304A', soft: '#57637D', rule: '#E2D193', accent: '#2E5DC3',
     spines: ['#2F62D0', '#C2412E', '#2E7A5A', '#7A4BB0', '#D08A1F', '#22304A'],
   },
   {

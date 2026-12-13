@@ -290,6 +290,7 @@ export function Reader(p: Props) {
       </header>
 
       <main className="sheet" style={{ ['--scale' as string]: settings.textScale }}>
+        <h1 className="sr-only">{book.title}</h1>
         <p className="sheet__head">{chapters[r.interrupt?.kind === 'chapter-end' ? r.interrupt.chapter : chapter]?.title}</p>
 
         <div className="sheet__body" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
@@ -347,7 +348,7 @@ export function Reader(p: Props) {
         <Rail tk={tk} index={r.index} pct={bookPct} titles={chapters.map((c) => c.title)} onSeek={(i) => r.seek(i)} />
       </main>
 
-      <div className="controls">
+      <div className="controls" role="region" aria-label="Reading controls">
         <div className="controls__buttons">
           <button className="btn btn--round" onClick={() => r.goChapter(r.index > chStart + 30 ? chapter : chapter - 1)} aria-label="Start of chapter" title="Start of chapter ([)">
             <Icon name="chapter-back" />

@@ -4,7 +4,7 @@
   --paper: #eef0e7;
   --desk: #d9ddd0;
   --ink: #1d2620;
-  --soft: #5e6a60;
+  --soft: #566258;
   --rule: #bcc3b4;
   --accent: #2c4f93;
   --font: 'Calisto MT', 'Crimson Pro', Georgia, serif;
@@ -2522,4 +2522,16 @@ button.tag.is-on {
 }
 .sheet__hint--action {
   font-style: normal;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }

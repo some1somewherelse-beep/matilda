@@ -47,7 +47,7 @@ export function Library(p: Props) {
   const totalSecs = Object.values(p.progress).reduce((n, x) => n + (x.secondsRead ?? 0), 0);
 
   return (
-    <div
+    <main
       className={`library ${dragging ? 'is-dragging' : ''}`}
       onDragOver={(e) => {
         e.preventDefault();
@@ -64,6 +64,7 @@ export function Library(p: Props) {
     >
       <header className="library__top">
         <Wordmark />
+        {p.books.length > 0 && <h1 className="sr-only">Your library</h1>}
         <nav className="library__nav">
           <button className="btn btn--ghost" onClick={p.onOpenSettings}>
             <Icon name="settings" /> Settings
@@ -183,7 +184,7 @@ export function Library(p: Props) {
       <ReadingLog progress={p.progress} />
 
       <Notebook quotes={p.quotes} onRemove={p.onRemoveQuote} />
-    </div>
+    </main>
   );
 }
 

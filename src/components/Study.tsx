@@ -154,7 +154,8 @@ export function Study(p: Props) {
         ))}
       </nav>
 
-      <div className={`study__desk ${tool === 'quotes' || tool === 'cards' || tool === 'context' ? 'study__desk--notes' : ''}`}>
+      <main className={`study__desk ${tool === 'quotes' || tool === 'cards' || tool === 'context' ? 'study__desk--notes' : ''}`}>
+        <h1 className="sr-only">Study: {book.title}</h1>
         <section className="study__page" aria-label="Passage">
           <div className="study__nav">
             <select className="field field--inline" value={passage.chapter} onChange={(e) => go(passageFrom(chapters, Number(e.target.value), 0))} aria-label="Chapter">
@@ -173,7 +174,7 @@ export function Study(p: Props) {
               </button>
             </span>
           </div>
-          <div className="study__text" ref={passageRef}>
+          <div className="study__text" ref={passageRef} tabIndex={0} aria-label="Passage text">
             <PassageText paras={passageParas(chapters, passage)} marks={marks} active={activeTerm} onPick={setActiveTerm} />
           </div>
           <div className="study__foot">
@@ -307,7 +308,7 @@ export function Study(p: Props) {
                       </button>
                     </span>
                   </div>
-                  <div className="study__text study__text--other">
+                  <div className="study__text study__text--other" tabIndex={0} aria-label="Other translation">
                     <PassageText paras={passageParas(other!.chapters, otherPassage!)} marks={[]} active={null} onPick={() => {}} />
                   </div>
                   <p className="muted">Matched by book or chapter number, then by how far through it you are. Use Earlier and Later to line them up exactly.</p>
@@ -321,7 +322,7 @@ export function Study(p: Props) {
           {tool === 'quotes' && <QuotesTool book={book} quotes={p.quotes} onChanged={p.onQuotesChanged} />}
           {tool === 'cards' && <Flashcards book={book} quotes={p.quotes} onChanged={p.onQuotesChanged} />}
         </section>
-      </div>
+      </main>
     </div>
   );
 }
@@ -365,9 +366,9 @@ function PassageText({ paras, marks, active, onPick }: { paras: StoredBook['chap
     <>
       {paras.map((para, i) =>
         para.heading ? (
-          <h3 key={i} className="study__heading">
+          <h2 key={i} className="study__heading">
             {para.text}
-          </h3>
+          </h2>
         ) : para.verse ? (
           <p key={i} className="study__verse">
             {para.text.split('\n').map((l, j) => (
