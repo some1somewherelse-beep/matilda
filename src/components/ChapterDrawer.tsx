@@ -14,6 +14,8 @@ import { getQuizScores, type Bookmark, type QuizScores } from '../lib/storage';
 
 interface Props {
   open: boolean;
+  /** Ask the drawer to show a tab (changes each time it's asked). */
+  tabRequest?: { tab: 'chapters' | 'search'; n: number };
   onClose: () => void;
   book: StoredBook;
   tk: Tokenized;
@@ -44,6 +46,9 @@ export function ChapterDrawer(p: Props) {
   }, [p.book.id]);
   const [tab, setTab] = useState<'chapters' | 'search' | 'tracker'>('chapters');
   const [q, setQ] = useState('');
+  useEffect(() => {
+    if (p.tabRequest) setTab(p.tabRequest.tab);
+  }, [p.tabRequest]);
   const list = useRef<HTMLOListElement>(null);
 
   // Chapters read so far (up to and including this one) with no summary yet, skipping front matter and near-empty title pages.

@@ -129,6 +129,7 @@ export function Reader(p: Props) {
   // Words selected in the paused page view, as a token range.
   const [picked, setPicked] = useState<[number, number] | null>(null);
   const [lookup, setLookup] = useState<{ word: string; sentence: string } | null>(null);
+  const [tabRequest, setTabRequest] = useState<{ tab: 'chapters' | 'search'; n: number }>();
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
   useEffect(() => {
@@ -230,7 +231,14 @@ export function Reader(p: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (el.closest('input, textarea, select, [contenteditable]')) return;
+      if (el.closest('input, textarea, select, [contenteditable]')) {
+        // Esc in the chapter search box closes the panel.
+        if (e.key === 'Escape' && el.closest('.drawer') && !el.closest('.drawer--settings')) {
+          setDrawer(false);
+          (document.activeElement as HTMLElement | null)?.blur();
+        }
+        return;
+      }
       // Settings panel or a dialog is open on top of the reader.
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       // Letters work with Caps Lock on too.
@@ -266,7 +274,14 @@ export function Reader(p: Props) {
         const a = sentenceStartBefore(tk.tokens, i);
         const b = sentenceEndAfter(tk.tokens, i);
         if (headword(tk.tokens[i]?.text ?? '')) setLookup({ word: tk.tokens[i].text, sentence: tk.tokens.slice(a, b + 1).map((t) => t.text).join(' ') });
-      } else if (k === 'c') setDrawer((d) => !d);
+      } else if (k === 'c') {
+        setTabRequest((t) => ({ tab: 'chapters', n: (t?.n ?? 0) + 1 }));
+        setDrawer((d) => !d);
+      } else if (k === '/' || k === 'f') {
+        r.stop();
+        setTabRequest((t) => ({ tab: 'search', n: (t?.n ?? 0) + 1 }));
+        setDrawer(true);
+      }
       else if (k === 'q') void saveQuote();
       else if (k === '?') setHelp((h) => !h);
       else if (k === 'Escape') {
@@ -486,6 +501,7 @@ export function Reader(p: Props) {
 
       <ChapterDrawer
         open={drawer}
+        tabRequest={tabRequest}
         onClose={() => setDrawer(false)}
         book={book}
         tk={tk}
@@ -649,7 +665,8 @@ function Shortcuts({ onClose }: { onClose: () => void }) {
     ['Shift ← →', 'Back or forward a word'],
     ['↑ ↓', 'Faster or slower'],
     ['[ ]', 'Previous or next chapter'],
-    ['C', 'Chapters and search'],
+    ['C', 'Chapters'],
+    ['F or /', 'Search the book, or go to a page'],
     ['Q', 'Save the current sentence as a quote'],
     ['D', 'Look up the current word'],
     ['B', 'Bookmark this place, or remove the bookmark'],

@@ -29,6 +29,7 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 | Shift ← → | Back or forward a word |
 | ↑ ↓ | Faster or slower, by preset |
 | [ ] | Previous or next chapter |
+| F or / | Search the book, or go to a page |
 | D | Look up the current word |
 | C | Chapters and search |
 | Q | Save the current sentence |
