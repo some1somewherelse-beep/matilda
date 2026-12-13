@@ -216,9 +216,17 @@ export function Reader(p: Props) {
       const el = e.target as HTMLElement;
       if (el.closest('input, textarea, select, [contenteditable]')) return;
       // Settings panel or a dialog is open on top of the reader.
-      if (document.querySelector('.drawer--settings.is-open, .modal')) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const k = e.key;
+      // Letters work with Caps Lock on too.
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (help) {
+        if (k === 'Escape' || k === '?') {
+          setHelp(false);
+          e.preventDefault();
+        }
+        return;
+      }
+      if (document.querySelector('.drawer--settings.is-open, .modal')) return;
       if (drawer && k !== 'Escape') return;
       if (k === ' ' || k === 'k') r.toggle();
       else if (k === 'ArrowLeft') e.shiftKey ? r.step(-1) : r.prevSentence();
@@ -227,11 +235,11 @@ export function Reader(p: Props) {
       else if (k === 'ArrowDown') nudgeSpeed(-1);
       else if (k === '[') r.goChapter(chapter - 1);
       else if (k === ']') r.goChapter(chapter + 1);
-      else if (k === 'b' || k === 'B') void toggleMarkRef.current();
-      else if ((k === 's' || k === 'S') && p.onStudy) {
+      else if (k === 'b') void toggleMarkRef.current();
+      else if (k === 's' && p.onStudy) {
         r.stop();
         void saveRef.current().then(() => p.onStudy!(r.index));
-      } else if ((k === 'l' || k === 'L') && canSpeak) {
+      } else if (k === 'l' && canSpeak) {
         p.update({ listen: !settings.listen });
         flash(settings.listen ? 'Listen along off' : 'Listen along on');
       }
