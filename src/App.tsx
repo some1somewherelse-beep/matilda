@@ -91,7 +91,11 @@ export default function App() {
     message: string;
   } | null>(null);
 
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(() => {
+    if (!sessionStorage.getItem("matilda:updated")) return "";
+    sessionStorage.removeItem("matilda:updated");
+    return "Matilda is up to date. See What’s new at the foot of Settings.";
+  });
   const [updated, setUpdated] = useState(false);
   useEffect(() => {
     const on = () => setUpdated(true);
@@ -457,7 +461,13 @@ export default function App() {
       {updated && view.kind === "library" && (
         <div className="update-bar" role="status">
           <span>A new version of Matilda is ready.</span>
-          <button className="btn btn--sm" onClick={() => location.reload()}>
+          <button
+            className="btn btn--sm"
+            onClick={() => {
+              sessionStorage.setItem("matilda:updated", "1");
+              location.reload();
+            }}
+          >
             Reload
           </button>
           <button
