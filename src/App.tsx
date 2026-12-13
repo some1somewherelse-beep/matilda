@@ -70,14 +70,12 @@ export default function App() {
       const id = (e as CustomEvent<string>).detail;
       window.setTimeout(
         () =>
-          document
-            .getElementById(id)
-            ?.scrollIntoView({
-              block: "start",
-              behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-                ? "auto"
-                : "smooth",
-            }),
+          document.getElementById(id)?.scrollIntoView({
+            block: "start",
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+              ? "auto"
+              : "smooth",
+          }),
         120,
       );
     };
@@ -126,7 +124,10 @@ export default function App() {
       window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
-  const [undo, setUndo] = useState<{ label: string; run: () => Promise<void> } | null>(null);
+  const [undo, setUndo] = useState<{
+    label: string;
+    run: () => Promise<void>;
+  } | null>(null);
   useEffect(() => {
     if (!undo) return;
     const t = window.setTimeout(() => setUndo(null), 6000);
@@ -247,6 +248,47 @@ export default function App() {
     },
     [settings, addBook, refresh],
   );
+
+  // Books opened with Matilda (installed app on a computer) or shared to it (Android share sheet).
+  useEffect(() => {
+    const lq = (
+      window as unknown as {
+        launchQueue?: {
+          setConsumer: (
+            f: (p: { files: FileSystemFileHandle[] }) => void,
+          ) => void;
+        };
+      }
+    ).launchQueue;
+    lq?.setConsumer(async (p) => {
+      if (!p.files?.length) return;
+      void onImport(await Promise.all(p.files.map((h) => h.getFile())));
+    });
+    if (
+      new URLSearchParams(location.search).has("shared") &&
+      "caches" in window
+    ) {
+      history.replaceState(null, "", location.pathname);
+      void (async () => {
+        const cache = await caches.open("matilda-share");
+        const files: File[] = [];
+        for (const req of await cache.keys()) {
+          const res = await cache.match(req);
+          if (res)
+            files.push(
+              new File(
+                [await res.blob()],
+                decodeURIComponent(res.headers.get("x-name") ?? "Shared book"),
+              ),
+            );
+          await cache.delete(req);
+        }
+        if (files.length) void onImport(files);
+      })();
+    }
+    // Run once, at start-up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const openBook = useCallback(async (id: string, chapter?: number) => {
     const book = await loadBook(id);

@@ -22,8 +22,27 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// Books shared to Matilda from another app (Android share sheet): keep them for the page to import.
+const SHARE = 'matilda-share';
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/share')) {
+    e.respondWith(
+      (async () => {
+        const form = await req.formData();
+        const cache = await caches.open(SHARE);
+        let n = 0;
+        for (const f of form.getAll('book')) {
+          if (typeof f === 'string') continue;
+          await cache.put(`shared/${Date.now()}-${n++}`, new Response(f, { headers: { 'x-name': encodeURIComponent(f.name) } }));
+        }
+        const text = [form.get('title'), form.get('text')].filter(Boolean).join('\n\n');
+        if (!n && text) await cache.put(`shared/${Date.now()}-text`, new Response(text, { headers: { 'x-name': encodeURIComponent('Shared text.txt') } }));
+        return Response.redirect('./?shared=1', 303);
+      })(),
+    );
+    return;
+  }
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
