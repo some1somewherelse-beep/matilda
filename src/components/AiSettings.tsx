@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Settings } from '../lib/types';
-import { GEMINI_MODELS, LOCAL_MODELS, SUMMARY_MODELS } from '../lib/settings';
+import { GEMINI_MODELS, LOCAL_MODELS, SUMMARY_MODELS, aiKeys } from '../lib/settings';
 
 const PROVIDERS: { id: Settings['aiProvider']; label: string; blurb: string }[] = [
   { id: 'gemini', label: 'Gemini (free)', blurb: 'Google’s Gemini with a free key. Long chapters in one go, and no cost within the free daily limits.' },
@@ -103,6 +103,7 @@ export function AiSettings({ s, update }: { s: Settings; update: (p: Partial<Set
           </label>
         </>
       )}
+      {s.aiProvider !== 'local' && <CheckAi s={s} />}
       <p className="hint">Every AI can make mistakes. Summaries are written only from the book’s text, but check anything you plan to quote or rely on.</p>
     </section>
   );
@@ -194,5 +195,39 @@ function LocalModel({ s, update }: { s: Settings; update: (p: Partial<Settings>)
         </div>
       )}
     </>
+  );
+}
+
+/** Sends a one-word request so the reader knows the key or app works before they need it. */
+function CheckAi({ s }: { s: Settings }) {
+  const k = aiKeys(s);
+  const [state, setState] = useState<{ busy?: boolean; ok?: boolean; msg?: string }>({});
+  const sig = `${k.provider}|${k.apiKey}|${k.model}`;
+  useEffect(() => setState({}), [sig]);
+  if (!k.apiKey) return null;
+  return (
+    <p className="hint check">
+      <button
+        type="button"
+        className="btn btn--ghost btn--sm"
+        disabled={state.busy}
+        onClick={async () => {
+          setState({ busy: true });
+          try {
+            const { checkAi } = await import('../lib/ai');
+            await checkAi(k, AbortSignal.timeout(60_000));
+            setState({ ok: true, msg: 'Working. Summaries are ready to go.' });
+          } catch (e) {
+            const err = e as Error;
+            setState({ ok: false, msg: err.name === 'TimeoutError' ? 'No answer after a minute. Check the address and that the app is running.' : err.message });
+          }
+        }}
+      >
+        {state.busy ? 'Checking…' : 'Check it works'}
+      </button>{' '}
+      <span role="status" className={state.ok === false ? 'hint--error' : ''}>
+        {state.msg}
+      </span>
+    </p>
   );
 }

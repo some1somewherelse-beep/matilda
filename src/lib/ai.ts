@@ -338,3 +338,15 @@ export async function scanMetre(k: Keys, book: BookRef, chapter: string, lines: 
   });
   return r;
 }
+
+/** A tiny request that confirms the chosen AI answers, so set-up problems show up in Settings rather than mid-chapter. */
+export async function checkAi(k: Keys, signal?: AbortSignal): Promise<string> {
+  const reply = await askClaude<string>({
+    ...k,
+    effort: 'low',
+    system: 'Reply with exactly the word requested and nothing else.',
+    prompt: 'Reply with the word: ready',
+    signal,
+  });
+  return reply.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+}
