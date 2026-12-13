@@ -20,6 +20,7 @@ interface Props {
   summaryError: { chapter: number; message: string } | null;
   onOpenSettings: () => void;
   onQuiz: (chapter: number) => void;
+  onRecap?: () => void;
 }
 
 export function ChapterDrawer(p: Props) {
@@ -80,6 +81,13 @@ export function ChapterDrawer(p: Props) {
           </button>
         </div>
 
+        {tab === 'chapters' && p.onRecap && (
+          <p className="toc__recap">
+            <button className="link" onClick={p.onRecap}>
+              Remind me of the story so far
+            </button>
+          </p>
+        )}
         {tab === 'chapters' ? (
           <ol className="toc" ref={list}>
             {p.book.chapters.map((c, i) => {

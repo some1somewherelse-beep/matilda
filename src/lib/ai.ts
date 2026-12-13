@@ -84,6 +84,20 @@ export function summarize(k: Keys, book: BookRef, chapter: string, text: string,
   });
 }
 
+/**
+ * "Previously…": what has happened up to the reader's place, using any chapter
+ * summaries already made plus the text just before the place.
+ */
+export function recap(k: Keys, book: BookRef, earlier: { title: string; summary?: string }[], current: string, before: string, signal?: AbortSignal) {
+  const outline = earlier.map((c) => `<chapter title="${esc(c.title)}">${c.summary ?? ''}</chapter>`).join('\n');
+  return askClaude<string>({
+    ...k,
+    signal,
+    system: `You help readers pick a book back up after a break. ${READER}\n\nWrite one short paragraph of four to six sentences, plain prose, no heading. First the story or argument so far in broad strokes, then exactly where the reader has got to and what is happening at that moment. Never reveal anything that comes after the reader's place.`,
+    prompt: `<book title="${esc(book.title)}"${book.author ? ` author="${esc(book.author)}"` : ''}>\n<earlier_chapters>\n${outline}\n</earlier_chapters>\n<current_chapter title="${esc(current)}">\n${before}\n</current_chapter>\n</book>\n\nThe reader stopped at the end of the text above. Remind them what has happened so far and where they are.`,
+  });
+}
+
 export interface Tracker {
   characters: { name: string; note: string }[];
   motifs: { motif: string; note: string }[];

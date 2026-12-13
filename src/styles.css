@@ -2535,3 +2535,33 @@ button.tag.is-on {
   white-space: nowrap;
   border: 0;
 }
+
+/* Story so far */
+.recap {
+  max-width: 36em;
+  margin: 0 auto 1.2rem;
+  padding: 0.8rem 1rem 0.9rem;
+  border-left: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--ink) 4%, var(--paper));
+  font-size: 0.95rem;
+  text-align: left;
+}
+.recap__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.recap__head .pause-card__kicker {
+  margin: 0;
+}
+.recap p {
+  margin: 0.4rem 0 0;
+}
+.recap__text {
+  line-height: 1.55;
+}
+.toc__recap {
+  margin: 0;
+  padding: 0.2rem 1.25rem 0.6rem;
+  font-size: var(--t-1);
+}

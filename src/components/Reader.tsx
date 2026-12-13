@@ -9,6 +9,7 @@ import { ContextLine, PageView, Stage } from './Stage';
 import { SpeedSlider } from './SpeedSlider';
 import { ChapterDrawer } from './ChapterDrawer';
 import { Quiz } from './Quiz';
+import { Recap } from './Recap';
 import { Icon } from './Icon';
 import { SPEED_PRESETS } from '../lib/settings';
 
@@ -37,6 +38,8 @@ export function Reader(p: Props) {
   const [awake, setAwake] = useState(true);
   const [help, setHelp] = useState(false);
   const [quiz, setQuiz] = useState<number | null>(null);
+  // Coming back after a couple of days away: offer a reminder of the story so far.
+  const [recap, setRecap] = useState(() => p.initialIndex > 300 && !!book.lastOpened && Date.now() - book.lastOpened > 2 * 86_400_000);
   const awakeTimer = useRef<number | undefined>(undefined);
 
   const chapter = r.chapterOf(r.index);
@@ -317,6 +320,9 @@ export function Reader(p: Props) {
                 settings.showContext && <ContextLine book={tk} index={r.index} />
               ) : (
                 <div className="sheet__paused" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+                  {recap && (
+                    <Recap book={book} tk={tk} index={r.index} settings={settings} summaryFor={p.summaryFor} onClose={() => setRecap(false)} onOpenSettings={p.onOpenSettings} />
+                  )}
                   <PageView book={tk} index={r.index} onPick={(i) => r.seek(i)} />
                   {picked ? (
                     <p className="sheet__hint sheet__hint--action">
@@ -410,6 +416,15 @@ export function Reader(p: Props) {
           setDrawer(false);
           setQuiz(c);
         }}
+        onRecap={
+          r.index > 300
+            ? () => {
+                setDrawer(false);
+                r.stop();
+                setRecap(true);
+              }
+            : undefined
+        }
       />
     </div>
   );
