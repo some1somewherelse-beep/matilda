@@ -86,6 +86,9 @@ export function Reader(p: Props) {
   const endChapter = r.interrupt?.kind === 'chapter-end' ? r.interrupt.chapter : null;
   useEffect(() => {
     if (endChapter === null || !settings.autoSummary || !hasAi(settings) || p.summaryFor(endChapter) || p.summaryBusy !== null) return;
+    // Not worth it for title pages and other very short sections.
+    const words = (tk.chapterStart[endChapter + 1] ?? tk.tokens.length) - tk.chapterStart[endChapter];
+    if (words < 150) return;
     p.onSummarise(endChapter);
   }, [endChapter]); // eslint-disable-line react-hooks/exhaustive-deps
   const pauseOnHide = useRef<(() => void) | null>(null);
