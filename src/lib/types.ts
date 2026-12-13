@@ -81,6 +81,8 @@ export interface Token {
 
 export interface Settings {
   theme: string;
+  /** Dark theme to switch to when the device is in dark mode; empty for never. */
+  darkTheme: string;
   font: string;
   wpm: number;
   chunk: 1 | 2 | 3;

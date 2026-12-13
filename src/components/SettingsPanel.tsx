@@ -168,6 +168,24 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
                 </button>
               ))}
             </div>
+            <Toggle
+              label="Go dark when my device does"
+              hint="Follows your phone or computer’s dark mode, for reading at night."
+              checked={!!s.darkTheme}
+              onChange={(on) => update({ darkTheme: on ? THEMES.find((t) => t.dark && t.id === s.theme)?.id ?? 'bodleian' : '' })}
+            />
+            {!!s.darkTheme && (
+              <label className="stack">
+                <span>Dark theme</span>
+                <select className="field" value={s.darkTheme} onChange={(e) => update({ darkTheme: e.target.value })}>
+                  {THEMES.filter((t) => t.dark).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </section>
 
           <section>

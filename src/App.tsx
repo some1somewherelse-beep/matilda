@@ -57,11 +57,19 @@ export default function App() {
 
   const update = useCallback((p: Partial<Settings>) => setSettings((s) => ({ ...s, ...p })), []);
 
+  const [deviceDark, setDeviceDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const on = () => setDeviceDark(mq.matches);
+    mq?.addEventListener('change', on);
+    return () => mq?.removeEventListener('change', on);
+  }, []);
+
   useEffect(() => {
     saveSettings(settings);
-    applyTheme(themeById(settings.theme));
+    applyTheme(themeById(settings.darkTheme && deviceDark ? settings.darkTheme : settings.theme));
     applyFont(fontById(settings.font));
-  }, [settings]);
+  }, [settings, deviceDark]);
 
   const refresh = useCallback(async () => {
     const list = await listBooks();

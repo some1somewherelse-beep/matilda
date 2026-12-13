@@ -2,6 +2,7 @@ import type { Settings } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'library',
+  darkTheme: '',
   font: 'calisto',
   wpm: 400,
   chunk: 1,
