@@ -64,6 +64,22 @@ interface Local {
 
 const DELETED = { deleted: true };
 
+/* Books are large, so they travel gzipped (about a quarter of the size). */
+async function pack(v: unknown): Promise<unknown> {
+  if (typeof CompressionStream === 'undefined') return v;
+  const gz = await new Response(new Blob([JSON.stringify(v)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  let bin = '';
+  const bytes = new Uint8Array(gz);
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { gz: btoa(bin) };
+}
+export async function unpack(v: unknown): Promise<unknown> {
+  const gz = (v as { gz?: string } | null)?.gz;
+  if (typeof gz !== 'string') return v;
+  const bytes = Uint8Array.from(atob(gz), (c) => c.charCodeAt(0));
+  return JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+}
+
 /** Everything on this device that should sync, with its last-changed time. */
 async function localItems(): Promise<Map<string, Local>> {
   const out = new Map<string, Local>();
@@ -156,7 +172,7 @@ async function doSync(sb: SupabaseClient): Promise<SyncResult> {
     const batch = pull.slice(i, i + 20);
     const { data, error } = await sb.from(TABLE).select('key, value, updated_at').in('key', batch);
     if (error) throw new Error(friendly(error.message));
-    for (const r of data as (Row & { value: unknown })[]) await applyRemote(r.key, r.value, Number(r.updated_at));
+    for (const r of data as (Row & { value: unknown })[]) await applyRemote(r.key, await unpack(r.value), Number(r.updated_at));
   }
 
   // Books can be large, so send them one at a time; small items in batches.
@@ -164,6 +180,7 @@ async function doSync(sb: SupabaseClient): Promise<SyncResult> {
   for (const [key, l] of push) {
     const row = { key, value: await l.value(), updated_at: l.stamp };
     if (key.startsWith('book:')) {
+      if (!(row.value as { deleted?: boolean }).deleted) row.value = await pack(row.value);
       const { error } = await sb.from(TABLE).upsert(row);
       if (error) throw new Error(friendly(error.message));
     } else small.push(row);

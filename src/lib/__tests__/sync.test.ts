@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { clear } from 'idb-keyval';
-import { syncNow } from '../sync';
+import { syncNow, unpack } from '../sync';
 import { addQuote, deleteBook, listBooks, listQuotes, loadBook, saveBook, saveProgress, getProgress, renameBook } from '../storage';
 import type { StoredBook } from '../types';
 
@@ -62,7 +62,7 @@ describe('sync', () => {
     await syncNow(sb);
     await renameBook('b1', 'Odyssey (Wilson)');
     await syncNow(sb);
-    expect((rows.get('book:b1')!.value as StoredBook).title).toBe('Odyssey (Wilson)');
+    expect(((await unpack(rows.get('book:b1')!.value)) as StoredBook).title).toBe('Odyssey (Wilson)');
     await deleteBook('b1');
     await syncNow(sb);
     expect(rows.get('book:b1')!.value).toEqual({ deleted: true });
@@ -72,5 +72,21 @@ describe('sync', () => {
     await saveBook(book);
     await syncNow(sb);
     expect(await listBooks()).toEqual([]);
+  });
+});
+
+describe('sync size', () => {
+  it('sends books compressed and reads them back', async () => {
+    await clear();
+    const { sb, rows } = fakeSupabase();
+    const big: StoredBook = { ...book, id: 'big', chapters: [{ title: 'Book 1', paras: Array.from({ length: 2000 }, (_, i) => ({ text: `Line ${i} of the long song about the man of many turns.` })) }] };
+    await saveBook(big);
+    await syncNow(sb);
+    const stored = rows.get('book:big')!.value as { gz: string };
+    expect(typeof stored.gz).toBe('string');
+    expect(stored.gz.length).toBeLessThan(JSON.stringify(big).length / 3);
+    await clear();
+    await syncNow(sb);
+    expect((await loadBook('big'))?.chapters[0].paras[1999].text).toContain('Line 1999');
   });
 });
