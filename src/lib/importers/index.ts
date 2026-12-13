@@ -12,13 +12,17 @@ const titleFromName = (name: string) =>
 
 function htmlBook(html: string, name: string, o: CleanOptions): ParsedBook {
   const doc = parseHtmlString(html);
-  const paras = walkHtml(doc, o);
+  // A saved web page: read only the article, not the site's menus and footer.
+  const articles = doc.querySelectorAll('article');
+  const root: Element | Document = doc.querySelector('main') ?? (articles.length === 1 ? articles[0] : null) ?? doc;
+  if (root === doc) doc.querySelectorAll('body > header, body > footer').forEach((e) => e.remove());
+  const paras = walkHtml(root, o);
   const title = doc.querySelector('title')?.textContent?.trim() || doc.querySelector('h1')?.textContent?.trim() || titleFromName(name);
   // Use the highest heading level that appears more than once as chapters.
-  const levels = ['h1', 'h2', 'h3'].map((h) => doc.getElementsByTagName(h).length);
+  const levels = ['h1', 'h2', 'h3'].map((h) => root.getElementsByTagName(h).length);
   const lvl = levels.findIndex((n) => n >= 2);
   if (lvl >= 0) {
-    const chapterHeads = new Set(Array.from(doc.getElementsByTagName(`h${lvl + 1}`)).map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()));
+    const chapterHeads = new Set(Array.from(root.getElementsByTagName(`h${lvl + 1}`)).map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()));
     const marked = paras.map((p) => ({ ...p, heading: p.heading && chapterHeads.has(p.text.replace(/\s+/g, ' ')) ? true : undefined }));
     return { title, chapters: chaptersFromHeadings(marked, 'Opening') };
   }
@@ -51,7 +55,7 @@ function markdownBook(text: string, name: string): ParsedBook {
 }
 
 function rtfToText(rtf: string): string {
-  let s = rtf.replace(/\\par[d]?\b/g, '\n').replace(/\\line\b/g, '\n').replace(/\\tab\b/g, ' ');
+  let s = rtf.replace(/\\par[d]?\b/g, '\n\n').replace(/\\line\b/g, '\n').replace(/\\tab\b/g, ' ');
   s = s.replace(/\\'([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
   s = s.replace(/\\u(-?\d+)\??/g, (_, n) => String.fromCharCode((Number(n) + 65536) % 65536));
   // Drop destination groups (fonts, colours, metadata, pictures).
@@ -99,8 +103,11 @@ async function odtBook(data: ArrayBuffer, name: string): Promise<ParsedBook> {
       if (text.trim()) paras.push({ text, heading: el.localName === 'h' ? true : undefined, verse: text.includes('\n') ? true : undefined });
     }
   }
-  const title = titleFromName(name);
-  return { title, chapters: paras.some((p) => p.heading) ? chaptersFromHeadings(paras, title) : autoChapters(paras, title) };
+  const meta = await zip.file('meta.xml')?.async('string');
+  const metaDoc = meta ? new DOMParser().parseFromString(meta, 'application/xml') : null;
+  const title = metaDoc?.getElementsByTagName('dc:title')[0]?.textContent?.trim() || titleFromName(name);
+  const author = metaDoc?.getElementsByTagName('meta:initial-creator')[0]?.textContent?.trim() || undefined;
+  return { title, author, chapters: paras.some((p) => p.heading) ? chaptersFromHeadings(paras, title) : autoChapters(paras, title) };
 }
 
 export interface ImportResult extends ParsedBook {
@@ -172,8 +179,9 @@ export function textBook(text: string, title: string): ParsedBook {
   const end = t.search(/\*\*\*\s*END OF (THE|THIS) PROJECT GUTENBERG/i);
   let body = t;
   if (start >= 0) body = t.slice(t.indexOf('\n', start) + 1, end > start ? end : undefined);
-  const gTitle = t.match(/^Title:\s*(.+)$/m)?.[1]?.trim();
-  return { title: gTitle || title, author: t.match(/^Author:\s*(.+)$/m)?.[1]?.trim(), chapters: autoChapters(parasFromText(body), gTitle || title) };
+  const banner = t.slice(0, 2000).match(/Project Gutenberg e?Book of (.+?)(?:,? by ([^\n]+))?\s*$/im);
+  const gTitle = t.match(/^Title:\s*(.+)$/m)?.[1]?.trim() || banner?.[1]?.trim();
+  return { title: gTitle || title, author: t.match(/^Author:\s*(.+)$/m)?.[1]?.trim() || banner?.[2]?.trim(), chapters: autoChapters(parasFromText(body), gTitle || title) };
 }
 
 export function finalize(book: ParsedBook, format: string, o: CleanOptions): ImportResult {

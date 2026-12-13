@@ -9,7 +9,9 @@ const WORD_NUMBER = /^(chapter\s+)?(one|two|three|four|five|six|seven|eight|nine
 export function looksLikeHeading(line: string): boolean {
   const t = line.trim();
   if (!t || t.length > 70) return false;
-  if (/[.,;]$/.test(t) && !ROMAN.test(t)) return false;
+  // "CHAPTER I." and "Book 2." end in a full stop but are still headings.
+  const numbered = /^(chapter|book|part|canto|act|scene|section|stave|volume|letter)\s+([\dIVXLCivxlc]+|[a-z]+)\.$/i.test(t);
+  if (/[.,;]$/.test(t) && !ROMAN.test(t) && !numbered) return false;
   if (HEADING_WORDS.test(t) && t.split(/\s+/).length <= 10) return true;
   if (ROMAN.test(t)) return true;
   if (WORD_NUMBER.test(t) && t.split(/\s+/).length <= 6 && /^chapter/i.test(t)) return true;
@@ -112,7 +114,8 @@ const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', '
 
 /** Tidy a chapter title: "BOOK 1The Boy" → "Book 1: The Boy", "INTRODUCTION" → "Introduction". */
 export function prettyTitle(raw: string): string {
-  let t = raw.replace(/\s+/g, ' ').trim();
+  // "CHAPTER I." → "CHAPTER I"
+  let t = raw.replace(/\s+/g, ' ').trim().replace(/^((?:book|chapter|part|canto|act|volume|section|stave|letter)\s+(?:\d+|[IVXLC]+|[a-z]+))\.$/i, '$1');
   t = t.replace(/^((?:book|chapter|part|canto|act|volume|section)\s+(?:\d+|[IVXLC]+\b))\s*[:.—–-]?\s*(?=\S)/i, '$1: ');
   const letters = t.replace(/[^\p{L}]/gu, '');
   // Mostly capitals: set in title case, but keep roman numerals.

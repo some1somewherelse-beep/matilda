@@ -153,3 +153,23 @@ describe('book metadata', () => {
     expect(titleAndAuthor('Middlemarch', 'George Eliot')).toEqual({ title: 'Middlemarch', author: 'George Eliot' });
   });
 });
+
+import { prettyTitle } from '../importers/structure';
+import { textBook } from '../importers';
+describe('plain text chapters', () => {
+  it('accepts headings ending in a full stop', () => {
+    expect(looksLikeHeading('CHAPTER I.')).toBe(true);
+    expect(looksLikeHeading('Book 2.')).toBe(true);
+    expect(looksLikeHeading('It was a dark night.')).toBe(false);
+    expect(prettyTitle('CHAPTER IV.')).toBe('Chapter IV');
+  });
+  it('reads a Project Gutenberg file', () => {
+    const body = (n: number) => Array.from({ length: 120 }, (_, i) => `Sentence ${n}-${i} goes here.`).join(' ');
+    const txt = `The Project Gutenberg eBook of Emma, by Jane Austen\n\n*** START OF THE PROJECT GUTENBERG EBOOK EMMA ***\n\nEMMA\n\nCHAPTER I.\n\n${body(1)}\n\nCHAPTER II.\n\n${body(2)}\n\n*** END OF THE PROJECT GUTENBERG EBOOK EMMA ***\n\nLicence text.`;
+    const b = textBook(txt, 'emma');
+    expect(b.title).toBe('Emma');
+    expect(b.author).toBe('Jane Austen');
+    expect(b.chapters.map((c) => prettyTitle(c.title))).toEqual(expect.arrayContaining(['Chapter I', 'Chapter II']));
+    expect(JSON.stringify(b)).not.toContain('Licence');
+  });
+});

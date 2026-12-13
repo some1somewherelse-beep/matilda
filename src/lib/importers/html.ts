@@ -5,7 +5,7 @@ const BLOCK = new Set([
   'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'ASIDE', 'FIGCAPTION', 'TABLE', 'UL', 'OL', 'DL',
   'BODY', 'MAIN', 'NAV', 'FIGURE', 'HR', 'TD', 'TH', 'ADDRESS', 'CENTER',
 ]);
-const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG', 'IMG', 'HEAD', 'TITLE', 'IFRAME', 'OBJECT', 'BUTTON', 'MATH']);
+const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG', 'IMG', 'HEAD', 'TITLE', 'IFRAME', 'OBJECT', 'BUTTON', 'MATH', 'NAV']);
 const LINE_NUMBER_CLASS = /(^|[\s_-])(line-?num(ber)?s?|lineno|linenum|lnum|ln|margin-?num|verse-?num|marginal)([\s_-]|$)/i;
 const PAGE_NUMBER_CLASS = /(page-?num|pagebreak|page-?break|pg-?num)/i;
 
