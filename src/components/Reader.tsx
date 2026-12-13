@@ -651,6 +651,10 @@ function Shortcuts({ onClose }: { onClose: () => void }) {
 function DefineCard({ word, onClose }: { word: string; onClose: () => void }) {
   const [st, setSt] = useState<{ def?: Definition | null; error?: string }>({});
   const w = headword(word);
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [st]);
   useEffect(() => {
     const ac = new AbortController();
     setSt({});
@@ -661,7 +665,7 @@ function DefineCard({ word, onClose }: { word: string; onClose: () => void }) {
     return () => ac.abort();
   }, [word]);
   return (
-    <aside className="define" aria-live="polite">
+    <aside className="define" aria-live="polite" ref={box}>
       <header className="define__head">
         <h2>
           {st.def?.word ?? w} {st.def?.phonetic && <span className="define__ph">{st.def.phonetic}</span>}
