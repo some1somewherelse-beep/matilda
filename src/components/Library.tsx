@@ -379,17 +379,21 @@ function OpenBook({
 function Notebook({ quotes, onRemove, onChanged }: { quotes: Quote[]; onRemove: (id: string) => void; onChanged: () => void }) {
   const [copied, setCopied] = useState('');
   const [book, setBook] = useState('');
+  const [find, setFind] = useState('');
   const [style, setStyle] = useState<CiteStyle>(() => (localStorage.getItem('matilda:citeStyle') as CiteStyle) || 'full');
   if (!quotes.length) return null;
   const books = [...new Map(quotes.map((q) => [q.bookId, q.bookTitle])).entries()];
-  const shown = book ? quotes.filter((q) => q.bookId === book) : quotes;
+  const needle = find.trim().toLowerCase();
+  const shown = (book ? quotes.filter((q) => q.bookId === book) : quotes).filter(
+    (q) => !needle || [q.text, q.note, q.chapterTitle, ...(q.tags ?? [])].some((x) => x?.toLowerCase().includes(needle)),
+  );
   const cite = (q: Quote) => citeAs(q, style);
   const copy = async (text: string, id: string) => {
     await navigator.clipboard.writeText(text);
     setCopied(id);
     window.setTimeout(() => setCopied(''), 1500);
   };
-  const name = (ext: string) => `${book ? shown[0].bookTitle.replace(/[^\w ]+/g, '').trim() + ' ' : ''}quotes.${ext}`;
+  const name = (ext: string) => `${book ? (quotes.find((q) => q.bookId === book)?.bookTitle ?? '').replace(/[^\w ]+/g, '').trim() + ' ' : ''}quotes.${ext}`;
   return (
     <section className="notebook" aria-label="Saved quotes">
       <div className="notebook__head">
@@ -431,6 +435,10 @@ function Notebook({ quotes, onRemove, onChanged }: { quotes: Quote[]; onRemove: 
           </button>
         </div>
       </div>
+      {quotes.length > 5 && (
+        <input className="field notebook__find" type="search" placeholder="Find a quote, note or tag" aria-label="Find in your notebook" value={find} onChange={(e) => setFind(e.target.value)} />
+      )}
+      {needle && !shown.length && <p className="muted">No quotes match “{find.trim()}”.</p>}
       <ul className="quotes">
         {shown.map((q) => (
           <li key={q.id} className="quote">

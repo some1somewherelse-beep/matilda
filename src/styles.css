@@ -2855,3 +2855,8 @@ button.tag.is-on {
   resize: vertical;
   font: inherit;
 }
+.notebook__find {
+  width: 100%;
+  max-width: 24rem;
+  margin: 0.4rem 0 0.8rem;
+}
