@@ -1,3 +1,4 @@
+import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
 import { useEffect, useState } from 'react';
 import { aiKeys, hasAi } from '../lib/settings';
@@ -7,7 +8,7 @@ import { useAi } from '../hooks/useAi';
 import { chapterText } from '../lib/rsvp';
 
 /** Three questions on a chapter, answered one tap each. */
-export function Quiz({ book, chapter, settings, onClose, onOpenSettings }: { book: StoredBook; chapter: number; settings: Settings; onClose: () => void; onOpenSettings: () => void }) {
+export function Quiz({ book, chapter, settings, onClose }: { book: StoredBook; chapter: number; settings: Settings; onClose: () => void; onOpenSettings?: () => void }) {
   const work = useAiWork(settings.aiProvider);
   const c = book.chapters[chapter];
   const ai = useAi<QuizQuestion[]>('quiz', book.id, chapter, async (signal) => {
@@ -34,8 +35,8 @@ export function Quiz({ book, chapter, settings, onClose, onOpenSettings }: { boo
 
         {!hasAi(settings) ? (
           <>
-            <p>Quizzes are written by AI from the chapter’s text. Add a free Gemini key, or a Claude key, in Settings to use them.</p>
-            <button className="btn btn--primary" onClick={onOpenSettings}>
+            <p>Quizzes are written by AI from the chapter’s text. Add a free Gemini key, or choose another AI, in Settings to use them.</p>
+            <button className="btn btn--primary" onClick={openAiSettings}>
               Open Settings
             </button>
           </>

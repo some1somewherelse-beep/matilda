@@ -1,3 +1,4 @@
+import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
 import { useEffect, useState } from 'react';
 import { aiKeys, hasAi } from '../lib/settings';
@@ -8,7 +9,7 @@ import { getAi } from '../lib/storage';
 import { chapterText } from '../lib/rsvp';
 
 /** Characters and themes, chapter by chapter, with a running whole-book view. */
-export function TrackerPanel({ book, current, settings, onOpenSettings }: { book: StoredBook; current: number; settings: Settings; onOpenSettings: () => void }) {
+export function TrackerPanel({ book, current, settings }: { book: StoredBook; current: number; settings: Settings; onOpenSettings?: () => void }) {
   const work = useAiWork(settings.aiProvider);
   const [chapter, setChapter] = useState(current);
   const [view, setView] = useState<'chapter' | 'book'>('chapter');
@@ -87,7 +88,7 @@ export function TrackerPanel({ book, current, settings, onOpenSettings }: { book
               </dl>
             </>
           ) : !hasAi(settings) ? (
-            <button className="link" onClick={onOpenSettings}>
+            <button className="link" onClick={openAiSettings}>
               Add a free AI key in Settings to track characters and themes
             </button>
           ) : (

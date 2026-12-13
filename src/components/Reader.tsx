@@ -1,3 +1,4 @@
+import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
 import { define, headword, type Definition } from '../lib/define';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -374,7 +375,7 @@ export function Reader(p: Props) {
                 if (it.kind === 'finished') r.seek(0);
                 else r.play();
               }}
-              onSummarise={(c) => (hasAi(settings) ? p.onSummarise(c) : p.onOpenSettings())}
+              onSummarise={(c) => (hasAi(settings) ? p.onSummarise(c) : openAiSettings())}
               summary={it.kind === 'chapter-end' ? p.summaryFor(it.chapter) : undefined}
               busy={it.kind === 'chapter-end' && p.summaryBusy === it.chapter ? (work ?? 'Summarising…') : null}
               error={it.kind === 'chapter-end' && p.summaryError?.chapter === it.chapter ? p.summaryError.message : null}

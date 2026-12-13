@@ -14,7 +14,7 @@ export function AiSettings({ s, update }: { s: Settings; update: (p: Partial<Set
   const [show, setShow] = useState(false);
   const p = PROVIDERS.find((x) => x.id === s.aiProvider) ?? PROVIDERS[0];
   return (
-    <section>
+    <section id="settings-ai">
       <h3>AI for summaries and notes</h3>
       <fieldset className="choice">
         <legend>Use</legend>

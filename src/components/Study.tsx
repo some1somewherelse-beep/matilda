@@ -1,3 +1,4 @@
+import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { aiKeys, hasAi } from '../lib/settings';
@@ -409,7 +410,6 @@ function Scansion({ marked }: { marked: string }) {
 function AiBlock<T>({
   ai,
   settings,
-  onOpenSettings,
   intro,
   action,
   children,
@@ -443,7 +443,7 @@ function AiBlock<T>({
           {ai.busy ? (work ?? 'Working…') : action}
         </button>
       ) : (
-        <button className="btn" onClick={onOpenSettings}>
+        <button className="btn" onClick={openAiSettings}>
           Add a free AI key in Settings
         </button>
       )}

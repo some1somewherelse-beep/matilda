@@ -1,3 +1,4 @@
+import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
 import type { Settings, StoredBook } from '../lib/types';
 import { aiKeys, hasAi } from '../lib/settings';
@@ -12,7 +13,6 @@ export function Recap({
   settings,
   summaryFor,
   onClose,
-  onOpenSettings,
 }: {
   book: StoredBook;
   tk: Tokenized;
@@ -49,7 +49,7 @@ export function Recap({
         <p className="recap__text">{ai.data}</p>
       ) : !hasAi(settings) ? (
         <p>
-          <button className="link" onClick={onOpenSettings}>
+          <button className="link" onClick={openAiSettings}>
             Add a free AI key in Settings
           </button>{' '}
           to get a reminder of the story so far.

@@ -1,3 +1,4 @@
+import { openAiSettings } from './lib/openAi';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BookMeta, Progress, Quote, Settings, StoredBook } from './lib/types';
 import { aiKeys, hasAi, loadSettings, saveSettings } from './lib/settings';
@@ -25,6 +26,16 @@ export default function App() {
   const [progress, setProgress] = useState<Record<string, Progress>>({});
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // "Add a free AI key" prompts open Settings at the AI section.
+  useEffect(() => {
+    const on = (e: Event) => {
+      setSettingsOpen(true);
+      const id = (e as CustomEvent<string>).detail;
+      window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120);
+    };
+    window.addEventListener('matilda:open-settings', on);
+    return () => window.removeEventListener('matilda:open-settings', on);
+  }, []);
   const [pasting, setPasting] = useState(false);
   const [importing, setImporting] = useState<{ name: string; pct: number } | null>(null);
   const [error, setError] = useState('');
@@ -178,7 +189,7 @@ export default function App() {
     async (which: number | number[]) => {
       if (view.kind !== 'reader') return;
       if (!hasAi(settings)) {
-        setSettingsOpen(true);
+        openAiSettings();
         return;
       }
       const { book } = view;

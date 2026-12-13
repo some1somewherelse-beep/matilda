@@ -1,3 +1,4 @@
+import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasAi } from '../lib/settings';
@@ -167,7 +168,7 @@ export function ChapterDrawer(p: Props) {
                         <span className="muted">{work ?? 'Summarising…'}</span>
                       ) : !hasAi(p.settings) ? (
                         !summary && (
-                          <button className="link" onClick={p.onOpenSettings}>
+                          <button className="link" onClick={openAiSettings}>
                             Add a free AI key in Settings to get chapter summaries
                           </button>
                         )
