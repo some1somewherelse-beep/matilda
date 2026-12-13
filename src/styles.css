@@ -2860,3 +2860,9 @@ button.tag.is-on {
   max-width: 24rem;
   margin: 0.4rem 0 0.8rem;
 }
+.toast__undo {
+  pointer-events: auto;
+  margin-left: 0.6rem;
+  color: inherit;
+  font-weight: 600;
+}

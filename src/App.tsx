@@ -18,6 +18,7 @@ import { aiKeys, hasAi, loadSettings, saveSettings } from "./lib/settings";
 import { applyTheme, themeById } from "./lib/themes";
 import { applyFont, fontById } from "./lib/fonts";
 import {
+  addQuote,
   allProgress,
   deleteBook,
   getProgress,
@@ -125,6 +126,12 @@ export default function App() {
       window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
+  const [undo, setUndo] = useState<{ label: string; run: () => Promise<void> } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = window.setTimeout(() => setUndo(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [undo]);
   useEffect(() => {
     if (!notice) return;
     const t = window.setTimeout(() => setNotice(""), 4000);
@@ -391,8 +398,17 @@ export default function App() {
             await refresh();
           }}
           onRemoveQuote={async (id) => {
+            const gone = quotes.find((q) => q.id === id);
             await removeQuote(id);
             setQuotes(await listQuotes());
+            if (gone)
+              setUndo({
+                label: "Quote deleted",
+                run: async () => {
+                  await addQuote({ ...gone, updatedAt: Date.now() });
+                  setQuotes(await listQuotes());
+                },
+              });
           }}
           onQuotesChanged={async () => setQuotes(await listQuotes())}
           onOpenSettings={() => setSettingsOpen(true)}
@@ -486,9 +502,23 @@ export default function App() {
         </div>
       )}
 
-      {notice && (
+      {notice && !undo && (
         <div className="toast" role="status">
           {notice}
+        </div>
+      )}
+      {undo && (
+        <div className="toast" role="status">
+          {undo.label}{" "}
+          <button
+            className="link toast__undo"
+            onClick={() => {
+              void undo.run();
+              setUndo(null);
+            }}
+          >
+            Undo
+          </button>
         </div>
       )}
 
