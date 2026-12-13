@@ -263,6 +263,7 @@ export default function App() {
           onStudy={settings.studyMode ? (id) => void openStudy(id) : undefined}
           onDismissError={() => setError('')}
           syncStatus={sync.email ? { busy: sync.busy, lastSynced: sync.lastSynced, error: sync.error, online: sync.online } : null}
+          syncAvailable={sync.available && !sync.email}
         />
       ) : (
         <Reader

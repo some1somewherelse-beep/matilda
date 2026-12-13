@@ -65,6 +65,8 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
         </div>
 
         <div className="settings">
+          <SyncSection sync={sync} settings={s} update={update} />
+
           <section>
             <h3>Speed</h3>
             <SpeedSlider value={s.wpm} onChange={(wpm) => update({ wpm })} />
@@ -289,8 +291,6 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
               </button>
             )}
           </section>
-          <SyncSection sync={sync} settings={s} update={update} />
-
           <section>
             <h3>Your library</h3>
             <p className="hint">
