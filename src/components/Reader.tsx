@@ -696,7 +696,7 @@ function DefineCard({ word, sentence, book, settings, onClose }: { word: string;
   };
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
-    box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    box.current?.scrollIntoView?.({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [st]);
   useEffect(() => {
     const ac = new AbortController();

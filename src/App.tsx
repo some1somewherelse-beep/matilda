@@ -71,7 +71,7 @@ export default function App() {
         () =>
           document
             .getElementById(id)
-            ?.scrollIntoView({ block: "start", behavior: "smooth" }),
+            ?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
         120,
       );
     };
