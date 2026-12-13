@@ -399,3 +399,32 @@ export function explainWord(k: Keys, book: BookRef, word: string, sentence: stri
     prompt: `<book title="${esc(book.title)}"${book.author ? ` author="${esc(book.author)}"` : ''}>\n<sentence>${sentence}</sentence>\n</book>\n\nWhat does “${word}” mean here?`,
   });
 }
+
+export interface Passage {
+  chapter: string;
+  quote: string;
+  why: string;
+}
+
+/** Passages about a theme, quoted word for word from the chapters the reader has reached. */
+export async function findPassages(k: Keys, book: BookRef, theme: string, chapters: { title: string; text: string }[], signal?: AbortSignal) {
+  const body = chapters.map((c) => `<chapter title="${esc(c.title)}">\n${c.text}\n</chapter>`).join('\n');
+  const r = await askClaude<{ passages: Passage[] }>({
+    ...k,
+    signal,
+    system: `You help a student find evidence for an essay. ${READER}\n\nQuote exactly, word for word, from the text given: copy each passage character for character, one to three sentences long. Never paraphrase inside a quote and never quote anything not in the text.`,
+    prompt: `<book title="${esc(book.title)}"${book.author ? ` author="${esc(book.author)}"` : ''}>\n${body}\n</book>\n\nFind up to eight of the strongest passages about: ${theme}\n\nFor each, give the chapter title exactly as above, the exact quotation, and one sentence on how it relates to the theme. In book order.`,
+    schema: {
+      type: 'object',
+      properties: {
+        passages: {
+          type: 'array',
+          items: { type: 'object', properties: { chapter: { type: 'string' }, quote: { type: 'string' }, why: { type: 'string' } }, required: ['chapter', 'quote', 'why'], additionalProperties: false },
+        },
+      },
+      required: ['passages'],
+      additionalProperties: false,
+    },
+  });
+  return r.passages ?? [];
+}

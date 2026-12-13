@@ -2875,3 +2875,44 @@ button.tag.is-on {
   color: inherit;
   font-weight: 600;
 }
+
+/* Theme finder */
+.finder {
+  padding: 0.8rem 1.2rem 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+.finder h3 {
+  margin: 0 0 0.5rem;
+  font-size: var(--t0, 1rem);
+}
+.finder .row {
+  gap: 0.5rem;
+}
+.finder .row .field {
+  flex: 1;
+  min-width: 0;
+}
+.finder__list {
+  margin: 0.6rem 0 0;
+  padding-left: 1.2rem;
+}
+.finder__list li {
+  margin-bottom: 0.9rem;
+}
+.finder__list blockquote {
+  margin: 0;
+  font-style: italic;
+  line-height: 1.5;
+}
+.finder__why {
+  margin: 0.25rem 0;
+  font-size: var(--t-1);
+  color: var(--soft);
+}
+.finder__tools {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  font-size: var(--t-1);
+}

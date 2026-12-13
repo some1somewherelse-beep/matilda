@@ -14,6 +14,7 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
       'The chapter list remembers your last quiz score for each chapter.',
       'Add your own note to any saved quote; notes go into Word and Markdown exports.',
       'Type a page number (like p. 102) in chapter search to jump to that printed page.',
+      'Find passages on a theme: AI suggests quotations from the chapters you’ve read, and Matilda keeps only those that match the book word for word.',
       'Tidier chapter titles from Project Gutenberg text, HTML and EPUB files.',
     ],
   },

@@ -6,6 +6,7 @@ import type { Settings, StoredBook } from '../lib/types';
 import { formatDuration, spanMs, type Tokenized } from '../lib/rsvp';
 import { Icon } from './Icon';
 import { TrackerPanel } from './TrackerPanel';
+import { ThemeFinder } from './ThemeFinder';
 import { firstRealChapter } from '../lib/study';
 import { download, summariesDocx, summariesMarkdown } from '../lib/export';
 
@@ -212,7 +213,10 @@ export function ChapterDrawer(p: Props) {
             })}
           </ol>
         ) : tab === 'tracker' ? (
-          <TrackerPanel book={p.book} current={p.current} settings={p.settings} onOpenSettings={p.onOpenSettings} />
+          <>
+            <ThemeFinder book={p.book} tk={p.tk} current={p.current} settings={p.settings} onJumpTo={p.onJumpTo} />
+            <TrackerPanel book={p.book} current={p.current} settings={p.settings} onOpenSettings={p.onOpenSettings} />
+          </>
         ) : (
           <div className="search">
             <input
