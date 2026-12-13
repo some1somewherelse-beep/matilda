@@ -53,6 +53,9 @@ function sleep(ms: number, signal?: AbortSignal) {
   });
 }
 
+/** Models that rejected a thinking level, so we stop sending one. */
+const noThinkingLevel = new Set<string>();
+
 /** One request to Google's Gemini API from the browser, using the reader's own free key. */
 async function askGemini<T>(a: Ask, attempt = 0): Promise<T> {
   if (!a.apiKey) throw new AiError('Add your free Gemini API key in Settings to use this.');
@@ -67,6 +70,8 @@ async function askGemini<T>(a: Ask, attempt = 0): Promise<T> {
         contents: [{ role: 'user', parts: [{ text: a.prompt }] }],
         generationConfig: {
           maxOutputTokens: 16000,
+          // Quick requests (a word, a key check) don't need long thinking.
+          ...(a.effort === 'low' && !noThinkingLevel.has(a.model) ? { thinkingConfig: { thinkingLevel: 'low' } } : {}),
           ...(a.schema ? { responseMimeType: 'application/json', responseJsonSchema: geminiSchema(a.schema) } : {}),
         },
       }),
@@ -78,6 +83,10 @@ async function askGemini<T>(a: Ask, attempt = 0): Promise<T> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg: string = data?.error?.message ?? res.statusText;
+    if (res.status === 400 && /thinking/i.test(msg) && a.effort === 'low' && !noThinkingLevel.has(a.model)) {
+      noThinkingLevel.add(a.model);
+      return askGemini<T>(a, attempt);
+    }
     if (res.status === 400 && /api key/i.test(msg)) throw new AiError('Your Gemini API key was rejected. Check it in Settings.');
     if (res.status === 403) throw new AiError('Your Gemini API key isn’t allowed to do this. Check it in Google AI Studio.');
     // Model names change as Google releases new versions; fall back to the current Flash alias once.
