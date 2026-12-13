@@ -1,0 +1,108 @@
+{
+  "name": "matilda-desktop",
+  "productName": "Matilda",
+  "version": "1.0.0",
+  "description": "Matilda, a fast reader for books and set texts, as a desktop app.",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "Matilda",
+  "homepage": "https://some1somewherelse-beep.github.io/matilda/",
+  "main": "main.js",
+  "scripts": {
+    "web": "node scripts/build-web.mjs",
+    "start": "npm run web && electron .",
+    "smoke": "node scripts/smoke.mjs",
+    "pack": "npm run web && electron-builder --dir --publish never",
+    "dist": "npm run web && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.0"
+  },
+  "build": {
+    "appId": "io.github.some1somewherelse-beep.matilda",
+    "productName": "Matilda",
+    "artifactName": "Matilda-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      "web/**/*",
+      "!web/**/*.map"
+    ],
+    "icon": "web/icon-512.png",
+    "protocols": [
+      {
+        "name": "Matilda",
+        "schemes": [
+          "matilda"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.education",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "identity": "-"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "category": "Education",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "maintainer": "Matilda",
+      "synopsis": "A fast reader for books and set texts",
+      "executableName": "matilda"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "some1somewherelse-beep",
+        "repo": "matilda",
+        "releaseType": "draft"
+      }
+    ]
+  }
+}
