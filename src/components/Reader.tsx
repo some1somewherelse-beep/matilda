@@ -130,15 +130,33 @@ export function Reader(p: Props) {
     while (i < tk.tokens.length - 1 && tk.paras[tk.tokens[i].para].heading) i++;
     const a = sentenceStartBefore(tk.tokens, i);
     const b = sentenceEndAfter(tk.tokens, i);
-    const text = tk.tokens.slice(a, b + 1).map((t) => t.text).join(' ');
-    await addQuote({ id: uid(), bookId: book.id, bookTitle: book.title, author: book.author, chapterTitle: book.chapters[tk.tokens[i].chapter].title, text, createdAt: Date.now(), page: tk.tokens[a].page });
+    const text = tk.tokens
+      .slice(a, b + 1)
+      .map((t) => t.text)
+      .join(' ');
+    await addQuote({
+      id: uid(),
+      bookId: book.id,
+      bookTitle: book.title,
+      author: book.author,
+      chapterTitle: book.chapters[tk.tokens[i].chapter].title,
+      text,
+      createdAt: Date.now(),
+      page: tk.tokens[a].page,
+    });
     flash('Quote saved to your notebook');
   }, [tk, r.index, book, chapter]);
 
   // Words selected in the paused page view, as a token range.
   const [picked, setPicked] = useState<[number, number] | null>(null);
-  const [lookup, setLookup] = useState<{ word: string; sentence: string } | null>(null);
-  const [tabRequest, setTabRequest] = useState<{ tab: 'chapters' | 'search'; n: number }>();
+  const [lookup, setLookup] = useState<{
+    word: string;
+    sentence: string;
+  } | null>(null);
+  const [tabRequest, setTabRequest] = useState<{
+    tab: 'chapters' | 'search';
+    n: number;
+  }>();
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
   useEffect(() => {
@@ -170,15 +188,31 @@ export function Reader(p: Props) {
   const savePicked = useCallback(async () => {
     if (!picked) return;
     const [a, b] = picked;
-    const text = tk.tokens.slice(a, b + 1).map((t) => t.text).join(' ');
-    await addQuote({ id: uid(), bookId: book.id, bookTitle: book.title, author: book.author, chapterTitle: book.chapters[tk.tokens[a].chapter].title, text, createdAt: Date.now(), page: tk.tokens[a].page });
+    const text = tk.tokens
+      .slice(a, b + 1)
+      .map((t) => t.text)
+      .join(' ');
+    await addQuote({
+      id: uid(),
+      bookId: book.id,
+      bookTitle: book.title,
+      author: book.author,
+      chapterTitle: book.chapters[tk.tokens[a].chapter].title,
+      text,
+      createdAt: Date.now(),
+      page: tk.tokens[a].page,
+    });
     window.getSelection()?.removeAllRanges();
     setPicked(null);
     flash('Quote saved to your notebook');
   }, [picked, tk, book]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Speed training: step the speed up while reading continuously.
-  const training = useRef<{ base: number; steps: number; since: number } | null>(null);
+  const training = useRef<{
+    base: number;
+    steps: number;
+    since: number;
+  } | null>(null);
   useEffect(() => {
     if (!r.playing || !settings.speedTraining || settings.listen) {
       training.current = null;
@@ -209,7 +243,17 @@ export function Reader(p: Props) {
     const has = marks.find((m) => Math.abs(m.index - at) <= 2);
     const next = has
       ? marks.filter((m) => m !== has)
-      : [...marks, { index: at, createdAt: Date.now(), label: tk.tokens.slice(at, at + 10).map((t) => t.text).join(' ') }];
+      : [
+          ...marks,
+          {
+            index: at,
+            createdAt: Date.now(),
+            label: tk.tokens
+              .slice(at, at + 10)
+              .map((t) => t.text)
+              .join(' '),
+          },
+        ];
     setMarks(next);
     await setBookmarks(book.id, next);
     flash(has ? 'Bookmark removed' : 'Bookmarked');
@@ -229,7 +273,7 @@ export function Reader(p: Props) {
   const nudgeSpeed = useCallback(
     (dir: 1 | -1) => {
       const v = settings.wpm;
-      const next = dir > 0 ? SPEED_PRESETS.find((x) => x > v) ?? 1000 : [...SPEED_PRESETS].reverse().find((x) => x < v) ?? 200;
+      const next = dir > 0 ? (SPEED_PRESETS.find((x) => x > v) ?? 1000) : ([...SPEED_PRESETS].reverse().find((x) => x < v) ?? 200);
       p.update({ wpm: next });
       flash(`${next} words a minute`);
     },
@@ -275,14 +319,20 @@ export function Reader(p: Props) {
       } else if (k === 'l' && canSpeak) {
         p.update({ listen: !settings.listen });
         flash(settings.listen ? 'Listen along off' : 'Listen along on');
-      }
-      else if (k === 'd') {
+      } else if (k === 'd') {
         // Look up the word under the reader's eye (or the picked word).
         r.stop();
         const i = pickedRef.current ? pickedRef.current[0] : r.index;
         const a = sentenceStartBefore(tk.tokens, i);
         const b = sentenceEndAfter(tk.tokens, i);
-        if (headword(tk.tokens[i]?.text ?? '')) setLookup({ word: tk.tokens[i].text, sentence: tk.tokens.slice(a, b + 1).map((t) => t.text).join(' ') });
+        if (headword(tk.tokens[i]?.text ?? ''))
+          setLookup({
+            word: tk.tokens[i].text,
+            sentence: tk.tokens
+              .slice(a, b + 1)
+              .map((t) => t.text)
+              .join(' '),
+          });
       } else if (k === 'c') {
         setTabRequest((t) => ({ tab: 'chapters', n: (t?.n ?? 0) + 1 }));
         setDrawer((d) => !d);
@@ -290,8 +340,7 @@ export function Reader(p: Props) {
         r.stop();
         setTabRequest((t) => ({ tab: 'search', n: (t?.n ?? 0) + 1 }));
         setDrawer(true);
-      }
-      else if (k === 'q') void saveQuote();
+      } else if (k === 'q') void saveQuote();
       else if (k === '?') setHelp((h) => !h);
       else if (k === 'Escape') {
         if (drawer) setDrawer(false);
@@ -411,6 +460,10 @@ export function Reader(p: Props) {
               error={it.kind === 'chapter-end' && p.summaryError?.chapter === it.chapter ? p.summaryError.message : null}
               onQuiz={(c) => setQuiz(c)}
             />
+          ) : r.playing && settings.pageMode ? (
+            <div className="sheet__paused sheet__guided">
+              <PageView book={tk} index={r.index} end={end} onPick={() => {}} />
+            </div>
           ) : (
             <>
               <Stage book={tk} index={r.index} end={end} pivot={settings.pivot} guides={settings.guides} />
@@ -419,7 +472,15 @@ export function Reader(p: Props) {
               ) : (
                 <div className="sheet__paused" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
                   {recap && (
-                    <Recap book={book} tk={tk} index={r.index} settings={settings} summaryFor={p.summaryFor} onClose={() => setRecap(false)} onOpenSettings={p.onOpenSettings} />
+                    <Recap
+                      book={book}
+                      tk={tk}
+                      index={r.index}
+                      settings={settings}
+                      summaryFor={p.summaryFor}
+                      onClose={() => setRecap(false)}
+                      onOpenSettings={p.onOpenSettings}
+                    />
                   )}
                   <PageView book={tk} index={r.index} end={end} onPick={(i) => r.seek(i)} />
                   {picked ? (
@@ -434,7 +495,13 @@ export function Reader(p: Props) {
                             const i = picked[0];
                             const a = sentenceStartBefore(tk.tokens, i);
                             const b = sentenceEndAfter(tk.tokens, i);
-                            setLookup({ word: tk.tokens[i].text, sentence: tk.tokens.slice(a, b + 1).map((t) => t.text).join(' ') });
+                            setLookup({
+                              word: tk.tokens[i].text,
+                              sentence: tk.tokens
+                                .slice(a, b + 1)
+                                .map((t) => t.text)
+                                .join(' '),
+                            });
                           }}
                         >
                           Define “{headword(tk.tokens[picked[0]].text)}”
@@ -473,7 +540,12 @@ export function Reader(p: Props) {
 
       <div className="controls" role="region" aria-label="Reading controls">
         <div className="controls__buttons">
-          <button className="btn btn--round" onClick={() => r.goChapter(r.index > chStart + 30 ? chapter : chapter - 1)} aria-label="Start of chapter" title="Start of chapter ([)">
+          <button
+            className="btn btn--round"
+            onClick={() => r.goChapter(r.index > chStart + 30 ? chapter : chapter - 1)}
+            aria-label="Start of chapter"
+            title="Start of chapter ([)"
+          >
             <Icon name="chapter-back" />
           </button>
           <button className="btn btn--round" onClick={r.prevSentence} aria-label="Back one sentence" title="Back one sentence (←)">
@@ -492,7 +564,11 @@ export function Reader(p: Props) {
         <SpeedSlider value={settings.wpm} onChange={(wpm) => p.update({ wpm })} compact />
       </div>
 
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
 
       {help && <Shortcuts onClose={() => setHelp(false)} />}
       {quiz !== null && (
@@ -621,7 +697,19 @@ function Interruption({
 }
 
 /** Whole-book scrubber with chapter marks. Drag or tap to jump anywhere. */
-function Rail({ tk, index, pct, titles, onSeek }: { tk: ReturnType<typeof tokenize>; index: number; pct: number; titles: string[]; onSeek: (i: number) => void }) {
+function Rail({
+  tk,
+  index,
+  pct,
+  titles,
+  onSeek,
+}: {
+  tk: ReturnType<typeof tokenize>;
+  index: number;
+  pct: number;
+  titles: string[];
+  onSeek: (i: number) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ x: number; i: number } | null>(null);
   const total = tk.tokens.length;
@@ -630,7 +718,7 @@ function Rail({ tk, index, pct, titles, onSeek }: { tk: ReturnType<typeof tokeni
     const f = Math.max(0, Math.min(1, (clientX - box.left) / box.width));
     return { x: f * box.width, i: Math.round(f * (total - 1)) };
   };
-  const hoverChapter = hover ? tk.tokens[hover.i]?.chapter ?? 0 : 0;
+  const hoverChapter = hover ? (tk.tokens[hover.i]?.chapter ?? 0) : 0;
   return (
     <div
       ref={ref}
@@ -705,9 +793,25 @@ function Shortcuts({ onClose }: { onClose: () => void }) {
 }
 
 /** A dictionary entry for one word picked on the paused page. */
-function DefineCard({ word, sentence, book, settings, onClose }: { word: string; sentence: string; book: StoredBook; settings: Settings; onClose: () => void }) {
+function DefineCard({
+  word,
+  sentence,
+  book,
+  settings,
+  onClose,
+}: {
+  word: string;
+  sentence: string;
+  book: StoredBook;
+  settings: Settings;
+  onClose: () => void;
+}) {
   const [st, setSt] = useState<{ def?: Definition | null; error?: string }>({});
-  const [ctx, setCtx] = useState<{ busy?: boolean; text?: string; error?: string }>({});
+  const [ctx, setCtx] = useState<{
+    busy?: boolean;
+    text?: string;
+    error?: string;
+  }>({});
   const work = useAiWork(settings.aiProvider);
   const w = headword(word);
   useEffect(() => setCtx({}), [word, sentence]);
@@ -722,14 +826,21 @@ function DefineCard({ word, sentence, book, settings, onClose }: { word: string;
   };
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
-    box.current?.scrollIntoView?.({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    box.current?.scrollIntoView?.({
+      block: 'nearest',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
   }, [st]);
   useEffect(() => {
     const ac = new AbortController();
     setSt({});
     define(word, ac.signal).then(
       (def) => setSt({ def }),
-      (e: Error) => e.name !== 'AbortError' && setSt({ error: navigator.onLine ? e.message : 'You’re offline, so the dictionary can’t be reached.' }),
+      (e: Error) =>
+        e.name !== 'AbortError' &&
+        setSt({
+          error: navigator.onLine ? e.message : 'You’re offline, so the dictionary can’t be reached.',
+        }),
     );
     return () => ac.abort();
   }, [word]);

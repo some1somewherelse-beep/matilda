@@ -1,22 +1,9 @@
-import { openAiSettings } from "./lib/openAi";
-import {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import type {
-  BookMeta,
-  Progress,
-  Quote,
-  Settings,
-  StoredBook,
-} from "./lib/types";
-import { aiKeys, hasAi, loadSettings, saveSettings } from "./lib/settings";
-import { applyTheme, themeById } from "./lib/themes";
-import { applyFont, fontById } from "./lib/fonts";
+import { openAiSettings } from './lib/openAi';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import type { BookMeta, Progress, Quote, Settings, StoredBook } from './lib/types';
+import { aiKeys, hasAi, loadSettings, saveSettings } from './lib/settings';
+import { applyTheme, themeById } from './lib/themes';
+import { applyFont, fontById } from './lib/fonts';
 import {
   addQuote,
   allProgress,
@@ -35,31 +22,26 @@ import {
   setDeadline,
   touchBook,
   uid,
-} from "./lib/storage";
-import { finalize, importFile, textBook } from "./lib/importers";
-import { tokenize } from "./lib/rsvp";
-import { SAMPLE_TEXT, SAMPLE_TITLE } from "./lib/sample";
-import { Library } from "./components/Library";
-import { Reader } from "./components/Reader";
-import { SettingsPanel } from "./components/SettingsPanel";
-import { PasteDialog } from "./components/PasteDialog";
-import { firstRealChapter } from "./lib/study";
-import { download, makeBackup, restoreBackup } from "./lib/export";
-import { useSync } from "./hooks/useSync";
+} from './lib/storage';
+import { finalize, importFile, textBook } from './lib/importers';
+import { tokenize } from './lib/rsvp';
+import { SAMPLE_TEXT, SAMPLE_TITLE } from './lib/sample';
+import { Library } from './components/Library';
+import { Reader } from './components/Reader';
+import { SettingsPanel } from './components/SettingsPanel';
+import { PasteDialog } from './components/PasteDialog';
+import { firstRealChapter } from './lib/study';
+import { download, makeBackup, restoreBackup } from './lib/export';
+import { useSync } from './hooks/useSync';
 
 // The study page is opt-in, so it loads only when opened.
-const Study = lazy(() =>
-  import("./components/Study").then((m) => ({ default: m.Study })),
-);
+const Study = lazy(() => import('./components/Study').then((m) => ({ default: m.Study })));
 
-type View =
-  | { kind: "library" }
-  | { kind: "reader"; book: StoredBook; index: number }
-  | { kind: "study"; book: StoredBook; index: number; fromReader: boolean };
+type View = { kind: 'library' } | { kind: 'reader'; book: StoredBook; index: number } | { kind: 'study'; book: StoredBook; index: number; fromReader: boolean };
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings);
-  const [view, setView] = useState<View>({ kind: "library" });
+  const [view, setView] = useState<View>({ kind: 'library' });
   const [books, setBooks] = useState<BookMeta[]>([]);
   const [progress, setProgress] = useState<Record<string, Progress>>({});
   const [quotes, setQuotes] = useState<Quote[]>([]);
@@ -72,23 +54,21 @@ export default function App() {
       window.setTimeout(
         () =>
           document.getElementById(id)?.scrollIntoView({
-            block: "start",
-            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-              ? "auto"
-              : "smooth",
+            block: 'start',
+            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
           }),
         120,
       );
     };
-    window.addEventListener("matilda:open-settings", on);
-    return () => window.removeEventListener("matilda:open-settings", on);
+    window.addEventListener('matilda:open-settings', on);
+    return () => window.removeEventListener('matilda:open-settings', on);
   }, []);
   const [pasting, setPasting] = useState(false);
   const [importing, setImporting] = useState<{
     name: string;
     pct: number;
   } | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [summaries, setSummaries] = useState<Record<number, string>>({});
   const [summaryBusy, setSummaryBusy] = useState<number | null>(null);
   const [summaryError, setSummaryError] = useState<{
@@ -97,19 +77,17 @@ export default function App() {
   } | null>(null);
 
   const [notice, setNotice] = useState(() => {
-    if (!sessionStorage.getItem("matilda:updated")) return "";
-    sessionStorage.removeItem("matilda:updated");
-    return "Matilda is up to date. See What’s new at the foot of Settings.";
+    if (!sessionStorage.getItem('matilda:updated')) return '';
+    sessionStorage.removeItem('matilda:updated');
+    return 'Matilda is up to date. See What’s new at the foot of Settings.';
   });
   const [updated, setUpdated] = useState(false);
   useEffect(() => {
     const on = () => setUpdated(true);
-    window.addEventListener("matilda:updated", on);
-    return () => window.removeEventListener("matilda:updated", on);
+    window.addEventListener('matilda:updated', on);
+    return () => window.removeEventListener('matilda:updated', on);
   }, []);
-  const installEvt = useRef<(Event & { prompt: () => Promise<void> }) | null>(
-    null,
-  );
+  const installEvt = useRef<(Event & { prompt: () => Promise<void> }) | null>(null);
   const [canInstall, setCanInstall] = useState(false);
   useEffect(() => {
     const onPrompt = (e: Event) => {
@@ -118,11 +96,11 @@ export default function App() {
       setCanInstall(true);
     };
     const onInstalled = () => setCanInstall(false);
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", onInstalled);
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
     return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
     };
   }, []);
   const [undo, setUndo] = useState<{
@@ -136,32 +114,23 @@ export default function App() {
   }, [undo]);
   useEffect(() => {
     if (!notice) return;
-    const t = window.setTimeout(() => setNotice(""), 4000);
+    const t = window.setTimeout(() => setNotice(''), 4000);
     return () => window.clearTimeout(t);
   }, [notice]);
 
-  const update = useCallback(
-    (p: Partial<Settings>) => setSettings((s) => ({ ...s, ...p })),
-    [],
-  );
+  const update = useCallback((p: Partial<Settings>) => setSettings((s) => ({ ...s, ...p })), []);
 
-  const [deviceDark, setDeviceDark] = useState(
-    () => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false,
-  );
+  const [deviceDark, setDeviceDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
   useEffect(() => {
-    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
     const on = () => setDeviceDark(mq.matches);
-    mq?.addEventListener("change", on);
-    return () => mq?.removeEventListener("change", on);
+    mq?.addEventListener('change', on);
+    return () => mq?.removeEventListener('change', on);
   }, []);
 
   useEffect(() => {
     saveSettings(settings);
-    applyTheme(
-      themeById(
-        settings.darkTheme && deviceDark ? settings.darkTheme : settings.theme,
-      ),
-    );
+    applyTheme(themeById(settings.darkTheme && deviceDark ? settings.darkTheme : settings.theme));
     applyFont(fontById(settings.font));
   }, [settings, deviceDark]);
 
@@ -180,29 +149,26 @@ export default function App() {
     void navigator.storage?.persist?.().catch(() => {});
   }, [refresh]);
 
-  const addBook = useCallback(
-    async (parsed: Awaited<ReturnType<typeof importFile>>) => {
-      const book: StoredBook = {
-        id: uid(),
-        title: parsed.title,
-        author: parsed.author,
-        format: parsed.format,
-        addedAt: Date.now(),
-        wordCount: parsed.wordCount,
-        chapterCount: parsed.chapters.length,
-        hue: Math.floor(Math.random() * 6),
-        chapters: parsed.chapters,
-      };
-      await saveBook(book);
-      keepData();
-      return book;
-    },
-    [],
-  );
+  const addBook = useCallback(async (parsed: Awaited<ReturnType<typeof importFile>>) => {
+    const book: StoredBook = {
+      id: uid(),
+      title: parsed.title,
+      author: parsed.author,
+      format: parsed.format,
+      addedAt: Date.now(),
+      wordCount: parsed.wordCount,
+      chapterCount: parsed.chapters.length,
+      hue: Math.floor(Math.random() * 6),
+      chapters: parsed.chapters,
+    };
+    await saveBook(book);
+    keepData();
+    return book;
+  }, []);
 
   const onImport = useCallback(
     async (files: FileList | File[]) => {
-      setError("");
+      setError('');
       for (const file of Array.from(files)) {
         setImporting({ name: file.name, pct: 0 });
         try {
@@ -210,21 +176,12 @@ export default function App() {
           if (/\.json$/i.test(file.name)) {
             const r = await restoreBackup(file);
             update(r.settings);
-            setNotice(
-              `Restored ${r.books} book${r.books === 1 ? "" : "s"} and ${r.quotes} quote${r.quotes === 1 ? "" : "s"}`,
-            );
+            setNotice(`Restored ${r.books} book${r.books === 1 ? '' : 's'} and ${r.quotes} quote${r.quotes === 1 ? '' : 's'}`);
             continue;
           }
-          const parsed = await importFile(file, settings, (pct) =>
-            setImporting({ name: file.name, pct }),
-          );
+          const parsed = await importFile(file, settings, (pct) => setImporting({ name: file.name, pct }));
           // Adding a book that's already on the shelf refreshes it in place, keeping your place and quotes.
-          const twin = (await listBooks()).find(
-            (b) =>
-              b.title === parsed.title &&
-              b.format === parsed.format &&
-              (b.author ?? "") === (parsed.author ?? ""),
-          );
+          const twin = (await listBooks()).find((b) => b.title === parsed.title && b.format === parsed.format && (b.author ?? '') === (parsed.author ?? ''));
           if (twin) {
             await saveBook({
               ...twin,
@@ -233,16 +190,12 @@ export default function App() {
               chapterCount: parsed.chapters.length,
               updatedAt: Date.now(),
             });
-            setNotice(
-              `${parsed.title} was already on your shelf, so it has been refreshed`,
-            );
+            setNotice(`${parsed.title} was already on your shelf, so it has been refreshed`);
             continue;
           }
           await addBook(parsed);
         } catch (e) {
-          setError(
-            `Couldn’t add ${file.name}. ${e instanceof Error ? e.message : String(e)}`,
-          );
+          setError(`Couldn’t add ${file.name}. ${e instanceof Error ? e.message : String(e)}`);
         }
       }
       setImporting(null);
@@ -256,9 +209,7 @@ export default function App() {
     const lq = (
       window as unknown as {
         launchQueue?: {
-          setConsumer: (
-            f: (p: { files: FileSystemFileHandle[] }) => void,
-          ) => void;
+          setConsumer: (f: (p: { files: FileSystemFileHandle[] }) => void) => void;
         };
       }
     ).launchQueue;
@@ -266,23 +217,14 @@ export default function App() {
       if (!p.files?.length) return;
       void onImport(await Promise.all(p.files.map((h) => h.getFile())));
     });
-    if (
-      new URLSearchParams(location.search).has("shared") &&
-      "caches" in window
-    ) {
-      history.replaceState(null, "", location.pathname);
+    if (new URLSearchParams(location.search).has('shared') && 'caches' in window) {
+      history.replaceState(null, '', location.pathname);
       void (async () => {
-        const cache = await caches.open("matilda-share");
+        const cache = await caches.open('matilda-share');
         const files: File[] = [];
         for (const req of await cache.keys()) {
           const res = await cache.match(req);
-          if (res)
-            files.push(
-              new File(
-                [await res.blob()],
-                decodeURIComponent(res.headers.get("x-name") ?? "Shared book"),
-              ),
-            );
+          if (res) files.push(new File([await res.blob()], decodeURIComponent(res.headers.get('x-name') ?? 'Shared book')));
           await cache.delete(req);
         }
         if (files.length) void onImport(files);
@@ -298,10 +240,8 @@ export default function App() {
     const saved = await getProgress(id);
     let index = saved?.index ?? 0;
     // A book opened for the first time starts after the cover, copyright and contents pages.
-    if (!saved && chapter === undefined)
-      chapter = firstRealChapter(book.chapters);
-    if (chapter !== undefined)
-      index = tokenize(book.chapters.slice(0, chapter)).tokens.length;
+    if (!saved && chapter === undefined) chapter = firstRealChapter(book.chapters);
+    if (chapter !== undefined) index = tokenize(book.chapters.slice(0, chapter)).tokens.length;
     await touchBook(id);
     const cached: Record<number, string> = {};
     await Promise.all(
@@ -312,25 +252,22 @@ export default function App() {
     );
     setSummaries(cached);
     setSummaryError(null);
-    setView({ kind: "reader", book, index });
+    setView({ kind: 'reader', book, index });
   }, []);
 
-  const openStudy = useCallback(
-    async (id: string, index?: number, fromReader = false) => {
-      const book = await loadBook(id);
-      if (!book) return;
-      const at = index ?? (await getProgress(id))?.index ?? 0;
-      setView({ kind: "study", book, index: at, fromReader });
-      void listQuotes().then(setQuotes);
-    },
-    [],
-  );
+  const openStudy = useCallback(async (id: string, index?: number, fromReader = false) => {
+    const book = await loadBook(id);
+    if (!book) return;
+    const at = index ?? (await getProgress(id))?.index ?? 0;
+    setView({ kind: 'study', book, index: at, fromReader });
+    void listQuotes().then(setQuotes);
+  }, []);
 
   const abort = useRef<AbortController | null>(null);
   /** Summarise one chapter, or several in turn (stopping at the first problem). */
   const summarise = useCallback(
     async (which: number | number[]) => {
-      if (view.kind !== "reader") return;
+      if (view.kind !== 'reader') return;
       if (!hasAi(settings)) {
         openAiSettings();
         return;
@@ -341,29 +278,20 @@ export default function App() {
       abort.current = ac;
       setSummaryBusy(null);
       setSummaryError(null);
-      const { summarize } = await import("./lib/ai");
+      const { summarize } = await import('./lib/ai');
       for (const chapter of Array.isArray(which) ? which : [which]) {
         if (ac.signal.aborted) return;
         setSummaryBusy(chapter);
         try {
           const c = book.chapters[chapter];
-          const text = await summarize(
-            aiKeys(settings),
-            book,
-            c.title,
-            c.paras.map((p) => p.text).join("\n\n"),
-            ac.signal,
-          );
+          const text = await summarize(aiKeys(settings), book, c.title, c.paras.map((p) => p.text).join('\n\n'), ac.signal);
           await saveSummary(book.id, chapter, text);
           setSummaries((s) => ({ ...s, [chapter]: text }));
         } catch (e) {
-          if ((e as Error).name !== "AbortError")
+          if ((e as Error).name !== 'AbortError')
             setSummaryError({
               chapter,
-              message:
-                (e as Error).name === "AiError"
-                  ? (e as Error).message
-                  : `Something went wrong: ${(e as Error).message}`,
+              message: (e as Error).name === 'AiError' ? (e as Error).message : `Something went wrong: ${(e as Error).message}`,
             });
           return;
         } finally {
@@ -376,14 +304,14 @@ export default function App() {
 
   const exitReader = useCallback(async () => {
     abort.current?.abort();
-    setView({ kind: "library" });
+    setView({ kind: 'library' });
     // Give the reader a moment to save its final position.
     window.setTimeout(() => void refresh(), 150);
   }, [refresh]);
 
   return (
     <>
-      {view.kind === "study" ? (
+      {view.kind === 'study' ? (
         <Suspense fallback={<main className="study" aria-busy="true" />}>
           <Study
             key={view.book.id}
@@ -393,9 +321,7 @@ export default function App() {
             quotes={quotes}
             settings={settings}
             fromReader={view.fromReader}
-            onBack={() =>
-              view.fromReader ? void openBook(view.book.id) : void exitReader()
-            }
+            onBack={() => (view.fromReader ? void openBook(view.book.id) : void exitReader())}
             onRead={async (index) => {
               await saveProgress(view.book.id, {
                 ...((await getProgress(view.book.id)) ?? {
@@ -411,7 +337,7 @@ export default function App() {
             onQuotesChanged={async () => setQuotes(await listQuotes())}
           />
         </Suspense>
-      ) : view.kind === "library" ? (
+      ) : view.kind === 'library' ? (
         <Library
           books={books}
           progress={progress}
@@ -422,9 +348,7 @@ export default function App() {
           onImport={onImport}
           onPaste={() => setPasting(true)}
           onSample={async () => {
-            const b = await addBook(
-              finalize(textBook(SAMPLE_TEXT, SAMPLE_TITLE), "txt", settings),
-            );
+            const b = await addBook(finalize(textBook(SAMPLE_TEXT, SAMPLE_TITLE), 'txt', settings));
             await refresh();
             void openBook(b.id);
           }}
@@ -447,7 +371,7 @@ export default function App() {
             setQuotes(await listQuotes());
             if (gone)
               setUndo({
-                label: "Quote deleted",
+                label: 'Quote deleted',
                 run: async () => {
                   await addQuote({ ...gone, updatedAt: Date.now() });
                   setQuotes(await listQuotes());
@@ -457,7 +381,7 @@ export default function App() {
           onQuotesChanged={async () => setQuotes(await listQuotes())}
           onOpenSettings={() => setSettingsOpen(true)}
           onStudy={settings.studyMode ? (id) => void openStudy(id) : undefined}
-          onDismissError={() => setError("")}
+          onDismissError={() => setError('')}
           syncStatus={
             sync.email
               ? {
@@ -479,11 +403,7 @@ export default function App() {
           update={update}
           onExit={exitReader}
           onOpenSettings={() => setSettingsOpen(true)}
-          onStudy={
-            settings.studyMode
-              ? (index) => void openStudy(view.book.id, index, true)
-              : undefined
-          }
+          onStudy={settings.studyMode ? (index) => void openStudy(view.book.id, index, true) : undefined}
           onSummarise={summarise}
           summaryFor={(c) => summaries[c]}
           summaryBusy={summaryBusy}
@@ -497,20 +417,15 @@ export default function App() {
         update={update}
         onClose={() => setSettingsOpen(false)}
         onBackup={async () => {
-          download(
-            await makeBackup(settings),
-            `matilda-backup-${new Date().toISOString().slice(0, 10)}.json`,
-          );
-          setNotice("Backup downloaded");
+          download(await makeBackup(settings), `matilda-backup-${new Date().toISOString().slice(0, 10)}.json`);
+          setNotice('Backup downloaded');
         }}
         onRestore={async (f) => {
           try {
             const r = await restoreBackup(f);
             update(r.settings);
             await refresh();
-            setNotice(
-              `Restored ${r.books} book${r.books === 1 ? "" : "s"} and ${r.quotes} quote${r.quotes === 1 ? "" : "s"}`,
-            );
+            setNotice(`Restored ${r.books} book${r.books === 1 ? '' : 's'} and ${r.quotes} quote${r.quotes === 1 ? '' : 's'}`);
           } catch (e) {
             setNotice((e as Error).message);
           }
@@ -524,23 +439,19 @@ export default function App() {
         }}
       />
 
-      {updated && view.kind === "library" && (
+      {updated && view.kind === 'library' && (
         <div className="update-bar" role="status">
           <span>A new version of Matilda is ready.</span>
           <button
             className="btn btn--sm"
             onClick={() => {
-              sessionStorage.setItem("matilda:updated", "1");
+              sessionStorage.setItem('matilda:updated', '1');
               location.reload();
             }}
           >
             Reload
           </button>
-          <button
-            className="btn btn--ghost btn--sm"
-            onClick={() => setUpdated(false)}
-            aria-label="Later"
-          >
+          <button className="btn btn--ghost btn--sm" onClick={() => setUpdated(false)} aria-label="Later">
             Later
           </button>
         </div>
@@ -553,7 +464,7 @@ export default function App() {
       )}
       {undo && (
         <div className="toast" role="status">
-          {undo.label}{" "}
+          {undo.label}{' '}
           <button
             className="link toast__undo"
             onClick={() => {
@@ -572,7 +483,7 @@ export default function App() {
           onSave={async (title, text) => {
             setPasting(false);
             try {
-              await addBook(finalize(textBook(text, title), "txt", settings));
+              await addBook(finalize(textBook(text, title), 'txt', settings));
             } catch (e) {
               setError((e as Error).message);
             }

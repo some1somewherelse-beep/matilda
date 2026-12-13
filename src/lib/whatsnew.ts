@@ -12,6 +12,7 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
       'Project Gutenberg text files split into chapters, with the licence text removed.',
       'Reading pauses when you switch away from the tab.',
       'Two high-contrast themes, light and dark, for low vision or bright sunlight.',
+      'Guided page (Settings, Reading): the words are highlighted in place on the full page as you read, instead of one at a time.',
       'Installed as an app, Matilda can open books from your files, and on Android you can share a book to it.',
       'Your reading log shows words read and average speed.',
       'The chapter list remembers your last quiz score for each chapter.',

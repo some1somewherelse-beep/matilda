@@ -129,6 +129,12 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
 
           <section>
             <h3>Reading</h3>
+            <Toggle
+              label="Guided page"
+              hint="Highlight each word in place on the page as you read, instead of showing one word at a time."
+              checked={s.pageMode}
+              onChange={(pageMode) => update({ pageMode })}
+            />
             <Toggle label="Mark the focus letter" checked={s.pivot} onChange={(pivot) => update({ pivot })} />
             <Toggle label="Show guide marks above and below" checked={s.guides} onChange={(guides) => update({ guides })} />
             <Toggle label="Show the sentence faintly beneath the word" checked={s.showContext} onChange={(showContext) => update({ showContext })} />

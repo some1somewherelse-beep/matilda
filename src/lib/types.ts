@@ -89,6 +89,8 @@ export interface Settings {
   speedTraining: boolean;
   /** Write a summary automatically when the reader reaches the end of a chapter. */
   autoSummary: boolean;
+  /** Read with the words highlighted in place on the page, instead of one at a time. */
+  pageMode: boolean;
   font: string;
   wpm: number;
   chunk: 1 | 2 | 3;

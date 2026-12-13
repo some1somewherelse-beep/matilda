@@ -17,7 +17,7 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 - **Listen along.** Your device's voice reads aloud while the words show, sentence by sentence.
 - **Works offline, installs as an app, syncs.** Add Matilda to your home screen or dock and read with no connection. Sign in by emailed link to sync books, places and quotes across devices (Supabase), or move them with a backup file.
 - **Study page (optional).** Switch it on in Settings for close-reading notes, an inline glossary, allusions, a metre view with stresses marked, two translations side by side, critical context, seminar briefs, theme tags for quotes, and spaced-repetition flashcards.
-- **Your page, your way.** Twelve themes (two of them high contrast), Calisto MT plus 20 popular typefaces, text size, one to three words at a time, adjustable pauses, rest reminders, hold-to-read on touch screens.
+- **Your page, your way.** Twelve themes (two of them high contrast), Calisto MT plus 20 popular typefaces, text size, one to three words at a time or a guided page that highlights words in place, adjustable pauses, rest reminders, hold-to-read on touch screens.
 - **Imports** PDF, EPUB, Word (.docx), plain text (including Project Gutenberg files, with their licence text removed), Markdown, HTML, RTF, OpenDocument (.odt) and FB2, or pasted text. Kindle files need converting to EPUB first (Calibre does this for free).
 
 ## Keyboard

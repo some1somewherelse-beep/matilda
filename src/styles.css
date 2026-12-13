@@ -2920,3 +2920,24 @@ button.tag.is-on {
   color: var(--soft);
   font-size: var(--t-1);
 }
+
+/* Guided page: the whole page, with the current words marked as they're read. */
+.sheet__paused.sheet__guided {
+  max-height: 100%;
+  margin-top: 0;
+  cursor: pointer;
+  mask-image: linear-gradient(to bottom, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
+}
+.sheet__guided .pv {
+  font-size: 1.12em;
+  line-height: 1.75;
+}
+@media (max-width: 520px) {
+  .sheet__guided .pv {
+    font-size: 1em;
+  }
+}
+.sheet__guided .pv__w.is-here,
+.sheet__guided .pv__w.is-here-too {
+  transition: none;
+}
