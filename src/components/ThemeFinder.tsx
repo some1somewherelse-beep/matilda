@@ -25,7 +25,7 @@ export function ThemeFinder({ book, tk, current, settings, onJumpTo }: { book: S
     setSaved(new Set());
     try {
       // Big cloud models read every chapter so far; open-source models read the current chapter.
-      const budget = small ? (settings.aiProvider === 'local' ? 2000 : 14000) : 150000;
+      const budget = small ? (settings.aiProvider === 'local' ? 2000 : 14000) : settings.aiProvider === 'claude' ? 100000 : 150000;
       const chosen: { title: string; text: string }[] = [];
       let used = 0;
       for (let c = small ? current : 0; c <= current; c++) {
