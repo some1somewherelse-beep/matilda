@@ -71,7 +71,13 @@ export function Library(p: Props) {
         </nav>
       </header>
 
-      <input ref={fileInput} type="file" accept={ACCEPT} multiple hidden onChange={(e) => e.target.files && p.onImport(e.target.files)} />
+      <input ref={fileInput} type="file" accept={ACCEPT} multiple hidden onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          // Clear it so choosing the same file again still works.
+          e.target.value = '';
+          if (files.length) p.onImport(files);
+        }}
+      />
 
       {p.error && (
         <div className="notice notice--error" role="alert">

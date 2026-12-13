@@ -12,6 +12,7 @@ import { Reader } from './components/Reader';
 import { SettingsPanel } from './components/SettingsPanel';
 import { PasteDialog } from './components/PasteDialog';
 import { Study } from './components/Study';
+import { firstRealChapter } from './lib/study';
 import { download, makeBackup, restoreBackup } from './lib/export';
 import { useSync } from './hooks/useSync';
 
@@ -103,6 +104,13 @@ export default function App() {
         setImporting({ name: file.name, pct: 0 });
         try {
           const parsed = await importFile(file, settings, (pct) => setImporting({ name: file.name, pct }));
+          // Adding a book that's already on the shelf refreshes it in place, keeping your place and quotes.
+          const twin = (await listBooks()).find((b) => b.title === parsed.title && b.format === parsed.format && (b.author ?? '') === (parsed.author ?? ''));
+          if (twin) {
+            await saveBook({ ...twin, chapters: parsed.chapters, wordCount: parsed.wordCount, chapterCount: parsed.chapters.length, updatedAt: Date.now() });
+            setNotice(`${parsed.title} was already on your shelf, so it has been refreshed`);
+            continue;
+          }
           await addBook(parsed);
         } catch (e) {
           setError(`Couldn’t add ${file.name}. ${e instanceof Error ? e.message : String(e)}`);
@@ -117,7 +125,10 @@ export default function App() {
   const openBook = useCallback(async (id: string, chapter?: number) => {
     const book = await loadBook(id);
     if (!book) return;
-    let index = (await getProgress(id))?.index ?? 0;
+    const saved = await getProgress(id);
+    let index = saved?.index ?? 0;
+    // A book opened for the first time starts after the cover, copyright and contents pages.
+    if (!saved && chapter === undefined) chapter = firstRealChapter(book.chapters);
     if (chapter !== undefined) index = tokenize(book.chapters.slice(0, chapter)).tokens.length;
     await touchBook(id);
     const cached: Record<number, string> = {};

@@ -186,3 +186,13 @@ export function cloze(text: string, count = 2): { parts: { text: string; hidden:
   const hide = new Set(ranked);
   return { parts: tokens.map((t, i) => ({ text: t, hidden: hide.has(i) })) };
 }
+
+/* ---------- Where a new book starts ---------- */
+
+const FRONT = /^(opening pages|cover|title( page)?|half[- ]title|copyright|imprint|contents|table of contents|dedication|epigraph|also by\b|by the same author|praise for\b|about the (author|publisher)|frontispiece|maps?)$/i;
+
+/** The first chapter worth reading: skips the cover, copyright page, contents and the like. */
+export function firstRealChapter(chapters: Chapter[]): number {
+  for (let i = 0; i < chapters.length; i++) if (!FRONT.test(chapters[i].title.trim())) return i;
+  return 0;
+}

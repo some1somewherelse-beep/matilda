@@ -68,3 +68,13 @@ describe('long verse paragraphs', () => {
     expect(unitAt(verse, 0, 130)).toBe(1);
   });
 });
+
+import { firstRealChapter } from '../study';
+describe('where a new book starts', () => {
+  it('skips front matter but keeps introductions', () => {
+    const t = (title: string): Chapter => ({ title, paras: [{ text: 'x' }] });
+    expect(firstRealChapter(['Opening pages', 'Introduction', 'Book 1'].map(t))).toBe(1);
+    expect(firstRealChapter(['Cover', 'Copyright', 'Contents', 'Chapter 1'].map(t))).toBe(3);
+    expect(firstRealChapter(['Chapter 1'].map(t))).toBe(0);
+  });
+});
