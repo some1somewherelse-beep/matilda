@@ -122,6 +122,8 @@ export function Reader(p: Props) {
   // Words selected in the paused page view, as a token range.
   const [picked, setPicked] = useState<[number, number] | null>(null);
   const [lookup, setLookup] = useState<string | null>(null);
+  const lookupRef = useRef(lookup);
+  lookupRef.current = lookup;
   useEffect(() => {
     if (r.playing) setLookup(null);
   }, [r.playing]);
@@ -255,7 +257,7 @@ export function Reader(p: Props) {
       else if (k === '?') setHelp((h) => !h);
       else if (k === 'Escape') {
         if (drawer) setDrawer(false);
-        else if (help) setHelp(false);
+        else if (lookupRef.current) setLookup(null);
         else if (r.playing) r.stop();
         else void exit();
       } else return;
