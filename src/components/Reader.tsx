@@ -252,7 +252,14 @@ export function Reader(p: Props) {
         p.update({ listen: !settings.listen });
         flash(settings.listen ? 'Listen along off' : 'Listen along on');
       }
-      else if (k === 'c') setDrawer((d) => !d);
+      else if (k === 'd') {
+        // Look up the word under the reader's eye (or the picked word).
+        r.stop();
+        const i = pickedRef.current ? pickedRef.current[0] : r.index;
+        const a = sentenceStartBefore(tk.tokens, i);
+        const b = sentenceEndAfter(tk.tokens, i);
+        if (headword(tk.tokens[i]?.text ?? '')) setLookup({ word: tk.tokens[i].text, sentence: tk.tokens.slice(a, b + 1).map((t) => t.text).join(' ') });
+      } else if (k === 'c') setDrawer((d) => !d);
       else if (k === 'q') void saveQuote();
       else if (k === '?') setHelp((h) => !h);
       else if (k === 'Escape') {
@@ -265,7 +272,7 @@ export function Reader(p: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [r, chapter, nudgeSpeed, saveQuote, drawer, help, exit, settings.listen, p, flash]);
+  }, [r, chapter, nudgeSpeed, saveQuote, drawer, help, exit, settings.listen, p, flash, tk]);
 
   // While reading, the controls fade back until the pointer moves.
   const wake = useCallback(() => {
@@ -637,6 +644,7 @@ function Shortcuts({ onClose }: { onClose: () => void }) {
     ['[ ]', 'Previous or next chapter'],
     ['C', 'Chapters and search'],
     ['Q', 'Save the current sentence as a quote'],
+    ['D', 'Look up the current word'],
     ['B', 'Bookmark this place, or remove the bookmark'],
     ['L', 'Listen along on or off'],
     ['S', 'Study this passage (when the study page is on)'],
