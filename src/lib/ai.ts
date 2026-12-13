@@ -1,4 +1,3 @@
-import Anthropic from '@anthropic-ai/sdk';
 
 export class AiError extends Error {
   name = 'AiError';
@@ -111,6 +110,8 @@ export async function askClaude<T = string>(a: Ask): Promise<T> {
   if (a.provider === 'gemini') return askGemini<T>(a);
   if (a.provider === 'local' || a.provider === 'ollama') return (await import('./local')).askLocal<T>(a);
   if (!a.apiKey) throw new AiError('Add your Claude API key in Settings to use this.');
+  // Loaded only for Claude, so Gemini and open-source readers don't download the SDK.
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey: a.apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
   const withFallback = a.model !== 'claude-haiku-5-5';
   try {
