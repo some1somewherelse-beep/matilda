@@ -2916,3 +2916,7 @@ button.tag.is-on {
   gap: 0.8rem;
   font-size: var(--t-1);
 }
+.seminar__check {
+  color: var(--soft);
+  font-size: var(--t-1);
+}

@@ -7,6 +7,7 @@ import type { Allusion, CloseReading, ContextCard, Gloss, SeminarBrief } from '.
 import { useAi } from '../hooks/useAi';
 import { addQuote, loadBook, uid, updateQuote } from '../lib/storage';
 import { chapterText, tokenize } from '../lib/rsvp';
+import { quoteInText } from '../lib/locate';
 import { cloze, isDue, matchPassage, nextPassage, passageFrom, passageKey, passageLines, passageParas, passageText, prevPassage, schedule, unitAt, type Grade, type Passage } from '../lib/study';
 import { citation, download, quotesDocx, quotesMarkdown } from '../lib/export';
 import { Icon } from './Icon';
@@ -480,6 +481,7 @@ function SeminarTool({ book, chapter, settings, onOpenSettings }: { book: Stored
             {ai.data.passages.map((x, i) => (
               <li key={i}>
                 <q>{x.quote}</q> {x.why}
+                {!quoteInText(x.quote, chapterText(c)) && <em className="seminar__check"> Not found word for word in this chapter, so check it before quoting.</em>}
               </li>
             ))}
           </ul>

@@ -31,3 +31,9 @@ export function locateQuote(tk: Tokenized, quote: string, from = 0, to = tk.toke
   }
   return -1;
 }
+
+/** Whether the words of a quotation appear, in order and unbroken, in a text (ignoring punctuation and case). */
+export function quoteInText(quote: string, text: string): boolean {
+  const q = norm(quote);
+  return q.split(' ').length >= 3 && ` ${norm(text)} `.includes(` ${q} `);
+}

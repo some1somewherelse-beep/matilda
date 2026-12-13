@@ -16,3 +16,11 @@ describe('locateQuote', () => {
     expect(locateQuote(tk, 'a man')).toBe(-1);
   });
 });
+
+import { quoteInText } from '../locate';
+describe('quoteInText', () => {
+  it('matches ignoring punctuation', () => {
+    expect(quoteInText('“Badly done, Emma!”', 'He said: badly done Emma! and left.')).toBe(true);
+    expect(quoteInText('badly done, Jane', 'He said: badly done Emma!')).toBe(false);
+  });
+});
