@@ -1743,6 +1743,14 @@ button {
   .context {
     display: none;
   }
+
+  /* Keep the guide marks in view on a sideways phone. */
+  .stage {
+    padding: 0.5rem 0;
+  }
+  .stage__word {
+    font-size: calc(clamp(1.8rem, 6vh + 1rem, 3rem) * var(--scale, 1));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
