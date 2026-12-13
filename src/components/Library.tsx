@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BookMeta, Progress, Quote, Settings, StoredBook } from '../lib/types';
 import { themeById } from '../lib/themes';
 import { ACCEPT, FORMATS_LABEL } from '../lib/importers';
-import { loadBook } from '../lib/storage';
+import { loadBook, updateQuote } from '../lib/storage';
 import { formatDuration, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
 import { CITE_STYLES, citeAs, download, quotesDocx, quotesMarkdown, type CiteStyle } from '../lib/export';
 import { Icon } from './Icon';
@@ -27,6 +27,7 @@ interface Props {
   onSetDeadline: (id: string, deadline?: string) => void;
   onRemoveQuote: (id: string) => void;
   onOpenSettings: () => void;
+  onQuotesChanged: () => void;
   onStudy?: (id: string) => void;
   onDismissError: () => void;
   syncAvailable?: boolean;
@@ -229,7 +230,7 @@ export function Library(p: Props) {
 
       <ReadingLog progress={p.progress} />
 
-      <Notebook quotes={p.quotes} onRemove={p.onRemoveQuote} />
+      <Notebook quotes={p.quotes} onRemove={p.onRemoveQuote} onChanged={p.onQuotesChanged} />
     </main>
   );
 }
@@ -375,7 +376,7 @@ function OpenBook({
   );
 }
 
-function Notebook({ quotes, onRemove }: { quotes: Quote[]; onRemove: (id: string) => void }) {
+function Notebook({ quotes, onRemove, onChanged }: { quotes: Quote[]; onRemove: (id: string) => void; onChanged: () => void }) {
   const [copied, setCopied] = useState('');
   const [book, setBook] = useState('');
   const [style, setStyle] = useState<CiteStyle>(() => (localStorage.getItem('matilda:citeStyle') as CiteStyle) || 'full');
@@ -440,6 +441,7 @@ function Notebook({ quotes, onRemove }: { quotes: Quote[]; onRemove: (id: string
               {q.page ? `, p. ${q.page}` : ''}
               {q.tags?.length ? <span className="quote__tags"> {q.tags.map((t) => <span key={t} className="tag">{t}</span>)}</span> : null}
             </p>
+            <QuoteNote q={q} onChanged={onChanged} />
             <div className="quote__tools">
               <button className="btn btn--ghost btn--sm" onClick={() => copy(cite(q), q.id)} aria-label="Copy with citation">
                 <Icon name="copy" size={16} /> {copied === q.id ? 'Copied' : 'Copy'}
@@ -534,5 +536,60 @@ function PlanBlock({ meta, progress, wpm, onSet }: { meta: BookMeta; progress?: 
         </button>
       </p>
     </div>
+  );
+}
+
+/** The reader's own note under a quote: why it matters, what it shows. */
+function QuoteNote({ q, onChanged }: { q: Quote; onChanged: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(q.note ?? '');
+  const save = async () => {
+    await updateQuote(q.id, { note: text.trim() || undefined });
+    setEditing(false);
+    onChanged();
+  };
+  if (editing)
+    return (
+      <form
+        className="quote__noteform"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <textarea
+          className="field"
+          rows={3}
+          value={text}
+          autoFocus
+          aria-label="Your note on this quote"
+          placeholder="Why it matters, what it shows, where it fits in your essay"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void save();
+            if (e.key === 'Escape') setEditing(false);
+          }}
+        />
+        <div className="row">
+          <button className="btn btn--sm btn--primary" type="submit">
+            Save note
+          </button>
+          <button className="btn btn--sm btn--ghost" type="button" onClick={() => setEditing(false)}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    );
+  return q.note ? (
+    <p className="quote__note">
+      {q.note}{' '}
+      <button className="link" onClick={() => setEditing(true)}>
+        Edit note
+      </button>
+    </p>
+  ) : (
+    <button className="link quote__addnote" onClick={() => setEditing(true)}>
+      Add a note
+    </button>
   );
 }

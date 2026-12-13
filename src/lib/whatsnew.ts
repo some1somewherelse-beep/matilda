@@ -12,6 +12,7 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
       'Reading pauses when you switch away from the tab.',
       'Your reading log shows words read and average speed.',
       'The chapter list remembers your last quiz score for each chapter.',
+      'Add your own note to any saved quote; notes go into Word and Markdown exports.',
       'Tidier chapter titles from Project Gutenberg text, HTML and EPUB files.',
     ],
   },

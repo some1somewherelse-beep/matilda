@@ -60,6 +60,8 @@ export interface Quote {
   createdAt: number;
   page?: string;
   tags?: string[];
+  /** The reader's own note on why the quote matters. */
+  note?: string;
   /** Spaced repetition state for flashcards. */
   review?: { due: number; interval: number; ease: number };
   /** When tags or review state last changed (for sync). */

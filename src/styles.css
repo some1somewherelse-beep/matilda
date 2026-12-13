@@ -2834,3 +2834,24 @@ button.tag.is-on {
 .whatsnew li {
   margin-bottom: 0.3rem;
 }
+
+.quote__note {
+  margin: 0.3rem 0 0;
+  font-style: italic;
+  line-height: 1.5;
+}
+.quote__addnote {
+  display: inline-block;
+  margin-top: 0.3rem;
+  font-size: var(--t-1);
+}
+.quote__noteform {
+  margin-top: 0.4rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.quote__noteform textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}

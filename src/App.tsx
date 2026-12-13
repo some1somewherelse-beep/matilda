@@ -71,7 +71,12 @@ export default function App() {
         () =>
           document
             .getElementById(id)
-            ?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
+            ?.scrollIntoView({
+              block: "start",
+              behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+                ? "auto"
+                : "smooth",
+            }),
         120,
       );
     };
@@ -389,6 +394,7 @@ export default function App() {
             await removeQuote(id);
             setQuotes(await listQuotes());
           }}
+          onQuotesChanged={async () => setQuotes(await listQuotes())}
           onOpenSettings={() => setSettingsOpen(true)}
           onStudy={settings.studyMode ? (id) => void openStudy(id) : undefined}
           onDismissError={() => setError("")}

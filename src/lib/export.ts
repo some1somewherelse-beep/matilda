@@ -55,6 +55,7 @@ export function quotesMarkdown(quotes: Quote[]): string {
     parts.push(`## ${first.author ? first.author + ', ' : ''}*${first.bookTitle}*`, '');
     for (const q of group) {
       parts.push(`> ${q.text}`, '', `${q.chapterTitle}${q.page ? `, p. ${q.page}` : ''}${q.tags?.length ? `  \nTags: ${q.tags.join(', ')}` : ''}`, '');
+      if (q.note) parts.push(`Note: ${q.note}`, '');
     }
   }
   return parts.join('\n');
@@ -86,6 +87,7 @@ export async function quotesDocx(quotes: Quote[]): Promise<Blob> {
             ...(q.tags?.length ? [new TextRun({ text: `   Tags: ${q.tags.join(', ')}`, size: 18, color: '777777' })] : []),
           ],
         }),
+        ...(q.note ? [new Paragraph({ indent: { left: 720 }, spacing: { after: 160 }, children: [new TextRun({ text: q.note, italics: true, size: 22 })] })] : []),
       );
     }
   }
