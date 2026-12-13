@@ -54,6 +54,19 @@ export const onLoadState = (f: (s: LoadState) => void) => {
   return () => void listeners.delete(f);
 };
 
+/** What an open-source model is doing right now, for the busy labels ("Downloading the model, 40%"). */
+const workers = new Set<(t: string | null) => void>();
+let work: string | null = null;
+const setWork = (t: string | null) => {
+  work = t;
+  workers.forEach((f) => f(t));
+};
+export const onWork = (f: (t: string | null) => void) => {
+  workers.add(f);
+  f(work);
+  return () => void workers.delete(f);
+};
+
 // Room for about 2,500 words of text plus instructions and the answer.
 const CONTEXT = 8192;
 const PART_WORDS = 2400;
@@ -71,10 +84,16 @@ export async function loadLocal(model: string): Promise<Engine> {
       engine = await webllm.CreateWebWorkerMLCEngine(
         new Worker(new URL('./llm.worker.ts', import.meta.url), { type: 'module' }),
         model,
-        { initProgressCallback: (r) => emit({ model, progress: r.progress, text: r.text, ready: false }) },
+        {
+          initProgressCallback: (r) => {
+            emit({ model, progress: r.progress, text: r.text, ready: false });
+            setWork(r.progress < 1 ? `Getting the model ready, ${Math.round(r.progress * 100)}%` : null);
+          },
+        },
         { context_window_size: CONTEXT },
       );
       emit({ model, progress: 1, text: 'Ready', ready: true });
+      setWork(null);
       return engine;
     } catch (e) {
       engine = null;
@@ -86,6 +105,7 @@ export async function loadLocal(model: string): Promise<Engine> {
           ? 'The model couldn’t be downloaded. Check your connection and try again.'
           : `The model couldn’t start: ${m}`;
       emit({ model, progress: 0, text: error, ready: false, error });
+      setWork(null);
       throw new AiError(error);
     }
   })();
@@ -206,6 +226,14 @@ const NOTES_SYSTEM = `You take careful reading notes on one part of a longer tex
  * model's memory, read it in parts first and answer from the notes.
  */
 export async function askLocal<T>(a: Ask): Promise<T> {
+  try {
+    return await askLocalInner<T>(a);
+  } finally {
+    if (!work?.startsWith('Getting')) setWork(null);
+  }
+}
+
+async function askLocalInner<T>(a: Ask): Promise<T> {
   const chat = (messages: Msg[], schema?: Record<string, unknown>, max?: number) =>
     a.provider === 'ollama' ? chatOllama(a.apiKey, a.model, messages, schema, a.signal) : chatLocal(a.model, messages, schema, max, a.signal);
 
@@ -216,6 +244,7 @@ export async function askLocal<T>(a: Ask): Promise<T> {
     const parts = splitText(m[2], limit);
     const notes: string[] = [];
     for (let i = 0; i < parts.length; i++) {
+      setWork(`Reading part ${i + 1} of ${parts.length}`);
       const n = await chat(
         [
           { role: 'system', content: NOTES_SYSTEM },
@@ -229,6 +258,7 @@ export async function askLocal<T>(a: Ask): Promise<T> {
     prompt = prompt.replace(m[0], `${m[1]}[The chapter was too long to include in full. These are careful notes on each part, in order. Treat them as the text.]\n\n${notes.join('\n\n')}${m[3]}`);
   }
 
+  setWork(work?.startsWith('Reading part') ? 'Writing it up' : work);
   const system = `${a.system}\n\nStay strictly faithful to the text you are given. If something isn’t in it, leave it out.${a.schema ? ' Reply with JSON only.' : ''}`;
   const out = await chat([
     { role: 'system', content: system },

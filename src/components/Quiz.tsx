@@ -1,3 +1,4 @@
+import { useAiWork } from '../hooks/useAiWork';
 import { useEffect, useState } from 'react';
 import { aiKeys, hasAi } from '../lib/settings';
 import type { Settings, StoredBook } from '../lib/types';
@@ -7,6 +8,7 @@ import { chapterText } from '../lib/rsvp';
 
 /** Three questions on a chapter, answered one tap each. */
 export function Quiz({ book, chapter, settings, onClose, onOpenSettings }: { book: StoredBook; chapter: number; settings: Settings; onClose: () => void; onOpenSettings: () => void }) {
+  const work = useAiWork(settings.aiProvider);
   const c = book.chapters[chapter];
   const ai = useAi<QuizQuestion[]>('quiz', book.id, chapter, async (signal) => {
     const { quizChapter } = await import('../lib/ai');
@@ -42,7 +44,7 @@ export function Quiz({ book, chapter, settings, onClose, onOpenSettings }: { boo
             <p>Three questions on what happens, why, and one telling detail. It takes about a minute.</p>
             {ai.error && <p className="error">{ai.error}</p>}
             <button className="btn btn--primary" onClick={() => void ai.start()} disabled={ai.busy} autoFocus>
-              {ai.busy ? 'Writing your questions…' : 'Quiz me'}
+              {ai.busy ? (work ?? 'Writing your questions…') : 'Quiz me'}
             </button>
           </>
         ) : (
@@ -89,7 +91,7 @@ export function Quiz({ book, chapter, settings, onClose, onOpenSettings }: { boo
                   void ai.start();
                 }}
               >
-                {ai.busy ? 'Writing…' : 'New questions'}
+                {ai.busy ? (work ?? 'Writing…') : 'New questions'}
               </button>
             </div>
           </>

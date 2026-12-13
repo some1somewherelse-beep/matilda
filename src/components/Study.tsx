@@ -1,3 +1,4 @@
+import { useAiWork } from '../hooks/useAiWork';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { aiKeys, hasAi } from '../lib/settings';
 import type { BookMeta, Quote, Settings, StoredBook } from '../lib/types';
@@ -420,13 +421,14 @@ function AiBlock<T>({
   action: string;
   children: ReactNode;
 }) {
+  const work = useAiWork(settings.aiProvider);
   if (ai.data !== undefined) {
     return (
       <div className="ai">
         {children}
         <p className="ai__again">
           <button className="link" disabled={ai.busy} onClick={() => void ai.start()}>
-            {ai.busy ? 'Working…' : 'Ask again'}
+            {ai.busy ? (work ?? 'Working…') : 'Ask again'}
           </button>
         </p>
         {ai.error && <p className="error">{ai.error}</p>}
@@ -438,7 +440,7 @@ function AiBlock<T>({
       <p>{intro}</p>
       {hasAi(settings) ? (
         <button className="btn btn--primary" disabled={ai.busy} onClick={() => void ai.start()}>
-          {ai.busy ? 'Working…' : action}
+          {ai.busy ? (work ?? 'Working…') : action}
         </button>
       ) : (
         <button className="btn" onClick={onOpenSettings}>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { askLocal } from '../local';
+import { askLocal, onWork } from '../local';
 import { framed } from '../ai';
 
 describe('open-source models on long chapters', () => {
@@ -14,6 +14,8 @@ describe('open-source models on long chapters', () => {
     });
     const para = 'Odysseus sails on and the sea is wine-dark tonight. '.repeat(40); // 400 words
     const text = Array.from({ length: 120 }, () => para).join('\n\n'); // 48,000 words
+    const seen: (string | null)[] = [];
+    const off = onWork((t) => seen.push(t));
     const out = await askLocal<string>({ provider: 'ollama', apiKey: 'http://localhost:11434', model: 'qwen3:14b', system: 'You write chapter summaries.', prompt: framed({ title: 'The Odyssey' }, 'Book 5', text) });
     expect(out).toBe('Five sentences.');
     const parts = calls.length - 1;
@@ -23,6 +25,8 @@ describe('open-source models on long chapters', () => {
     expect(last.user).not.toContain('<think>');
     expect(last.user).not.toContain('wine-dark');
     expect(last.system).toContain('Stay strictly faithful');
+    off();
+    expect(seen).toEqual([null, 'Reading part 1 of 3', 'Reading part 2 of 3', 'Reading part 3 of 3', 'Writing it up', null]);
   });
   it('sends a short passage in one go', async () => {
     let n = 0;

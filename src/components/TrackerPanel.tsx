@@ -1,3 +1,4 @@
+import { useAiWork } from '../hooks/useAiWork';
 import { useEffect, useState } from 'react';
 import { aiKeys, hasAi } from '../lib/settings';
 import type { Settings, StoredBook } from '../lib/types';
@@ -8,6 +9,7 @@ import { chapterText } from '../lib/rsvp';
 
 /** Characters and themes, chapter by chapter, with a running whole-book view. */
 export function TrackerPanel({ book, current, settings, onOpenSettings }: { book: StoredBook; current: number; settings: Settings; onOpenSettings: () => void }) {
+  const work = useAiWork(settings.aiProvider);
   const [chapter, setChapter] = useState(current);
   const [view, setView] = useState<'chapter' | 'book'>('chapter');
   useEffect(() => setChapter(current), [current]);
@@ -92,7 +94,7 @@ export function TrackerPanel({ book, current, settings, onOpenSettings }: { book
             <>
               <p className="muted">Claude notes who appears in this chapter and what themes run through it. Notes are kept with the book.</p>
               <button className="btn" disabled={ai.busy} onClick={() => void ai.start()}>
-                {ai.busy ? 'Reading the chapter…' : 'Track this chapter'}
+                {ai.busy ? (work ?? 'Reading the chapter…') : 'Track this chapter'}
               </button>
             </>
           )}

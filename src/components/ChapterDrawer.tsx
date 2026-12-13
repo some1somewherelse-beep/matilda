@@ -1,3 +1,4 @@
+import { useAiWork } from '../hooks/useAiWork';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasAi } from '../lib/settings';
 import type { Settings, StoredBook } from '../lib/types';
@@ -29,6 +30,7 @@ interface Props {
 }
 
 export function ChapterDrawer(p: Props) {
+  const work = useAiWork(p.settings.aiProvider);
   const [tab, setTab] = useState<'chapters' | 'search' | 'tracker'>('chapters');
   const [q, setQ] = useState('');
   const list = useRef<HTMLOListElement>(null);
@@ -101,7 +103,7 @@ export function ChapterDrawer(p: Props) {
           <p className="toc__recap">
             {p.summaryBusy !== null ? (
               <>
-                <span className="muted">Summarising chapter {p.summaryBusy + 1}…</span>{' '}
+                <span className="muted">Summarising chapter {p.summaryBusy + 1}{work ? `: ${work}` : '…'}</span>{' '}
                 <button className="link" onClick={() => p.onSummarise([])}>
                   Stop
                 </button>
@@ -148,7 +150,7 @@ export function ChapterDrawer(p: Props) {
                   {(hasAi(p.settings) || i === p.current) && (
                     <div className="toc__actions">
                       {busy ? (
-                        <span className="muted">Summarising…</span>
+                        <span className="muted">{work ?? 'Summarising…'}</span>
                       ) : !hasAi(p.settings) ? (
                         !summary && (
                           <button className="link" onClick={p.onOpenSettings}>

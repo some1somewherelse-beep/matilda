@@ -1,3 +1,4 @@
+import { useAiWork } from '../hooks/useAiWork';
 import type { Settings, StoredBook } from '../lib/types';
 import { aiKeys, hasAi } from '../lib/settings';
 import type { Tokenized } from '../lib/rsvp';
@@ -21,6 +22,7 @@ export function Recap({
   onClose: () => void;
   onOpenSettings: () => void;
 }) {
+  const work = useAiWork(settings.aiProvider);
   // Recaps are kept per stretch of about 500 words, so reopening at the same place reuses one.
   const at = Math.floor(index / 500) * 500;
   const chapter = tk.tokens[index]?.chapter ?? 0;
@@ -55,7 +57,7 @@ export function Recap({
       ) : (
         <p>
           <button className="btn" disabled={ai.busy} onClick={() => void ai.start()}>
-            {ai.busy ? 'Remembering…' : 'Remind me what’s happened'}
+            {ai.busy ? (work ?? 'Remembering…') : 'Remind me what’s happened'}
           </button>
         </p>
       )}
