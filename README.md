@@ -7,17 +7,17 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 ## What it does
 
 - **Reads well, not just fast.** A highlighted focus letter at a fixed point, natural pauses at commas, sentence ends and paragraph breaks, extra time for long words and names, an easing-in when you press read, and a short automatic step back when you resume.
-- **Lets you look back.** Tap or press ← to go back a sentence. Pause to see the whole paragraph with your place marked, and tap any word to restart from there. Speed reading research is clear that losing the ability to re-read is what costs comprehension, so this is built into every control.
+- **Lets you look back.** Tap or press ← to go back a sentence. Pause to see the whole paragraph with your place marked, tap any word to restart from there, or select a word to look it up in the dictionary. Speed reading research is clear that losing the ability to re-read is what costs comprehension, so this is built into every control.
 - **Set-text friendly.** Verse keeps its line breaks with a short rest at each line end. Imports strip margin line numbers (as in Emily Wilson's *Odyssey*), page numbers, running headers, footnote markers, ligatures and words split across lines.
 - **Chapters everywhere.** Chapters come from the EPUB contents, PDF bookmarks or headings in the text. Jump to any chapter from the chapters panel, the library or the scrubber under the page, without reloading the book. Search the full text and jump to any match.
 - **Notebook and essay export.** Press Q to save the current sentence with its book, chapter and printed page. Copy quotes with citations or export them to Word or Markdown.
-- **AI help, free by default.** Five-sentence chapter summaries, a character and theme tracker, a three-question quiz, and a recap when you come back to a book. Choose Google Gemini with a free key (default), a free open-source Qwen model that runs entirely in your browser (WebGPU, works offline once downloaded), a model in the Ollama app on your computer, or Claude with your own key. Keys stay in your browser.
+- **AI help, free by default.** Five-sentence chapter summaries (one at a time or every chapter you've read in one go), a character and theme tracker, a three-question quiz, and a recap when you come back to a book. Choose Google Gemini with a free key (default), a free open-source Qwen model that runs entirely in your browser (WebGPU, works offline once downloaded), a model in the Ollama app on your computer, or Claude with your own key. Keys stay in your browser, and Settings can check a key works before you need it.
 - **Reading plan.** Set a finish date and Matilda gives you a daily target in minutes at your speed, with today's progress on the page.
 - **Listen along.** Your device's voice reads aloud while the words show, sentence by sentence.
 - **Works offline, installs as an app, syncs.** Add Matilda to your home screen or dock and read with no connection. Sign in by emailed link to sync books, places and quotes across devices (Supabase), or move them with a backup file.
 - **Study page (optional).** Switch it on in Settings for close-reading notes, an inline glossary, allusions, a metre view with stresses marked, two translations side by side, critical context, seminar briefs, theme tags for quotes, and spaced-repetition flashcards.
 - **Your page, your way.** Ten themes, Calisto MT plus 20 popular typefaces, text size, one to three words at a time, adjustable pauses, rest reminders, hold-to-read on touch screens.
-- **Imports** PDF, EPUB, Word (.docx), plain text, Markdown, HTML, RTF, OpenDocument (.odt) and FB2, or pasted text. Kindle files need converting to EPUB first (Calibre does this for free).
+- **Imports** PDF, EPUB, Word (.docx), plain text (including Project Gutenberg files, with their licence text removed), Markdown, HTML, RTF, OpenDocument (.odt) and FB2, or pasted text. Kindle files need converting to EPUB first (Calibre does this for free).
 
 ## Keyboard
 
@@ -51,6 +51,6 @@ npm test         # unit tests for the reading engine and text clean-up
 npm run build    # static site in dist/
 ```
 
-Built with Vite, React and TypeScript. PDF parsing uses pdf.js, EPUB and OpenDocument use JSZip, Word files use mammoth, and summaries use the Anthropic TypeScript SDK. The build is a static site, so it can be hosted free on GitHub Pages, Netlify, Vercel or Cloudflare Pages.
+Built with Vite, React and TypeScript. PDF parsing uses pdf.js, EPUB and OpenDocument use JSZip, Word files use mammoth, summaries call Gemini's REST API, WebLLM, Ollama or the Anthropic TypeScript SDK, and definitions come from the free Dictionary API. The build is a static site, so it can be hosted free on GitHub Pages, Netlify, Vercel or Cloudflare Pages.
 
 See [docs/RESEARCH.md](docs/RESEARCH.md) for the research behind the reading engine.
