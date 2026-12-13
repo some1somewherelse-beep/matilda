@@ -65,6 +65,17 @@ export const THEMES: Theme[] = [
     paper: '#1C1A17', desk: '#12110F', ink: '#D9D2C3', soft: '#9C9384', rule: '#3A362F', accent: '#F09A4A',
     spines: ['#A8562A', '#5E7A5A', '#5A6A8C', '#8C6A3A', '#7A4A5A', '#B8A88A'],
   },
+  {
+    // For low vision and bright sunlight: the strongest contrast the page can have.
+    id: 'contrast', name: 'High contrast', dark: false,
+    paper: '#FFFFFF', desk: '#E6E6E6', ink: '#000000', soft: '#333333', rule: '#767676', accent: '#0033CC',
+    spines: ['#000000', '#0033CC', '#8A0000', '#005A00', '#4B0082', '#333333'],
+  },
+  {
+    id: 'contrast-dark', name: 'High contrast dark', dark: true,
+    paper: '#000000', desk: '#111111', ink: '#FFFFFF', soft: '#D0D0D0', rule: '#8A8A8A', accent: '#FFD400',
+    spines: ['#FFD400', '#00C8FF', '#FF6B6B', '#7CFC00', '#FFFFFF', '#FF9F1C'],
+  },
 ];
 
 export const themeById = (id: string) => THEMES.find((t) => t.id === id) ?? THEMES[0];
