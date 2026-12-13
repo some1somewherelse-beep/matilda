@@ -434,7 +434,7 @@ export function Reader(p: Props) {
 
         <footer className="sheet__folio">
           <span>
-            Chapter {chapter + 1} of {chapters.length}, {chPct}% through
+            Chapter {chapter + 1} of {chapters.length}, {tk.tokens[r.index]?.page ? `page ${tk.tokens[r.index].page}` : `${chPct}% through`}
           </span>
           <span>
             {r.playing
