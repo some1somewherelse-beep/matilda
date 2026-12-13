@@ -278,6 +278,7 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
               Books, progress and quotes are kept in this browser. Move them to another device with a backup file: download it here, then
               restore it on the other device.
             </p>
+            <StorageUse open={open} />
             <div className="row">
               <button className="btn" onClick={onBackup}>
                 <Icon name="download" /> Download a backup
@@ -469,5 +470,22 @@ function SyncSection({ sync, settings: s, update }: { sync: SyncState; settings:
         </details>
       )}
     </section>
+  );
+}
+
+/** How much space the library takes on this device, and whether the browser has promised to keep it. */
+function StorageUse({ open }: { open: boolean }) {
+  const [info, setInfo] = useState<{ used: number; kept: boolean } | null>(null);
+  useEffect(() => {
+    if (!open || !navigator.storage?.estimate) return;
+    void Promise.all([navigator.storage.estimate(), navigator.storage.persisted?.() ?? Promise.resolve(false)]).then(([e, kept]) => setInfo({ used: e.usage ?? 0, kept }));
+  }, [open]);
+  if (!info) return null;
+  const mb = info.used / 1048576;
+  return (
+    <p className="hint">
+      Using {mb < 1 ? 'under 1 MB' : `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`} on this device.{' '}
+      {info.kept ? 'The browser has agreed to keep it.' : 'The browser may clear it if the device runs short of space, so keep a backup or turn on sync.'}
+    </p>
   );
 }
