@@ -80,6 +80,8 @@ async function askGemini<T>(a: Ask, attempt = 0): Promise<T> {
     const msg: string = data?.error?.message ?? res.statusText;
     if (res.status === 400 && /api key/i.test(msg)) throw new AiError('Your Gemini API key was rejected. Check it in Settings.');
     if (res.status === 403) throw new AiError('Your Gemini API key isn’t allowed to do this. Check it in Google AI Studio.');
+    // Model names change as Google releases new versions; fall back to the current Flash alias once.
+    if (res.status === 404 && a.model !== 'gemini-flash-latest') return askGemini<T>({ ...a, model: 'gemini-flash-latest' }, attempt);
     if (res.status === 404) throw new AiError('That Gemini model isn’t available. Pick another model in Settings.');
     if (res.status === 429) {
       // The free tier allows only a few requests a minute. A short wait usually clears it; the daily limit doesn't.
