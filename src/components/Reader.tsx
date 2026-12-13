@@ -22,7 +22,7 @@ interface Props {
   onExit: () => void;
   onOpenSettings: () => void;
   onStudy?: (index: number) => void;
-  onSummarise: (chapter: number) => void;
+  onSummarise: (chapter: number | number[]) => void;
   summaryFor: (chapter: number) => string | undefined;
   summaryBusy: number | null;
   summaryError: { chapter: number; message: string } | null;

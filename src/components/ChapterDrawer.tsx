@@ -4,6 +4,7 @@ import type { Settings, StoredBook } from '../lib/types';
 import { formatDuration, spanMs, type Tokenized } from '../lib/rsvp';
 import { Icon } from './Icon';
 import { TrackerPanel } from './TrackerPanel';
+import { firstRealChapter } from '../lib/study';
 import type { Bookmark } from '../lib/storage';
 
 interface Props {
@@ -16,7 +17,7 @@ interface Props {
   settings: Settings;
   onJump: (chapter: number) => void;
   onJumpTo: (index: number) => void;
-  onSummarise: (chapter: number) => void;
+  onSummarise: (chapter: number | number[]) => void;
   summaryFor: (chapter: number) => string | undefined;
   summaryBusy: number | null;
   summaryError: { chapter: number; message: string } | null;
@@ -32,6 +33,10 @@ export function ChapterDrawer(p: Props) {
   const [q, setQ] = useState('');
   const list = useRef<HTMLOListElement>(null);
 
+  // Chapters read so far (up to and including this one) with no summary yet, skipping front matter and near-empty title pages.
+  const first = firstRealChapter(p.book.chapters);
+  const words = (i: number) => (p.tk.chapterStart[i + 1] ?? p.tk.tokens.length) - p.tk.chapterStart[i];
+  const missing = p.book.chapters.map((_, i) => i).filter((i) => i >= first && i <= p.current && words(i) >= 150 && !p.summaryFor(i));
   const durations = p.tk.chapterStart.map((s, c) => {
     const e = p.tk.chapterStart[c + 1] ?? p.tk.tokens.length;
     return { words: e - s, ms: spanMs(p.prefix, s, e, p.settings.wpm) };
@@ -92,6 +97,22 @@ export function ChapterDrawer(p: Props) {
             </button>
           </p>
         )}
+        {tab === 'chapters' && hasAi(p.settings) && missing.length > 1 && (
+          <p className="toc__recap">
+            {p.summaryBusy !== null ? (
+              <>
+                <span className="muted">Summarising chapter {p.summaryBusy + 1}…</span>{' '}
+                <button className="link" onClick={() => p.onSummarise([])}>
+                  Stop
+                </button>
+              </>
+            ) : (
+              <button className="link" onClick={() => p.onSummarise(missing)}>
+                Summarise the {missing.length} chapters you’ve read so far
+              </button>
+            )}
+          </p>
+        )}
         {tab === 'chapters' && p.bookmarks.length > 0 && (
           <div className="marks">
             <h3>Bookmarks</h3>
@@ -126,15 +147,17 @@ export function ChapterDrawer(p: Props) {
                   {summary && <p className="toc__summary">{summary}</p>}
                   {(hasAi(p.settings) || i === p.current) && (
                     <div className="toc__actions">
-                      {summary ? null : busy ? (
+                      {busy ? (
                         <span className="muted">Summarising…</span>
-                      ) : hasAi(p.settings) ? (
+                      ) : !hasAi(p.settings) ? (
+                        !summary && (
+                          <button className="link" onClick={p.onOpenSettings}>
+                            Add a free AI key in Settings to get chapter summaries
+                          </button>
+                        )
+                      ) : p.summaryBusy !== null ? null : (
                         <button className="link" onClick={() => p.onSummarise(i)}>
-                          Summarise in five sentences
-                        </button>
-                      ) : (
-                        <button className="link" onClick={p.onOpenSettings}>
-                          Add a free AI key in Settings to get chapter summaries
+                          {summary ? 'Write it again' : 'Summarise in five sentences'}
                         </button>
                       )}
                       {hasAi(p.settings) && i <= p.current && (

@@ -173,8 +173,9 @@ export default function App() {
   }, []);
 
   const abort = useRef<AbortController | null>(null);
+  /** Summarise one chapter, or several in turn (stopping at the first problem). */
   const summarise = useCallback(
-    async (chapter: number) => {
+    async (which: number | number[]) => {
       if (view.kind !== 'reader') return;
       if (!hasAi(settings)) {
         setSettingsOpen(true);
@@ -182,26 +183,26 @@ export default function App() {
       }
       const { book } = view;
       abort.current?.abort();
-      abort.current = new AbortController();
-      setSummaryBusy(chapter);
+      const ac = new AbortController();
+      abort.current = ac;
+      setSummaryBusy(null);
       setSummaryError(null);
-      try {
-        const c = book.chapters[chapter];
-        const { summarize } = await import('./lib/ai');
-        const text = await summarize(
-          aiKeys(settings),
-          book,
-          c.title,
-          c.paras.map((p) => p.text).join('\n\n'),
-          abort.current.signal,
-        );
-        await saveSummary(book.id, chapter, text);
-        setSummaries((s) => ({ ...s, [chapter]: text }));
-      } catch (e) {
-        if ((e as Error).name === 'AbortError') return;
-        setSummaryError({ chapter, message: (e as Error).name === 'AiError' ? (e as Error).message : `Something went wrong: ${(e as Error).message}` });
-      } finally {
-        setSummaryBusy(null);
+      const { summarize } = await import('./lib/ai');
+      for (const chapter of Array.isArray(which) ? which : [which]) {
+        if (ac.signal.aborted) return;
+        setSummaryBusy(chapter);
+        try {
+          const c = book.chapters[chapter];
+          const text = await summarize(aiKeys(settings), book, c.title, c.paras.map((p) => p.text).join('\n\n'), ac.signal);
+          await saveSummary(book.id, chapter, text);
+          setSummaries((s) => ({ ...s, [chapter]: text }));
+        } catch (e) {
+          if ((e as Error).name !== 'AbortError')
+            setSummaryError({ chapter, message: (e as Error).name === 'AiError' ? (e as Error).message : `Something went wrong: ${(e as Error).message}` });
+          return;
+        } finally {
+          if (abort.current === ac) setSummaryBusy(null);
+        }
       }
     },
     [view, settings],
