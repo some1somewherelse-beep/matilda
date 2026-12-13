@@ -111,6 +111,13 @@ export default function App() {
       for (const file of Array.from(files)) {
         setImporting({ name: file.name, pct: 0 });
         try {
+          // A Matilda backup dropped on the shelf is restored, not read as a book.
+          if (/\.json$/i.test(file.name)) {
+            const r = await restoreBackup(file);
+            update(r.settings);
+            setNotice(`Restored ${r.books} book${r.books === 1 ? '' : 's'} and ${r.quotes} quote${r.quotes === 1 ? '' : 's'}`);
+            continue;
+          }
           const parsed = await importFile(file, settings, (pct) => setImporting({ name: file.name, pct }));
           // Adding a book that's already on the shelf refreshes it in place, keeping your place and quotes.
           const twin = (await listBooks()).find((b) => b.title === parsed.title && b.format === parsed.format && (b.author ?? '') === (parsed.author ?? ''));
