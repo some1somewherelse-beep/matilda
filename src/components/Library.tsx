@@ -29,6 +29,7 @@ interface Props {
   onOpenSettings: () => void;
   onStudy?: (id: string) => void;
   onDismissError: () => void;
+  syncStatus?: { busy: boolean; lastSynced: number | null; error: string } | null;
 }
 
 export function Library(p: Props) {
@@ -77,6 +78,17 @@ export function Library(p: Props) {
         <Wordmark />
         {p.books.length > 0 && <h1 className="sr-only">Your library</h1>}
         <nav className="library__nav">
+          {p.syncStatus && (
+            <button className={`sync-pill ${p.syncStatus.error ? 'is-error' : ''}`} onClick={p.onOpenSettings} title={p.syncStatus.error || 'Sync settings'}>
+              {p.syncStatus.error
+                ? 'Sync problem'
+                : p.syncStatus.busy
+                  ? 'Syncing…'
+                  : p.syncStatus.lastSynced
+                    ? `Synced ${new Date(p.syncStatus.lastSynced).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                    : 'Sync on'}
+            </button>
+          )}
           <button className="btn btn--ghost" onClick={p.onOpenSettings}>
             <Icon name="settings" /> Settings
           </button>

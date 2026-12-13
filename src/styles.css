@@ -2578,3 +2578,24 @@ button.tag.is-on {
   width: 14rem;
   max-width: 100%;
 }
+
+.sync-pill {
+  font: inherit;
+  font-size: var(--t-1);
+  font-style: italic;
+  color: var(--soft);
+  background: none;
+  border: 0;
+  padding: 0.3rem 0.6rem;
+  cursor: pointer;
+}
+.sync-pill:hover {
+  color: var(--ink);
+}
+.sync-pill.is-error {
+  color: #a3283a;
+  font-style: normal;
+}
+:root[data-dark='true'] .sync-pill.is-error {
+  color: #f08a8a;
+}

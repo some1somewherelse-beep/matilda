@@ -262,6 +262,7 @@ export default function App() {
           onOpenSettings={() => setSettingsOpen(true)}
           onStudy={settings.studyMode ? (id) => void openStudy(id) : undefined}
           onDismissError={() => setError('')}
+          syncStatus={sync.email ? { busy: sync.busy, lastSynced: sync.lastSynced, error: sync.error } : null}
         />
       ) : (
         <Reader
