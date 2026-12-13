@@ -114,6 +114,14 @@ export function AiSettings({ s, update }: { s: Settings; update: (p: Partial<Set
         </>
       )}
       {s.aiProvider !== 'local' && <CheckAi s={s} />}
+      <label className="toggle">
+        <span>
+          Summarise each chapter as I finish it
+          <small>The summary is ready on the end-of-chapter card. Needs “Stop at the end of each chapter”, under Reading.</small>
+        </span>
+        <input type="checkbox" role="switch" checked={s.autoSummary} onChange={(e) => update({ autoSummary: e.target.checked })} />
+        <span className="toggle__ui" aria-hidden="true" />
+      </label>
       <p className="hint">Every AI can make mistakes. Summaries are written only from the book’s text, but check anything you plan to quote or rely on.</p>
     </section>
   );

@@ -4,6 +4,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'library',
   darkTheme: '',
   speedTraining: false,
+  autoSummary: false,
   font: 'calisto',
   wpm: 400,
   chunk: 1,

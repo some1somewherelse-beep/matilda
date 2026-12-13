@@ -82,6 +82,12 @@ export function Reader(p: Props) {
   }, [book.id, r]);
   const saveRef = useRef(save);
   saveRef.current = save;
+  // Optional: summarise a chapter as soon as the reader reaches its end.
+  const endChapter = r.interrupt?.kind === 'chapter-end' ? r.interrupt.chapter : null;
+  useEffect(() => {
+    if (endChapter === null || !settings.autoSummary || !hasAi(settings) || p.summaryFor(endChapter) || p.summaryBusy !== null) return;
+    p.onSummarise(endChapter);
+  }, [endChapter]); // eslint-disable-line react-hooks/exhaustive-deps
   const pauseOnHide = useRef<(() => void) | null>(null);
   pauseOnHide.current = r.playing && !settings.listen ? () => r.stop() : null;
   useEffect(() => {

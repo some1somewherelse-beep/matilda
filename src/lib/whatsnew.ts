@@ -7,6 +7,7 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
       'Select a word on the paused page (or press D) to look it up, and ask AI what it means in that sentence.',
       'Summarise every chapter you’ve read in one go, redo a summary, and export summaries as revision notes.',
       'Find my speed: a one-minute reading test that suggests where to start.',
+      'Optional: summarise each chapter automatically as you finish it (Settings, AI section).',
       'Copy quotes in MLA, Harvard or Chicago style from the notebook.',
       'Project Gutenberg text files split into chapters, with the licence text removed.',
       'Reading pauses when you switch away from the tab.',
