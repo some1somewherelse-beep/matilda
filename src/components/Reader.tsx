@@ -1,3 +1,4 @@
+import { define, headword, type Definition } from '../lib/define';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings, StoredBook } from '../lib/types';
 import { formatDuration, sentenceEndAfter, sentenceStartBefore, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
@@ -118,6 +119,10 @@ export function Reader(p: Props) {
 
   // Words selected in the paused page view, as a token range.
   const [picked, setPicked] = useState<[number, number] | null>(null);
+  const [lookup, setLookup] = useState<string | null>(null);
+  useEffect(() => {
+    if (r.playing) setLookup(null);
+  }, [r.playing]);
   useEffect(() => {
     const onSel = () => {
       const sel = window.getSelection();
@@ -376,15 +381,21 @@ export function Reader(p: Props) {
                     <Recap book={book} tk={tk} index={r.index} settings={settings} summaryFor={p.summaryFor} onClose={() => setRecap(false)} onOpenSettings={p.onOpenSettings} />
                   )}
                   <PageView book={tk} index={r.index} onPick={(i) => r.seek(i)} />
+                  {lookup && <DefineCard word={lookup} onClose={() => setLookup(null)} />}
                   {picked ? (
                     <p className="sheet__hint sheet__hint--action">
                       <button className="btn" onClick={() => void savePicked()}>
                         <Icon name="quote" /> Save {picked[1] - picked[0] + 1 === 1 ? 'this word' : `these ${picked[1] - picked[0] + 1} words`} as a quote
                       </button>
+                      {picked[0] === picked[1] && headword(tk.tokens[picked[0]].text) && (
+                        <button className="btn btn--ghost" onClick={() => setLookup(tk.tokens[picked[0]].text)}>
+                          Define “{headword(tk.tokens[picked[0]].text)}”
+                        </button>
+                      )}
                     </p>
                   ) : (
                     <p className="sheet__hint">
-                      Tap any word to start from there, or select words to save them as a quote.{' '}
+                      Tap any word to start from there. Select a word to look it up, or several to save as a quote.{' '}
                       <button className="link" onClick={() => void toggleMark()}>
                         {marked ? 'Remove bookmark' : 'Bookmark this place'}
                       </button>
@@ -633,5 +644,53 @@ function Shortcuts({ onClose }: { onClose: () => void }) {
         </button>
       </div>
     </div>
+  );
+}
+
+/** A dictionary entry for one word picked on the paused page. */
+function DefineCard({ word, onClose }: { word: string; onClose: () => void }) {
+  const [st, setSt] = useState<{ def?: Definition | null; error?: string }>({});
+  const w = headword(word);
+  useEffect(() => {
+    const ac = new AbortController();
+    setSt({});
+    define(word, ac.signal).then(
+      (def) => setSt({ def }),
+      (e: Error) => e.name !== 'AbortError' && setSt({ error: navigator.onLine ? e.message : 'You’re offline, so the dictionary can’t be reached.' }),
+    );
+    return () => ac.abort();
+  }, [word]);
+  return (
+    <aside className="define" aria-live="polite">
+      <header className="define__head">
+        <h2>
+          {st.def?.word ?? w} {st.def?.phonetic && <span className="define__ph">{st.def.phonetic}</span>}
+        </h2>
+        <button className="btn btn--ghost btn--sm" aria-label="Close the definition" onClick={onClose}>
+          ×
+        </button>
+      </header>
+      {st.error ? (
+        <p className="hint hint--error">{st.error}</p>
+      ) : st.def === undefined ? (
+        <p className="hint">Looking it up…</p>
+      ) : st.def === null ? (
+        <p className="hint">No entry in the everyday dictionary. Names and older words are often missing.</p>
+      ) : (
+        <ol className="define__senses">
+          {st.def.senses.map((x, i) => (
+            <li key={i}>
+              <em>{x.pos}</em> {x.text}
+              {x.example && <span className="define__ex"> “{x.example}”</span>}
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="hint">
+        <a href={`https://en.wiktionary.org/wiki/${encodeURIComponent(w)}`} target="_blank" rel="noreferrer">
+          More on Wiktionary, including older senses
+        </a>
+      </p>
+    </aside>
   );
 }

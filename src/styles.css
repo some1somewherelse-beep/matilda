@@ -2705,3 +2705,54 @@ button.tag.is-on {
 .local {
   margin-top: 0.4rem;
 }
+
+/* Dictionary card on the paused page. */
+.define {
+  max-width: 36em;
+  margin: 0 auto 1rem;
+  padding: 0.7rem 1rem 0.8rem;
+  border-left: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--ink) 4%, var(--paper));
+  font-size: 0.95rem;
+  text-align: left;
+}
+.define__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.define__head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.define__ph {
+  font-weight: 400;
+  font-size: 0.9rem;
+  color: var(--soft);
+}
+.define__senses {
+  margin: 0.4rem 0 0.2rem;
+  padding-left: 1.3rem;
+  line-height: 1.5;
+}
+.define__senses li {
+  margin-bottom: 0.25rem;
+}
+.define__senses em {
+  color: var(--soft);
+  margin-right: 0.2rem;
+}
+.define__ex {
+  color: var(--soft);
+  font-style: italic;
+}
+.define .hint {
+  margin: 0.3rem 0 0;
+}
+.sheet__hint--action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
