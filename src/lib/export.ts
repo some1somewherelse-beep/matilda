@@ -1,6 +1,7 @@
 import type { BookMeta, Progress, Quote, Settings, StoredBook } from './types';
 import { allProgress, listBooks, listQuotes, loadBook, saveBook, saveProgress } from './storage';
 import { set } from 'idb-keyval';
+import { isNativeApp, nativeSave } from './native';
 
 /** "Homer, The Odyssey, Book 1: The Boy and the Goddess, p. 102" */
 export function citation(q: Quote, style: 'plain' | 'md' = 'plain'): string {
@@ -99,6 +100,11 @@ export async function quotesDocx(quotes: Quote[]): Promise<Blob> {
 }
 
 export function download(blob: Blob, name: string) {
+  // In the Android and iOS apps there's no download bar: save through the share sheet instead.
+  if (isNativeApp()) {
+    void nativeSave(blob, name).catch((e) => console.error('Could not save', name, e));
+    return;
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
