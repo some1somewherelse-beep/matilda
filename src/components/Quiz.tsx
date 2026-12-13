@@ -6,6 +6,7 @@ import type { Settings, StoredBook } from '../lib/types';
 import type { QuizQuestion } from '../lib/ai';
 import { useAi } from '../hooks/useAi';
 import { chapterText } from '../lib/rsvp';
+import { saveQuizScore } from '../lib/storage';
 
 /** Three questions on a chapter, answered one tap each. */
 export function Quiz({ book, chapter, settings, onClose }: { book: StoredBook; chapter: number; settings: Settings; onClose: () => void; onOpenSettings?: () => void }) {
@@ -26,6 +27,9 @@ export function Quiz({ book, chapter, settings, onClose }: { book: StoredBook; c
   const qs = ai.data ?? [];
   const done = qs.length > 0 && qs.every((_, i) => picked[i] !== undefined);
   const score = qs.filter((q, i) => picked[i] === q.answer).length;
+  useEffect(() => {
+    if (done) void saveQuizScore(book.id, chapter, score, qs.length);
+  }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="modal" onClick={onClose}>

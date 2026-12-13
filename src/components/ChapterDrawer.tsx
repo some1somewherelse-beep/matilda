@@ -10,7 +10,7 @@ import { firstRealChapter } from '../lib/study';
 import { download, summariesDocx, summariesMarkdown } from '../lib/export';
 
 const fileBase = (t: string) => t.replace(/[^\w ]+/g, '').trim() || 'Book';
-import type { Bookmark } from '../lib/storage';
+import { getQuizScores, type Bookmark, type QuizScores } from '../lib/storage';
 
 interface Props {
   open: boolean;
@@ -35,6 +35,13 @@ interface Props {
 
 export function ChapterDrawer(p: Props) {
   const work = useAiWork(p.settings.aiProvider);
+  const [scores, setScores] = useState<QuizScores>({});
+  useEffect(() => {
+    const load = () => void getQuizScores(p.book.id).then(setScores);
+    load();
+    window.addEventListener('matilda:quiz-scored', load);
+    return () => window.removeEventListener('matilda:quiz-scored', load);
+  }, [p.book.id]);
   const [tab, setTab] = useState<'chapters' | 'search' | 'tracker'>('chapters');
   const [q, setQ] = useState('');
   const list = useRef<HTMLOListElement>(null);
@@ -179,7 +186,7 @@ export function ChapterDrawer(p: Props) {
                       )}
                       {hasAi(p.settings) && i <= p.current && (
                         <button className="link" onClick={() => p.onQuiz(i)}>
-                          Quiz me
+                          {scores[i] ? `Quiz again (last time ${scores[i].score} of ${scores[i].total})` : 'Quiz me'}
                         </button>
                       )}
                       {err && <span className="error">{err}</span>}

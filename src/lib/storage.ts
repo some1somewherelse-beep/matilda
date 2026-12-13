@@ -118,3 +118,11 @@ function changedSoon() {
 }
 
 export { set as rawSet, get as rawGet };
+
+/** Last quiz score for each chapter of a book. */
+export type QuizScores = Record<number, { score: number; total: number; at: number }>;
+export const getQuizScores = async (bookId: string) => ((await get(`quizscores:${bookId}`)) as QuizScores | undefined) ?? {};
+export async function saveQuizScore(bookId: string, chapter: number, score: number, total: number) {
+  await update(`quizscores:${bookId}`, (v: QuizScores | undefined) => ({ ...(v ?? {}), [chapter]: { score, total, at: Date.now() } }));
+  window.dispatchEvent(new CustomEvent('matilda:quiz-scored', { detail: bookId }));
+}
