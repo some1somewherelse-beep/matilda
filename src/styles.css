@@ -2800,3 +2800,6 @@ button.tag.is-on {
 .define__ctx em {
   color: var(--soft);
 }
+.toc__recap .link + .link {
+  margin-left: 0.6rem;
+}
