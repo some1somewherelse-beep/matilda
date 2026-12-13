@@ -12,14 +12,18 @@ Chapter Two: Reading set texts
 
 Poetry and verse plays keep their line breaks, with a short rest at the end of each line, so the rhythm of the verse survives. When you import a book, Matilda removes line numbers, page numbers, running headers and footnote markers, which otherwise interrupt the flow of a translation like an epic poem printed with numbers every five lines.
 
-When you meet a line worth quoting in an essay, press Q or the quote button. The sentence is saved to your notebook along with the book and chapter, ready to copy with a citation.
+When you meet a line worth quoting in an essay, press Q or the quote button. The sentence is saved to your notebook along with the book, chapter and page, ready to copy with a citation or export to Word. When paused, you can also select exactly the words you want and save those.
 
-At the end of each chapter Matilda stops, so you can take stock before moving on. If you add a Claude API key in Settings, it can also write a five sentence summary of any chapter, which is useful for revision or for catching up on a chapter you had to skip.
+At the end of each chapter Matilda stops, so you can take stock before moving on. If you add a Claude API key in Settings, it can also write a five sentence summary of any chapter, quiz you with three quick questions, keep track of characters and themes, and remind you of the story so far when you come back after a break.
+
+For essays and seminars, switch on the study page in Settings. It gives close reading notes, a glossary of unusual words, allusions, the metre of a passage, two translations side by side, seminar briefs, theme tags for your quotes, and flashcards for revision.
 
 Chapter Three: Finding your speed
 
 Start at four hundred words a minute, which is roughly one and a half times a typical reading pace. Raise it by one step each session until you notice yourself losing the thread, then come back down a step. Dense theory and poetry are best read slower than a novel or a briefing note, and that is perfectly normal.
 
 Every twenty minutes Matilda suggests a short rest, because people blink less when they read this way. Look across the room, blink a few times, and carry on.
+
+If you have a deadline, set a finish date on the book's page and Matilda works out how many minutes to read each day. Press L, or the headphones button, to have the words read aloud as they appear.
 
 That is all there is to it. Go back to your library and add a book of your own.`;

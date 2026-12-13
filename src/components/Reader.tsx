@@ -187,7 +187,10 @@ export function Reader(p: Props) {
       else if (k === 'ArrowDown') nudgeSpeed(-1);
       else if (k === '[') r.goChapter(chapter - 1);
       else if (k === ']') r.goChapter(chapter + 1);
-      else if ((k === 'l' || k === 'L') && canSpeak) {
+      else if ((k === 's' || k === 'S') && p.onStudy) {
+        r.stop();
+        void saveRef.current().then(() => p.onStudy!(r.index));
+      } else if ((k === 'l' || k === 'L') && canSpeak) {
         p.update({ listen: !settings.listen });
         flash(settings.listen ? 'Listen along off' : 'Listen along on');
       }
@@ -548,6 +551,7 @@ function Shortcuts({ onClose }: { onClose: () => void }) {
     ['C', 'Chapters and search'],
     ['Q', 'Save the current sentence as a quote'],
     ['L', 'Listen along on or off'],
+    ['S', 'Study this passage (when the study page is on)'],
     ['Esc', 'Pause, close, or go back'],
   ];
   return (
