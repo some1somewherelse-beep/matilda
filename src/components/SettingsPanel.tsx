@@ -3,8 +3,8 @@ import type { SyncState } from '../hooks/useSync';
 import type { Settings } from '../lib/types';
 import { THEMES } from '../lib/themes';
 import { FONTS, loadFont } from '../lib/fonts';
-import { SUMMARY_MODELS } from '../lib/settings';
 import { SpeedSlider } from './SpeedSlider';
+import { AiSettings } from './AiSettings';
 import { Icon } from './Icon';
 
 interface Props {
@@ -20,7 +20,6 @@ interface Props {
 }
 
 export function SettingsPanel({ open, settings: s, update, onClose, onBackup, onRestore, canInstall, onInstall, sync }: Props) {
-  const [showKey, setShowKey] = useState(false);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const restoreInput = useRef<HTMLInputElement>(null);
 
@@ -254,49 +253,7 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
             />
           </section>
 
-          <section>
-            <h3>Claude for summaries and study tools</h3>
-            <label className="stack">
-              <span>Claude API key</span>
-              <span className="row">
-                <input
-                  className="field"
-                  type={showKey ? 'text' : 'password'}
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="sk-ant-…"
-                  value={s.apiKey}
-                  onChange={(e) => update({ apiKey: e.target.value.trim() })}
-                />
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowKey((v) => !v)}>
-                  {showKey ? 'Hide' : 'Show'}
-                </button>
-              </span>
-            </label>
-            <p className="hint">
-              Chapter summaries, the character tracker, quizzes and the study tools use Claude.{' '}
-              <a href="https://platform.claude.com/docs/en/get-api-key" target="_blank" rel="noreferrer">
-                How to get a key
-              </a>
-              . It’s stored only in this browser and sent only to Anthropic, along with the chapter you ask to summarise. Each summary costs a few
-              cents at most.
-            </p>
-            <label className="stack">
-              <span>Model</span>
-              <select className="field" value={s.summaryModel} onChange={(e) => update({ summaryModel: e.target.value })}>
-                {SUMMARY_MODELS.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}: {m.note}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {s.apiKey && (
-              <button className="link link--danger" onClick={() => update({ apiKey: '' })}>
-                Forget my key
-              </button>
-            )}
-          </section>
+          <AiSettings s={s} update={update} />
           <section>
             <h3>Your library</h3>
             <p className="hint">

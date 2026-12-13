@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { aiKeys, hasAi } from '../lib/settings';
 import type { Settings, StoredBook } from '../lib/types';
 import type { Tracker } from '../lib/ai';
 import { useAi } from '../hooks/useAi';
@@ -13,7 +14,7 @@ export function TrackerPanel({ book, current, settings, onOpenSettings }: { book
   const c = book.chapters[chapter];
   const ai = useAi<Tracker>('tracker', book.id, chapter, async (signal) => {
     const { trackChapter } = await import('../lib/ai');
-    return trackChapter({ apiKey: settings.apiKey, model: settings.summaryModel }, book, c.title, chapterText(c), signal);
+    return trackChapter(aiKeys(settings), book, c.title, chapterText(c), signal);
   });
 
   // Every chapter tracked so far, for the whole-book view.
@@ -83,9 +84,9 @@ export function TrackerPanel({ book, current, settings, onOpenSettings }: { book
                 ))}
               </dl>
             </>
-          ) : !settings.apiKey ? (
+          ) : !hasAi(settings) ? (
             <button className="link" onClick={onOpenSettings}>
-              Add your Claude API key to track characters and themes
+              Add a free AI key in Settings to track characters and themes
             </button>
           ) : (
             <>

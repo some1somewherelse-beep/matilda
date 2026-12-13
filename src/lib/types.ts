@@ -100,6 +100,13 @@ export interface Settings {
   holdToRead: boolean;
   removeLineNumbers: boolean;
   removeFootnoteMarkers: boolean;
+  /** Which AI writes summaries and notes. Gemini has a free tier. */
+  aiProvider: 'gemini' | 'claude' | 'local' | 'ollama';
+  localModel: string;
+  ollamaUrl: string;
+  ollamaModel: string;
+  geminiKey: string;
+  geminiModel: string;
   apiKey: string;
   summaryModel: string;
   /** Your own Supabase project, if the site wasn't built with one. */

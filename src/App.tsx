@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BookMeta, Progress, Quote, Settings, StoredBook } from './lib/types';
-import { loadSettings, saveSettings } from './lib/settings';
+import { aiKeys, hasAi, loadSettings, saveSettings } from './lib/settings';
 import { applyTheme, themeById } from './lib/themes';
 import { applyFont, fontById } from './lib/fonts';
 import { allProgress, deleteBook, getProgress, getSummary, saveProgress, listBooks, listQuotes, loadBook, removeQuote, renameBook, saveBook, saveSummary, setDeadline, touchBook, uid } from './lib/storage';
@@ -176,7 +176,7 @@ export default function App() {
   const summarise = useCallback(
     async (chapter: number) => {
       if (view.kind !== 'reader') return;
-      if (!settings.apiKey) {
+      if (!hasAi(settings)) {
         setSettingsOpen(true);
         return;
       }
@@ -189,7 +189,7 @@ export default function App() {
         const c = book.chapters[chapter];
         const { summarize } = await import('./lib/ai');
         const text = await summarize(
-          { apiKey: settings.apiKey, model: settings.summaryModel },
+          aiKeys(settings),
           book,
           c.title,
           c.paras.map((p) => p.text).join('\n\n'),
@@ -204,7 +204,7 @@ export default function App() {
         setSummaryBusy(null);
       }
     },
-    [view, settings.apiKey, settings.summaryModel],
+    [view, settings],
   );
 
   const exitReader = useCallback(async () => {

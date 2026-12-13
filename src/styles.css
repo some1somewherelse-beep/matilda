@@ -2669,3 +2669,20 @@ button.tag.is-on {
 .marks__jump:hover .marks__text {
   color: var(--accent);
 }
+
+.choice__opts--wrap {
+  flex-wrap: wrap;
+}
+.steps {
+  padding-left: 1.2rem;
+}
+.steps li {
+  margin-bottom: 0.3rem;
+}
+.steps code {
+  font-size: 0.85em;
+  word-break: break-all;
+}
+.local {
+  margin-top: 0.4rem;
+}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { hasAi } from '../lib/settings';
 import type { Settings, StoredBook } from '../lib/types';
 import { formatDuration, spanMs, type Tokenized } from '../lib/rsvp';
 import { Icon } from './Icon';
@@ -123,20 +124,20 @@ export function ChapterDrawer(p: Props) {
                     <span className="toc__time">{formatDuration(durations[i].ms)}</span>
                   </button>
                   {summary && <p className="toc__summary">{summary}</p>}
-                  {(p.settings.apiKey || i === p.current) && (
+                  {(hasAi(p.settings) || i === p.current) && (
                     <div className="toc__actions">
                       {summary ? null : busy ? (
                         <span className="muted">Summarising…</span>
-                      ) : p.settings.apiKey ? (
+                      ) : hasAi(p.settings) ? (
                         <button className="link" onClick={() => p.onSummarise(i)}>
                           Summarise in five sentences
                         </button>
                       ) : (
                         <button className="link" onClick={p.onOpenSettings}>
-                          Add your Claude API key to get chapter summaries
+                          Add a free AI key in Settings to get chapter summaries
                         </button>
                       )}
-                      {p.settings.apiKey && i <= p.current && (
+                      {hasAi(p.settings) && i <= p.current && (
                         <button className="link" onClick={() => p.onQuiz(i)}>
                           Quiz me
                         </button>

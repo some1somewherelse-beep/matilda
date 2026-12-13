@@ -8,7 +8,9 @@ function serviceWorker(): Plugin {
     name: 'matilda-sw',
     apply: 'build',
     generateBundle(_opts, bundle) {
-      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map'))
+      // The on-device AI engine is several megabytes: it is saved when first used, not up front.
+      const size = (b: (typeof bundle)[string]) => (b.type === 'chunk' ? b.code.length : typeof b.source === 'string' ? b.source.length : b.source.byteLength)
+      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && size(bundle[f]) < 1_500_000)
       const statics = ['manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']
       const assets = ['./', ...files.filter((f) => f !== 'index.html'), ...statics].map((f) => (f === './' ? f : `./${f}`))
       const version = Date.now().toString(36)

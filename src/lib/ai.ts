@@ -5,6 +5,7 @@ export class AiError extends Error {
 }
 
 interface Ask {
+  provider?: 'claude' | 'gemini' | 'local' | 'ollama';
   apiKey: string;
   model: string;
   system: string;
@@ -15,8 +16,74 @@ interface Ask {
   signal?: AbortSignal;
 }
 
-/** One request to Claude from the browser, using the reader's own key. */
+/** Drop schema keywords Gemini's structured output doesn't accept. */
+function geminiSchema(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(geminiSchema);
+  if (v && typeof v === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v)) if (k !== 'additionalProperties') out[k] = geminiSchema(x);
+    return out;
+  }
+  return v;
+}
+
+function parseJson<T>(text: string): T {
+  const body = text.replace(/^```(?:json)?\s*|\s*```$/g, '').trim();
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    throw new AiError('The answer came back in an unexpected shape. Try again.');
+  }
+}
+
+/** One request to Google's Gemini API from the browser, using the reader's own free key. */
+async function askGemini<T>(a: Ask): Promise<T> {
+  if (!a.apiKey) throw new AiError('Add your free Gemini API key in Settings to use this.');
+  let res: Response;
+  try {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(a.model)}:generateContent`, {
+      method: 'POST',
+      signal: a.signal,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': a.apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: a.system }] },
+        contents: [{ role: 'user', parts: [{ text: a.prompt }] }],
+        generationConfig: {
+          maxOutputTokens: 16000,
+          ...(a.schema ? { responseMimeType: 'application/json', responseJsonSchema: geminiSchema(a.schema) } : {}),
+        },
+      }),
+    });
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    throw new AiError('Couldn’t reach the Gemini API. Check your connection.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg: string = data?.error?.message ?? res.statusText;
+    if (res.status === 400 && /api key/i.test(msg)) throw new AiError('Your Gemini API key was rejected. Check it in Settings.');
+    if (res.status === 403) throw new AiError('Your Gemini API key isn’t allowed to do this. Check it in Google AI Studio.');
+    if (res.status === 404) throw new AiError('That Gemini model isn’t available. Pick another model in Settings.');
+    if (res.status === 429) throw new AiError('You’ve reached the free Gemini limit for now. Wait a minute (or until tomorrow for the daily limit), or switch model in Settings.');
+    throw new AiError(`The Gemini API returned an error: ${msg}`);
+  }
+  if (data?.promptFeedback?.blockReason) throw new AiError('Gemini declined this passage. Try Claude in Settings.');
+  const cand = data?.candidates?.[0];
+  if (cand?.finishReason === 'MAX_TOKENS') throw new AiError('The answer was too long and got cut off. Try a shorter passage.');
+  if (cand?.finishReason && !['STOP', 'MAX_TOKENS'].includes(cand.finishReason) && !cand?.content) throw new AiError('Gemini declined this passage. Try Claude in Settings.');
+  const text = ((cand?.content?.parts ?? []) as { text?: string; thought?: boolean }[])
+    .filter((p) => !p.thought)
+    .map((p) => p.text ?? '')
+    .join('')
+    .trim();
+  if (!text) throw new AiError('The answer came back empty. Try again.');
+  return (a.schema ? parseJson<T>(text) : text) as T;
+}
+
+/** One request to the AI the reader picked, from the browser, using their own key. */
 export async function askClaude<T = string>(a: Ask): Promise<T> {
+  if (a.provider === 'gemini') return askGemini<T>(a);
+  if (a.provider === 'local' || a.provider === 'ollama') return (await import('./local')).askLocal<T>(a);
   if (!a.apiKey) throw new AiError('Add your Claude API key in Settings to use this.');
   const client = new Anthropic({ apiKey: a.apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
   const withFallback = a.model !== 'claude-haiku-5-5';
@@ -162,6 +229,7 @@ export async function quizChapter(k: Keys, book: BookRef, chapter: string, text:
 // ---- Study page --------------------------------------------------------
 
 export interface Keys {
+  provider?: 'claude' | 'gemini' | 'local' | 'ollama';
   apiKey: string;
   model: string;
 }

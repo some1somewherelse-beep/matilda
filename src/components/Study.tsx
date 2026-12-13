@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { aiKeys, hasAi } from '../lib/settings';
 import type { BookMeta, Quote, Settings, StoredBook } from '../lib/types';
 import type { Allusion, CloseReading, ContextCard, Gloss, SeminarBrief } from '../lib/ai';
 import { useAi } from '../hooks/useAi';
@@ -48,7 +49,7 @@ export function Study(p: Props) {
   const [tool, setTool] = useState<Tool>(() => (localStorage.getItem('matilda:study-tool') as Tool) || 'close');
   useEffect(() => localStorage.setItem('matilda:study-tool', tool), [tool]);
 
-  const keys = { apiKey: settings.apiKey, model: settings.summaryModel };
+  const keys = aiKeys(settings);
   const ref = { title: book.title, author: book.author };
   const chapterTitle = chapters[passage.chapter].title;
   const text = passageText(chapters, passage);
@@ -435,13 +436,13 @@ function AiBlock<T>({
   return (
     <div className="ai ai--empty">
       <p>{intro}</p>
-      {settings.apiKey ? (
+      {hasAi(settings) ? (
         <button className="btn btn--primary" disabled={ai.busy} onClick={() => void ai.start()}>
           {ai.busy ? 'Working…' : action}
         </button>
       ) : (
         <button className="btn" onClick={onOpenSettings}>
-          Add your Claude API key in Settings
+          Add a free AI key in Settings
         </button>
       )}
       {ai.error && <p className="error">{ai.error}</p>}
@@ -454,7 +455,7 @@ function AiBlock<T>({
 function SeminarTool({ book, chapter, settings, onOpenSettings }: { book: StoredBook; chapter: number; settings: Settings; onOpenSettings: () => void }) {
   const c = book.chapters[chapter];
   const ai = useAi<SeminarBrief>('seminar', book.id, chapter, async (signal) =>
-    (await import('../lib/ai')).seminarPrep({ apiKey: settings.apiKey, model: settings.summaryModel }, book, c.title, chapterText(c), signal),
+    (await import('../lib/ai')).seminarPrep(aiKeys(settings), book, c.title, chapterText(c), signal),
   );
   const asText = (s: SeminarBrief) =>
     `${book.title}: ${c.title}\n\n${s.brief}\n\nDiscussion questions\n${s.questions.map((q, i) => `${i + 1}. ${q}`).join('\n')}\n\nPassages to bring\n${s.passages.map((x) => `“${x.quote}” ${x.why}`).join('\n')}\n`;
@@ -502,7 +503,7 @@ function ContextTool({ book, settings, onOpenSettings }: { book: StoredBook; set
       .flatMap((c) => c.paras.map((x) => x.text))
       .join('\n\n')
       .slice(0, 6000);
-    return (await import('../lib/ai')).contextCard({ apiKey: settings.apiKey, model: settings.summaryModel }, book, opening, signal);
+    return (await import('../lib/ai')).contextCard(aiKeys(settings), book, opening, signal);
   });
   return (
     <AiBlock ai={ai} settings={settings} onOpenSettings={onOpenSettings} intro="The author, the period, how the book was received, and the critical approaches that get the most out of it." action="Write context cards">

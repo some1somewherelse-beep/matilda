@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { aiKeys, hasAi } from '../lib/settings';
 import type { Settings, StoredBook } from '../lib/types';
 import type { QuizQuestion } from '../lib/ai';
 import { useAi } from '../hooks/useAi';
@@ -9,7 +10,7 @@ export function Quiz({ book, chapter, settings, onClose, onOpenSettings }: { boo
   const c = book.chapters[chapter];
   const ai = useAi<QuizQuestion[]>('quiz', book.id, chapter, async (signal) => {
     const { quizChapter } = await import('../lib/ai');
-    return quizChapter({ apiKey: settings.apiKey, model: settings.summaryModel }, book, c.title, chapterText(c), signal);
+    return quizChapter(aiKeys(settings), book, c.title, chapterText(c), signal);
   });
   const [picked, setPicked] = useState<Record<number, number>>({});
 
@@ -29,9 +30,9 @@ export function Quiz({ book, chapter, settings, onClose, onOpenSettings }: { boo
         <p className="pause-card__kicker">Quick quiz</p>
         <h2>{c.title}</h2>
 
-        {!settings.apiKey ? (
+        {!hasAi(settings) ? (
           <>
-            <p>Quizzes are written by Claude from the chapter’s text. Add your Claude API key in Settings to use them.</p>
+            <p>Quizzes are written by AI from the chapter’s text. Add a free Gemini key, or a Claude key, in Settings to use them.</p>
             <button className="btn btn--primary" onClick={onOpenSettings}>
               Open Settings
             </button>

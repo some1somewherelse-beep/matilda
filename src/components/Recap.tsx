@@ -1,4 +1,5 @@
 import type { Settings, StoredBook } from '../lib/types';
+import { aiKeys, hasAi } from '../lib/settings';
 import type { Tokenized } from '../lib/rsvp';
 import { useAi } from '../hooks/useAi';
 
@@ -31,7 +32,7 @@ export function Recap({
       .map((t) => t.text + (t.stop >= 3 ? '\n\n' : t.lineEnd ? '\n' : ' '))
       .join('');
     const { recap } = await import('../lib/ai');
-    return recap({ apiKey: settings.apiKey, model: settings.summaryModel }, book, earlier, book.chapters[chapter].title, before, signal);
+    return recap(aiKeys(settings), book, earlier, book.chapters[chapter].title, before, signal);
   });
 
   return (
@@ -44,10 +45,10 @@ export function Recap({
       </div>
       {ai.data ? (
         <p className="recap__text">{ai.data}</p>
-      ) : !settings.apiKey ? (
+      ) : !hasAi(settings) ? (
         <p>
           <button className="link" onClick={onOpenSettings}>
-            Add your Claude API key
+            Add a free AI key in Settings
           </button>{' '}
           to get a reminder of the story so far.
         </p>
