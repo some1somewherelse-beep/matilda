@@ -40,6 +40,9 @@ export interface ReadingLog {
   /** Days in a row with at least a minute of reading, counting today only once it has some. */
   streak: number;
   best: number;
+  /** All words read in Matilda, and the average speed over all reading time. */
+  words: number;
+  avgWpm: number;
 }
 
 /** Minutes read per day across every book, for the last `span` days. */
@@ -57,5 +60,11 @@ export function readingLog(progress: Record<string, Progress | undefined>, span 
     week: Array.from({ length: 7 }, (_, i) => mins(back(i))).reduce((a, b) => a + b, 0),
     streak,
     best: Math.max(0, ...days.map((d) => d.minutes)),
+    words: Math.round(Object.values(progress).reduce((n, p) => n + (p?.wordsRead ?? 0), 0)),
+    avgWpm: (() => {
+      const w = Object.values(progress).reduce((n, p) => n + (p?.wordsRead ?? 0), 0);
+      const sec = Object.values(progress).reduce((n, p) => n + (p?.secondsRead ?? 0), 0);
+      return sec >= 60 ? Math.round(w / (sec / 60)) : 0;
+    })(),
   };
 }

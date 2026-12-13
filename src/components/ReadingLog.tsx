@@ -37,6 +37,18 @@ export function ReadingLog({ progress }: { progress: Record<string, Progress | u
           <dt>Streak</dt>
           <dd>{log.streak === 1 ? '1 day' : `${log.streak} days`}</dd>
         </div>
+        {log.words > 0 && (
+          <div>
+            <dt>Words read</dt>
+            <dd>{log.words.toLocaleString()}</dd>
+          </div>
+        )}
+        {log.avgWpm > 0 && (
+          <div>
+            <dt>Average speed</dt>
+            <dd>{log.avgWpm} wpm</dd>
+          </div>
+        )}
       </dl>
       <figure className="log__chart">
         <svg viewBox={`0 0 ${W} ${H + 2}`} role="img" aria-label="Minutes read each day for the last 14 days" onMouseLeave={() => setHover(null)}>
