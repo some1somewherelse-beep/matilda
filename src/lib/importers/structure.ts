@@ -10,7 +10,7 @@ export function looksLikeHeading(line: string): boolean {
   const t = line.trim();
   if (!t || t.length > 70) return false;
   // "CHAPTER I." and "Book 2." end in a full stop but are still headings.
-  const numbered = /^(chapter|book|part|canto|act|scene|section|stave|volume|letter)\s+([\dIVXLCivxlc]+|[a-z]+)\.$/i.test(t);
+  const numbered = /^(chapter|book|part|canto|act|scene|section|stave|volume|letter)\s+([\dIVXLCivxlc]+|[a-z]+)(\.|[.:]\s+[^.]{1,60}\.)$/i.test(t);
   if (/[.,;]$/.test(t) && !ROMAN.test(t) && !numbered) return false;
   if (HEADING_WORDS.test(t) && t.split(/\s+/).length <= 10) return true;
   if (ROMAN.test(t)) return true;
@@ -115,8 +115,10 @@ const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', '
 /** Tidy a chapter title: "BOOK 1The Boy" → "Book 1: The Boy", "INTRODUCTION" → "Introduction". */
 export function prettyTitle(raw: string): string {
   // "CHAPTER I." → "CHAPTER I"
-  let t = raw.replace(/\s+/g, ' ').trim().replace(/^((?:book|chapter|part|canto|act|volume|section|stave|letter)\s+(?:\d+|[IVXLC]+|[a-z]+))\.$/i, '$1');
+  let t = raw.replace(/\s+/g, ' ').trim().replace(/^([IVXLC]+)\.$/, '$1').replace(/^((?:book|chapter|part|canto|act|volume|section|stave|letter)\s+(?:\d+|[IVXLC]+|[a-z]+))\.$/i, '$1');
   t = t.replace(/^((?:book|chapter|part|canto|act|volume|section)\s+(?:\d+|[IVXLC]+\b))\s*[:.—–-]?\s*(?=\S)/i, '$1: ');
+  // "Chapter 1: The Beginning." loses the closing full stop.
+  t = t.replace(/^((?:book|chapter|part|canto|act|volume|section|stave|letter) [^:]+: .+[^.])\.$/i, '$1');
   const letters = t.replace(/[^\p{L}]/gu, '');
   // Mostly capitals: set in title case, but keep roman numerals.
   const titlePart = t.includes(': ') ? t.split(': ') : [t];
@@ -126,10 +128,10 @@ export function prettyTitle(raw: string): string {
     return part
       .toLowerCase()
       .split(' ')
-      .map((w, i) => {
-        if (/^[ivxlc]+$/.test(w) && w.length <= 5 && i > 0) return w.toUpperCase();
+      .map((w, i, arr) => {
+        if (/^[ivxlc]+[.:]?$/.test(w) && w.length <= 6 && (i > 0 || arr.length === 1)) return w.toUpperCase();
         if (i > 0 && SMALL_WORDS.has(w)) return w;
-        return w.charAt(0).toUpperCase() + w.slice(1);
+        return (w.charAt(0).toUpperCase() + w.slice(1)).replace(/([—–-])(\p{Ll})/gu, (_, d: string, c: string) => d + c.toUpperCase());
       })
       .join(' ');
   };

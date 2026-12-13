@@ -173,3 +173,18 @@ describe('plain text chapters', () => {
     expect(JSON.stringify(b)).not.toContain('Licence');
   });
 });
+
+describe('heading titles', () => {
+  it('tidies common forms', () => {
+    const cases: [string, string][] = [
+      ['XIV', 'XIV'],
+      ['I.', 'I'],
+      ['BOOK THE FIRST—RECALLED TO LIFE', 'Book the First—Recalled to Life'],
+      ['CHAPTER 1. The Beginning.', 'Chapter 1: The Beginning'],
+      ['CHAPTER XII. Alice’s Evidence', 'Chapter XII: Alice’s Evidence'],
+    ];
+    for (const [a, b] of cases) expect(prettyTitle(a)).toBe(b);
+    expect(looksLikeHeading('CHAPTER 1. The Beginning.')).toBe(true);
+    expect(looksLikeHeading('Chapter 1. It was long. Then more.')).toBe(false);
+  });
+});
