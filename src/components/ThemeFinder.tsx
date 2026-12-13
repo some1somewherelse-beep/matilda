@@ -9,11 +9,19 @@ import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
 
 type Found = Passage & { index: number };
+type Result = { busy?: boolean; found?: Found[]; dropped?: number; error?: string; scope?: string };
+
+// The last search for each book, kept while the app is open so closing the panel doesn't lose it.
+const last = new Map<string, { theme: string; st: Result }>();
 
 /** Find passages on a theme in the chapters read so far, checked word for word against the book. */
 export function ThemeFinder({ book, tk, current, settings, onJumpTo }: { book: StoredBook; tk: Tokenized; current: number; settings: Settings; onJumpTo: (i: number) => void }) {
-  const [theme, setTheme] = useState('');
-  const [st, setSt] = useState<{ busy?: boolean; found?: Found[]; dropped?: number; error?: string; scope?: string }>({});
+  const [theme, setTheme] = useState(() => last.get(book.id)?.theme ?? '');
+  const [st, setStRaw] = useState<Result>(() => last.get(book.id)?.st ?? {});
+  const setSt = (r: Result) => {
+    setStRaw(r);
+    if (!r.busy) last.set(book.id, { theme, st: r });
+  };
   const [saved, setSaved] = useState<Set<number>>(new Set());
   const work = useAiWork(settings.aiProvider);
   const small = settings.aiProvider === 'local' || settings.aiProvider === 'ollama';
