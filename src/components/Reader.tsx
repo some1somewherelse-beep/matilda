@@ -1,3 +1,4 @@
+import { useAiWork } from '../hooks/useAiWork';
 import { define, headword, type Definition } from '../lib/define';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings, StoredBook } from '../lib/types';
@@ -12,7 +13,7 @@ import { ChapterDrawer } from './ChapterDrawer';
 import { Quiz } from './Quiz';
 import { Recap } from './Recap';
 import { Icon } from './Icon';
-import { SPEED_PRESETS } from '../lib/settings';
+import { SPEED_PRESETS, hasAi } from '../lib/settings';
 
 interface Props {
   book: StoredBook;
@@ -32,6 +33,7 @@ const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
 export function Reader(p: Props) {
   const { book, settings } = p;
+  const work = useAiWork(settings.aiProvider);
   const tk = useMemo(() => tokenize(book.chapters), [book]);
   const r = useReader(tk, settings, p.initialIndex);
   const [drawer, setDrawer] = useState(false);
@@ -363,11 +365,10 @@ export function Reader(p: Props) {
                 if (it.kind === 'finished') r.seek(0);
                 else r.play();
               }}
-              onSummarise={(c) => {
-                p.onSummarise(c);
-                setDrawer(true);
-              }}
+              onSummarise={(c) => (hasAi(settings) ? p.onSummarise(c) : p.onOpenSettings())}
               summary={it.kind === 'chapter-end' ? p.summaryFor(it.chapter) : undefined}
+              busy={it.kind === 'chapter-end' && p.summaryBusy === it.chapter ? (work ?? 'Summarising…') : null}
+              error={it.kind === 'chapter-end' && p.summaryError?.chapter === it.chapter ? p.summaryError.message : null}
               onQuiz={(c) => setQuiz(c)}
             />
           ) : (
@@ -510,6 +511,8 @@ function Interruption({
   onContinue,
   onSummarise,
   summary,
+  busy,
+  error,
   onQuiz,
 }: {
   it: NonNullable<ReturnType<typeof useReader>['interrupt']>;
@@ -517,6 +520,8 @@ function Interruption({
   onContinue: () => void;
   onSummarise: (c: number) => void;
   summary?: string;
+  busy: string | null;
+  error: string | null;
   onQuiz: (c: number) => void;
 }) {
   const stop = (e: React.PointerEvent) => e.stopPropagation();
@@ -547,12 +552,13 @@ function Interruption({
     <div className="pause-card" onPointerDown={stop} onPointerUp={stop}>
       <p className="pause-card__kicker">End of</p>
       <h2>{chapters[it.chapter]}</h2>
-      {summary ? <p className="pause-card__summary">{summary}</p> : null}
+      {summary ? <p className="pause-card__summary">{summary}</p> : busy ? <p className="pause-card__summary muted">{busy}</p> : null}
+      {error && <p className="hint hint--error">{error}</p>}
       <div className="pause-card__actions">
         <button className="btn btn--primary" onClick={onContinue} autoFocus>
           Continue to {next ?? 'next chapter'}
         </button>
-        {!summary && (
+        {!summary && !busy && (
           <button className="btn" onClick={() => onSummarise(it.chapter)}>
             Summarise this chapter
           </button>
