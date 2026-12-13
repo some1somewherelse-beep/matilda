@@ -4,7 +4,7 @@ import { themeById } from '../lib/themes';
 import { ACCEPT, FORMATS_LABEL } from '../lib/importers';
 import { loadBook } from '../lib/storage';
 import { formatDuration, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
-import { citation, download, quotesDocx, quotesMarkdown } from '../lib/export';
+import { CITE_STYLES, citeAs, download, quotesDocx, quotesMarkdown, type CiteStyle } from '../lib/export';
 import { Icon } from './Icon';
 import { Wordmark } from './Wordmark';
 import { ReadingLog } from './ReadingLog';
@@ -378,10 +378,11 @@ function OpenBook({
 function Notebook({ quotes, onRemove }: { quotes: Quote[]; onRemove: (id: string) => void }) {
   const [copied, setCopied] = useState('');
   const [book, setBook] = useState('');
+  const [style, setStyle] = useState<CiteStyle>(() => (localStorage.getItem('matilda:citeStyle') as CiteStyle) || 'full');
   if (!quotes.length) return null;
   const books = [...new Map(quotes.map((q) => [q.bookId, q.bookTitle])).entries()];
   const shown = book ? quotes.filter((q) => q.bookId === book) : quotes;
-  const cite = (q: Quote) => `“${q.text}” (${citation(q)})`;
+  const cite = (q: Quote) => citeAs(q, style);
   const copy = async (text: string, id: string) => {
     await navigator.clipboard.writeText(text);
     setCopied(id);
@@ -403,6 +404,21 @@ function Notebook({ quotes, onRemove }: { quotes: Quote[]; onRemove: (id: string
               ))}
             </select>
           )}
+          <select
+            className="field field--inline"
+            value={style}
+            aria-label="Citation style"
+            onChange={(e) => {
+              setStyle(e.target.value as CiteStyle);
+              localStorage.setItem('matilda:citeStyle', e.target.value);
+            }}
+          >
+            {CITE_STYLES.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
           <button className="link" onClick={() => copy(shown.map(cite).join('\n\n'), 'all')}>
             {copied === 'all' ? 'Copied' : 'Copy with citations'}
           </button>

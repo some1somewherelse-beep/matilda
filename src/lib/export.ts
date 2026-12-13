@@ -8,6 +8,36 @@ export function citation(q: Quote, style: 'plain' | 'md' = 'plain'): string {
   return [q.author, title, q.chapterTitle, q.page ? `p. ${q.page}` : ''].filter(Boolean).join(', ');
 }
 
+export type CiteStyle = 'full' | 'mla' | 'harvard' | 'chicago';
+export const CITE_STYLES: [CiteStyle, string][] = [
+  ['full', 'Full reference'],
+  ['mla', 'MLA'],
+  ['harvard', 'Harvard'],
+  ['chicago', 'Chicago footnote'],
+];
+
+/** The first author's surname: "Jane Austen" → "Austen", "Homer; trans. Emily Wilson" → "Homer". */
+export function surname(author?: string): string {
+  const first = (author ?? '').split(/;|\band\b|&|,/)[0].replace(/\(.*?\)/g, '').trim();
+  return first.split(/\s+/).filter(Boolean).at(-1) ?? '';
+}
+
+/** A quotation ready to paste into an essay, in the reader's citation style. */
+export function citeAs(q: Quote, style: CiteStyle): string {
+  const who = surname(q.author);
+  switch (style) {
+    case 'mla':
+      // MLA in-text: (Austen 42). Without an author, a short title stands in.
+      return `“${q.text}” (${[who || q.bookTitle, q.page].filter(Boolean).join(' ')})`;
+    case 'harvard':
+      return `“${q.text}” (${[who || q.bookTitle, q.page ? `p. ${q.page}` : ''].filter(Boolean).join(', ')})`;
+    case 'chicago':
+      return `“${q.text}”\n${[q.author, q.bookTitle, q.page].filter(Boolean).join(', ')}.`;
+    default:
+      return `“${q.text}” (${citation(q)})`;
+  }
+}
+
 function groupByBook(quotes: Quote[]): Quote[][] {
   const m = new Map<string, Quote[]>();
   // Oldest first within a book reads in book order more often than not.
