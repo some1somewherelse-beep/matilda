@@ -20,7 +20,7 @@ For essays and seminars, switch on the study page in Settings. It gives close re
 
 Chapter Three: Finding your speed
 
-Start at four hundred words a minute, which is roughly one and a half times a typical reading pace. Raise it by one step each session until you notice yourself losing the thread, then come back down a step. Dense theory and poetry are best read slower than a novel or a briefing note, and that is perfectly normal.
+Start at four hundred words a minute, which is roughly one and a half times a typical reading pace. Raise it by one step each session until you notice yourself losing the thread, then come back down a step. Dense theory and poetry are best read slower than a novel or a briefing note, and that is perfectly normal. For a starting point based on your own reading, open Settings and choose Find my speed.
 
 Every twenty minutes Matilda suggests a short rest, because people blink less when they read this way. Look across the room, blink a few times, and carry on.
 
