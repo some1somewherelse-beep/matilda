@@ -2599,3 +2599,25 @@ button.tag.is-on {
 :root[data-dark='true'] .sync-pill.is-error {
   color: #f08a8a;
 }
+
+.update-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem 0.5rem 1rem;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 999px;
+  box-shadow: 0 10px 30px -12px var(--shadow);
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+.update-bar .btn {
+  color: var(--paper);
+  border-color: color-mix(in srgb, var(--paper) 40%, transparent);
+}

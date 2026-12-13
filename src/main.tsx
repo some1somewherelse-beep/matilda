@@ -12,6 +12,11 @@ createRoot(document.getElementById('root')!).render(
 // Offline support: only in the built site, so development always shows fresh code.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
+    const hadController = !!navigator.serviceWorker.controller
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
+    // A newer version took over: let the app offer a reload.
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController) window.dispatchEvent(new Event('matilda:updated'))
+    })
   })
 }

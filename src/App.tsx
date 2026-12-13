@@ -33,6 +33,12 @@ export default function App() {
   const [summaryError, setSummaryError] = useState<{ chapter: number; message: string } | null>(null);
 
   const [notice, setNotice] = useState('');
+  const [updated, setUpdated] = useState(false);
+  useEffect(() => {
+    const on = () => setUpdated(true);
+    window.addEventListener('matilda:updated', on);
+    return () => window.removeEventListener('matilda:updated', on);
+  }, []);
   const installEvt = useRef<(Event & { prompt: () => Promise<void> }) | null>(null);
   const [canInstall, setCanInstall] = useState(false);
   useEffect(() => {
@@ -309,6 +315,18 @@ export default function App() {
           setCanInstall(false);
         }}
       />
+
+      {updated && view.kind === 'library' && (
+        <div className="update-bar" role="status">
+          <span>A new version of Matilda is ready.</span>
+          <button className="btn btn--sm" onClick={() => location.reload()}>
+            Reload
+          </button>
+          <button className="btn btn--ghost btn--sm" onClick={() => setUpdated(false)} aria-label="Later">
+            Later
+          </button>
+        </div>
+      )}
 
       {notice && (
         <div className="toast" role="status">
