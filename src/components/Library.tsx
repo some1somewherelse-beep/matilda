@@ -366,6 +366,7 @@ function Notebook({ quotes, onRemove }: { quotes: Quote[]; onRemove: (id: string
           <li key={q.id} className="quote">
             <blockquote>{q.text}</blockquote>
             <p className="quote__src">
+              {q.author ? `${q.author}, ` : ''}
               <em>{q.bookTitle}</em>, {q.chapterTitle}
               {q.page ? `, p. ${q.page}` : ''}
               {q.tags?.length ? <span className="quote__tags"> {q.tags.map((t) => <span key={t} className="tag">{t}</span>)}</span> : null}

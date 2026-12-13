@@ -102,6 +102,7 @@ export function Reader(p: Props) {
   };
 
   const saveQuote = useCallback(async () => {
+    if (pickedRef.current) return savePickedRef.current();
     // On a heading, quote the first sentence of the text after it.
     let i = r.index;
     while (i < tk.tokens.length - 1 && tk.paras[tk.tokens[i].para].heading) i++;
@@ -111,6 +112,46 @@ export function Reader(p: Props) {
     await addQuote({ id: uid(), bookId: book.id, bookTitle: book.title, author: book.author, chapterTitle: book.chapters[tk.tokens[i].chapter].title, text, createdAt: Date.now(), page: tk.tokens[a].page });
     flash('Quote saved to your notebook');
   }, [tk, r.index, book, chapter]);
+
+  // Words selected in the paused page view, as a token range.
+  const [picked, setPicked] = useState<[number, number] | null>(null);
+  useEffect(() => {
+    const onSel = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return setPicked(null);
+      const idx = (n: Node | null) => {
+        const el = (n instanceof Element ? n : n?.parentElement)?.closest('.pv__w') as HTMLElement | null;
+        return el?.closest('.pv') ? Number(el.dataset.i) : NaN;
+      };
+      const range = sel.getRangeAt(0);
+      let a = idx(range.startContainer);
+      let b = idx(range.endContainer);
+      // A selection that starts or ends between words snaps to the nearest word inside it.
+      if (Number.isNaN(a) || Number.isNaN(b)) {
+        const inside = [...document.querySelectorAll('.pv .pv__w')].filter((w) => sel.containsNode(w, true)).map((w) => Number((w as HTMLElement).dataset.i));
+        if (!inside.length) return setPicked(null);
+        a = Number.isNaN(a) ? Math.min(...inside) : a;
+        b = Number.isNaN(b) ? Math.max(...inside) : b;
+      }
+      setPicked([Math.min(a, b), Math.max(a, b)]);
+    };
+    document.addEventListener('selectionchange', onSel);
+    return () => document.removeEventListener('selectionchange', onSel);
+  }, []);
+  const savePicked = useCallback(async () => {
+    if (!picked) return;
+    const [a, b] = picked;
+    const text = tk.tokens.slice(a, b + 1).map((t) => t.text).join(' ');
+    await addQuote({ id: uid(), bookId: book.id, bookTitle: book.title, author: book.author, chapterTitle: book.chapters[tk.tokens[a].chapter].title, text, createdAt: Date.now(), page: tk.tokens[a].page });
+    window.getSelection()?.removeAllRanges();
+    setPicked(null);
+    flash('Quote saved to your notebook');
+  }, [picked, tk, book]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pickedRef = useRef(picked);
+  pickedRef.current = picked;
+  const savePickedRef = useRef(savePicked);
+  savePickedRef.current = savePicked;
 
   useEffect(() => {
     if (r.speechFailed) flash('This device couldn’t read aloud, so Matilda carries on silently.');
@@ -276,7 +317,15 @@ export function Reader(p: Props) {
               ) : (
                 <div className="sheet__paused" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
                   <PageView book={tk} index={r.index} onPick={(i) => r.seek(i)} />
-                  <p className="sheet__hint">Tap any word to start from there.</p>
+                  {picked ? (
+                    <p className="sheet__hint sheet__hint--action">
+                      <button className="btn" onClick={() => void savePicked()}>
+                        <Icon name="quote" /> Save {picked[1] - picked[0] + 1 === 1 ? 'this word' : `these ${picked[1] - picked[0] + 1} words`} as a quote
+                      </button>
+                    </p>
+                  ) : (
+                    <p className="sheet__hint">Tap any word to start from there, or select words to save them as a quote.</p>
+                  )}
                 </div>
               )}
             </>

@@ -2510,3 +2510,16 @@ button.tag.is-on {
   font-weight: 400;
   padding: 0.15rem 1.5rem 0.15rem 0;
 }
+
+/* The paused page can be selected to save quotes. */
+.sheet__paused .pv {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+.sheet__paused .pv__w {
+  cursor: pointer;
+}
+.sheet__hint--action {
+  font-style: normal;
+}

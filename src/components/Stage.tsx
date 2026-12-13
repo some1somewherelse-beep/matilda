@@ -87,7 +87,7 @@ export function PageView({
     for (let i = start; i < stop; i++) {
       const t = book.tokens[i];
       line.push(
-        <span key={i} className={`pv__w ${i === index ? 'is-here' : ''}`} onClick={() => onPick(i)}>
+        <span key={i} data-i={i} className={`pv__w ${i === index ? 'is-here' : ''}`} onClick={() => !window.getSelection()?.toString() && onPick(i)}>
           {t.text}
         </span>,
         ' ',
