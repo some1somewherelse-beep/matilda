@@ -704,6 +704,7 @@ function Flashcards({ book, quotes, onChanged }: { book: StoredBook; quotes: Quo
           {shown ? (
             <>
               <p className="qt__cite">{citation(card)}</p>
+              {card.note && <p className="quote__note">{card.note}</p>}
               <div className="fc__grades">
                 <button className="btn" onClick={() => void grade(0)}>
                   Again
