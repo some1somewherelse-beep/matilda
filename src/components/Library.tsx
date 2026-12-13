@@ -36,7 +36,18 @@ export function Library(p: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const sorted = [...p.books].sort((a, b) => (b.lastOpened ?? b.addedAt) - (a.lastOpened ?? a.addedAt));
+  const [order, setOrder] = useState<'recent' | 'title' | 'author' | 'progress'>(() => (localStorage.getItem('matilda:shelf-order') as 'recent') || 'recent');
+  const [find, setFind] = useState('');
+  useEffect(() => localStorage.setItem('matilda:shelf-order', order), [order]);
+  const pctOf = (b: BookMeta) => (p.progress[b.id]?.index ?? 0) / Math.max(1, b.wordCount);
+  const byOrder: Record<typeof order, (a: BookMeta, b: BookMeta) => number> = {
+    recent: (a, b) => (b.lastOpened ?? b.addedAt) - (a.lastOpened ?? a.addedAt),
+    title: (a, b) => a.title.replace(/^(the|a|an)\s+/i, '').localeCompare(b.title.replace(/^(the|a|an)\s+/i, '')),
+    author: (a, b) => (a.author ?? '\uffff').split(' ').pop()!.localeCompare((b.author ?? '\uffff').split(' ').pop()!),
+    progress: (a, b) => pctOf(b) - pctOf(a),
+  };
+  const q = find.trim().toLowerCase();
+  const sorted = [...p.books].filter((b) => !q || `${b.title} ${b.author ?? ''}`.toLowerCase().includes(q)).sort(byOrder[order]);
   const current = sorted.find((b) => b.id === selected) ?? sorted[0];
 
   useEffect(() => {
@@ -149,6 +160,21 @@ export function Library(p: Props) {
               </button>
             </div>
             <div className="shelf__plank" aria-hidden="true" />
+            {p.books.length > 4 && (
+              <div className="shelf__tools">
+                <input className="field field--inline" type="search" placeholder="Find a book" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a book by title or author" />
+                <label>
+                  <span className="muted">Order by</span>{' '}
+                  <select className="field field--inline" value={order} onChange={(e) => setOrder(e.target.value as typeof order)}>
+                    <option value="recent">Recently read</option>
+                    <option value="title">Title</option>
+                    <option value="author">Author</option>
+                    <option value="progress">Furthest read</option>
+                  </select>
+                </label>
+                {q && sorted.length === 0 && <span className="muted">No books match.</span>}
+              </div>
+            )}
             <div className="shelf__actions">
               <button className="link" onClick={() => fileInput.current?.click()}>
                 Add a book

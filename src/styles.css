@@ -2565,3 +2565,16 @@ button.tag.is-on {
   padding: 0.2rem 1.25rem 0.6rem;
   font-size: var(--t-1);
 }
+
+.shelf__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.2rem;
+  margin: 0.8rem 0 0.2rem;
+  font-size: 0.92rem;
+}
+.shelf__tools input {
+  width: 14rem;
+  max-width: 100%;
+}
