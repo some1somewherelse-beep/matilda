@@ -20,6 +20,7 @@ import { applyFont, fontById } from "./lib/fonts";
 import {
   addQuote,
   allProgress,
+  keepData,
   deleteBook,
   getProgress,
   getSummary,
@@ -193,6 +194,7 @@ export default function App() {
         chapters: parsed.chapters,
       };
       await saveBook(book);
+      keepData();
       return book;
     },
     [],

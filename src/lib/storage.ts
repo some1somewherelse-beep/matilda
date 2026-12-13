@@ -126,3 +126,11 @@ export async function saveQuizScore(bookId: string, chapter: number, score: numb
   await update(`quizscores:${bookId}`, (v: QuizScores | undefined) => ({ ...(v ?? {}), [chapter]: { score, total, at: Date.now() } }));
   window.dispatchEvent(new CustomEvent('matilda:quiz-scored', { detail: bookId }));
 }
+
+/**
+ * Ask the browser to keep Matilda's data even when the device runs low on space.
+ * Without this, browsers (Safari especially) may clear a site's books after a while unused.
+ */
+export function keepData() {
+  void navigator.storage?.persisted?.().then((done) => (done ? undefined : navigator.storage.persist?.())).catch(() => {});
+}
