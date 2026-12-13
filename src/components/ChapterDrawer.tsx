@@ -3,6 +3,7 @@ import type { Settings, StoredBook } from '../lib/types';
 import { formatDuration, spanMs, type Tokenized } from '../lib/rsvp';
 import { Icon } from './Icon';
 import { TrackerPanel } from './TrackerPanel';
+import type { Bookmark } from '../lib/storage';
 
 interface Props {
   open: boolean;
@@ -21,6 +22,8 @@ interface Props {
   onOpenSettings: () => void;
   onQuiz: (chapter: number) => void;
   onRecap?: () => void;
+  bookmarks: Bookmark[];
+  onRemoveBookmark: (b: Bookmark) => void;
 }
 
 export function ChapterDrawer(p: Props) {
@@ -87,6 +90,24 @@ export function ChapterDrawer(p: Props) {
               Remind me of the story so far
             </button>
           </p>
+        )}
+        {tab === 'chapters' && p.bookmarks.length > 0 && (
+          <div className="marks">
+            <h3>Bookmarks</h3>
+            <ul>
+              {p.bookmarks.map((m) => (
+                <li key={m.index}>
+                  <button className="marks__jump" onClick={() => p.onJumpTo(m.index)}>
+                    <span className="marks__ch">{p.book.chapters[p.tk.tokens[m.index]?.chapter ?? 0]?.title}</span>
+                    <span className="marks__text">{m.label}…</span>
+                  </button>
+                  <button className="btn btn--ghost btn--sm" onClick={() => p.onRemoveBookmark(m)} aria-label={`Remove bookmark: ${m.label}`}>
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         {tab === 'chapters' ? (
           <ol className="toc" ref={list}>

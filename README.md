@@ -30,6 +30,7 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 | [ ] | Previous or next chapter |
 | C | Chapters and search |
 | Q | Save the current sentence |
+| B | Bookmark this place |
 | L | Listen along on or off |
 | S | Study this passage (study page on) |
 | ? | Show shortcuts |

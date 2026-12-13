@@ -2621,3 +2621,51 @@ button.tag.is-on {
   color: var(--paper);
   border-color: color-mix(in srgb, var(--paper) 40%, transparent);
 }
+
+/* Bookmarks */
+.marks {
+  padding: 0 1.25rem 0.6rem;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 0.4rem;
+}
+.marks h3 {
+  font-size: var(--t-1);
+  font-style: italic;
+  font-weight: 400;
+  color: var(--soft);
+  margin: 0.4rem 0 0.2rem;
+}
+.marks ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.marks li {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.marks__jump {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0.35rem 0;
+  cursor: pointer;
+}
+.marks__ch {
+  font-size: 0.8rem;
+  color: var(--soft);
+}
+.marks__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.marks__jump:hover .marks__text {
+  color: var(--accent);
+}

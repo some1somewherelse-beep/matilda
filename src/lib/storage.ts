@@ -72,6 +72,23 @@ export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
+/* ---- Bookmarks ---- */
+
+export interface Bookmark {
+  index: number;
+  label: string;
+  createdAt: number;
+}
+export interface Bookmarks {
+  updatedAt: number;
+  items: Bookmark[];
+}
+export const getBookmarks = async (bookId: string): Promise<Bookmark[]> => (await get<Bookmarks>(`bookmarks:${bookId}`))?.items ?? [];
+export async function setBookmarks(bookId: string, items: Bookmark[]): Promise<void> {
+  await set(`bookmarks:${bookId}`, { updatedAt: Date.now(), items: [...items].sort((a, b) => a.index - b.index) } satisfies Bookmarks);
+  changed();
+}
+
 /* ---- Sync bookkeeping ---- */
 
 /** Deleted items, remembered so other devices delete them too. */

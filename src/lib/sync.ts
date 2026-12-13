@@ -103,6 +103,10 @@ async function localItems(): Promise<Map<string, Local>> {
   for (const k of await keys()) {
     const key = String(k);
     if (key.startsWith('summary:') || key.startsWith('ai:')) out.set(key, { stamp: 1, value: () => rawGet(key) });
+    if (key.startsWith('bookmarks:')) {
+      const v = await rawGet<{ updatedAt: number }>(key);
+      if (v) out.set(key, { stamp: v.updatedAt, value: async () => v });
+    }
   }
   for (const [key, t] of Object.entries(await listTombstones())) {
     const cur = out.get(key);
@@ -135,7 +139,7 @@ async function applyRemote(key: string, value: unknown, stamp: number): Promise<
       const q = value as Quote;
       await update<Quote[]>('quotes', (l = []) => [...l.filter((x) => x.id !== id), q].sort((a, b) => b.createdAt - a.createdAt));
     }
-  } else if (kind === 'summary' || kind === 'ai') {
+  } else if (kind === 'summary' || kind === 'ai' || kind === 'bookmarks') {
     if (!gone) await rawSet(key, value);
   }
 }

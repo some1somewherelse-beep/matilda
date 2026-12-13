@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings, StoredBook } from '../lib/types';
 import { formatDuration, sentenceEndAfter, sentenceStartBefore, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
-import { addQuote, getProgress, saveProgress, today, uid } from '../lib/storage';
+import { addQuote, getBookmarks, getProgress, saveProgress, setBookmarks, today, uid, type Bookmark } from '../lib/storage';
 import { readingPlan } from '../lib/plan';
 import type { Progress } from '../lib/types';
 import { useReader } from '../hooks/useReader';
@@ -171,6 +171,26 @@ export function Reader(p: Props) {
     return () => window.clearInterval(t);
   }, [r.playing, settings.speedTraining, settings.listen]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Bookmarks: places to come back to, kept at the start of a sentence.
+  const [marks, setMarks] = useState<Bookmark[]>([]);
+  useEffect(() => {
+    void getBookmarks(book.id).then(setMarks);
+  }, [book.id]);
+  const markAt = sentenceStartBefore(tk.tokens, r.index);
+  const marked = marks.find((m) => Math.abs(m.index - markAt) <= 2);
+  const toggleMark = useCallback(async () => {
+    const at = sentenceStartBefore(tk.tokens, r.index);
+    const has = marks.find((m) => Math.abs(m.index - at) <= 2);
+    const next = has
+      ? marks.filter((m) => m !== has)
+      : [...marks, { index: at, createdAt: Date.now(), label: tk.tokens.slice(at, at + 10).map((t) => t.text).join(' ') }];
+    setMarks(next);
+    await setBookmarks(book.id, next);
+    flash(has ? 'Bookmark removed' : 'Bookmarked');
+  }, [marks, tk, r.index, book.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggleMarkRef = useRef(toggleMark);
+  toggleMarkRef.current = toggleMark;
   const pickedRef = useRef(picked);
   pickedRef.current = picked;
   const savePickedRef = useRef(savePicked);
@@ -207,6 +227,7 @@ export function Reader(p: Props) {
       else if (k === 'ArrowDown') nudgeSpeed(-1);
       else if (k === '[') r.goChapter(chapter - 1);
       else if (k === ']') r.goChapter(chapter + 1);
+      else if (k === 'b' || k === 'B') void toggleMarkRef.current();
       else if ((k === 's' || k === 'S') && p.onStudy) {
         r.stop();
         void saveRef.current().then(() => p.onStudy!(r.index));
@@ -354,7 +375,12 @@ export function Reader(p: Props) {
                       </button>
                     </p>
                   ) : (
-                    <p className="sheet__hint">Tap any word to start from there, or select words to save them as a quote.</p>
+                    <p className="sheet__hint">
+                      Tap any word to start from there, or select words to save them as a quote.{' '}
+                      <button className="link" onClick={() => void toggleMark()}>
+                        {marked ? 'Remove bookmark' : 'Bookmark this place'}
+                      </button>
+                    </p>
                   )}
                 </div>
               )}
@@ -438,6 +464,12 @@ export function Reader(p: Props) {
         onQuiz={(c) => {
           setDrawer(false);
           setQuiz(c);
+        }}
+        bookmarks={marks}
+        onRemoveBookmark={async (m) => {
+          const next = marks.filter((x) => x !== m);
+          setMarks(next);
+          await setBookmarks(book.id, next);
         }}
         onRecap={
           r.index > 300
@@ -570,6 +602,7 @@ function Shortcuts({ onClose }: { onClose: () => void }) {
     ['[ ]', 'Previous or next chapter'],
     ['C', 'Chapters and search'],
     ['Q', 'Save the current sentence as a quote'],
+    ['B', 'Bookmark this place, or remove the bookmark'],
     ['L', 'Listen along on or off'],
     ['S', 'Study this passage (when the study page is on)'],
     ['Esc', 'Pause, close, or go back'],
