@@ -29,7 +29,7 @@ interface Props {
   onOpenSettings: () => void;
   onStudy?: (id: string) => void;
   onDismissError: () => void;
-  syncStatus?: { busy: boolean; lastSynced: number | null; error: string } | null;
+  syncStatus?: { busy: boolean; lastSynced: number | null; error: string; online: boolean } | null;
 }
 
 export function Library(p: Props) {
@@ -80,7 +80,9 @@ export function Library(p: Props) {
         <nav className="library__nav">
           {p.syncStatus && (
             <button className={`sync-pill ${p.syncStatus.error ? 'is-error' : ''}`} onClick={p.onOpenSettings} title={p.syncStatus.error || 'Sync settings'}>
-              {p.syncStatus.error
+              {!p.syncStatus.online
+                ? 'Offline'
+                : p.syncStatus.error
                 ? 'Sync problem'
                 : p.syncStatus.busy
                   ? 'Syncing…'

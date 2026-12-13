@@ -11,6 +11,7 @@ export interface SyncState {
   lastSynced: number | null;
   error: string;
   linkSentTo: string;
+  online: boolean;
   sendLink: (email: string) => Promise<void>;
   syncNow: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -27,6 +28,16 @@ export function useSync(settings: Settings, afterPull: () => void): SyncState {
   const [lastSynced, setLastSynced] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [linkSentTo, setLinkSentTo] = useState('');
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(navigator.onLine);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', on);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', on);
+    };
+  }, []);
   const afterPullRef = useRef(afterPull);
   afterPullRef.current = afterPull;
 
@@ -58,6 +69,8 @@ export function useSync(settings: Settings, afterPull: () => void): SyncState {
 
   const syncNow = useCallback(async () => {
     if (!sb || !email) return;
+    // Offline is normal for an app that reads offline: wait for the connection.
+    if (!navigator.onLine) return setError('');
     setBusy(true);
     try {
       const { syncNow } = await import('../lib/sync');
@@ -103,6 +116,7 @@ export function useSync(settings: Settings, afterPull: () => void): SyncState {
     lastSynced,
     error,
     linkSentTo,
+    online,
     sendLink: async (to: string) => {
       if (!sb) return;
       setError('');
