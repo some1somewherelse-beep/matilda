@@ -11,6 +11,8 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
       'Project Gutenberg text files split into chapters, with the licence text removed.',
       'Reading pauses when you switch away from the tab.',
       'Your reading log shows words read and average speed.',
+      'The chapter list remembers your last quiz score for each chapter.',
+      'Tidier chapter titles from Project Gutenberg text, HTML and EPUB files.',
     ],
   },
   {
