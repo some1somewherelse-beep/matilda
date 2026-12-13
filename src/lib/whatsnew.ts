@@ -1,0 +1,20 @@
+/** Recent additions, newest first, shown at the foot of Settings. */
+export const WHATS_NEW: { date: string; items: string[] }[] = [
+  {
+    date: '13 December',
+    items: [
+      'Free AI by default: Gemini with a free key, an open-source model on your device, Ollama, or Claude.',
+      'Select a word on the paused page (or press D) to look it up, and ask AI what it means in that sentence.',
+      'Summarise every chapter you’ve read in one go, redo a summary, and export summaries as revision notes.',
+      'Find my speed: a one-minute reading test that suggests where to start.',
+      'Copy quotes in MLA, Harvard or Chicago style from the notebook.',
+      'Project Gutenberg text files split into chapters, with the licence text removed.',
+      'Reading pauses when you switch away from the tab.',
+      'Your reading log shows words read and average speed.',
+    ],
+  },
+  {
+    date: 'Earlier',
+    items: ['Sync across devices, bookmarks, speed training, reading plans, listen along, the study page, and offline reading as an installed app.'],
+  },
+];

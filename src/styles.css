@@ -2803,3 +2803,34 @@ button.tag.is-on {
 .toc__recap .link + .link {
   margin-left: 0.6rem;
 }
+
+.whatsnew summary {
+  cursor: pointer;
+  list-style: none;
+}
+.whatsnew summary::-webkit-details-marker {
+  display: none;
+}
+.whatsnew summary h3 {
+  display: inline;
+}
+.whatsnew summary::after {
+  content: ' +';
+  color: var(--soft);
+}
+.whatsnew[open] summary::after {
+  content: ' −';
+}
+.whatsnew__date {
+  margin: 0.8rem 0 0.2rem;
+  font-style: italic;
+  color: var(--soft);
+}
+.whatsnew ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  line-height: 1.5;
+}
+.whatsnew li {
+  margin-bottom: 0.3rem;
+}

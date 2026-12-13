@@ -1,3 +1,4 @@
+import { WHATS_NEW } from '../lib/whatsnew';
 import { SpeedTest } from './SpeedTest';
 import { useEffect, useRef, useState } from 'react';
 import type { SyncState } from '../hooks/useSync';
@@ -318,6 +319,24 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
               )}
             </section>
           )}
+
+          <section>
+            <details className="whatsnew">
+              <summary>
+                <h3>What’s new</h3>
+              </summary>
+              {WHATS_NEW.map((g) => (
+                <div key={g.date}>
+                  <p className="whatsnew__date">{g.date}</p>
+                  <ul>
+                    {g.items.map((it) => (
+                      <li key={it}>{it}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </details>
+          </section>
         </div>
       </aside>
     </>
