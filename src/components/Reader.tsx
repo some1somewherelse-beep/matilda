@@ -413,7 +413,6 @@ export function Reader(p: Props) {
                     <Recap book={book} tk={tk} index={r.index} settings={settings} summaryFor={p.summaryFor} onClose={() => setRecap(false)} onOpenSettings={p.onOpenSettings} />
                   )}
                   <PageView book={tk} index={r.index} end={end} onPick={(i) => r.seek(i)} />
-                  {lookup && <DefineCard word={lookup.word} sentence={lookup.sentence} book={book} settings={settings} onClose={() => setLookup(null)} />}
                   {picked ? (
                     <p className="sheet__hint sheet__hint--action">
                       <button className="btn" onClick={() => void savePicked()}>
@@ -441,6 +440,7 @@ export function Reader(p: Props) {
                       </button>
                     </p>
                   )}
+                  {lookup && <DefineCard word={lookup.word} sentence={lookup.sentence} book={book} settings={settings} onClose={() => setLookup(null)} />}
                 </div>
               )}
             </>
