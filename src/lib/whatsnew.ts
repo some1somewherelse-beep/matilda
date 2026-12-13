@@ -13,6 +13,7 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
       'Your reading log shows words read and average speed.',
       'The chapter list remembers your last quiz score for each chapter.',
       'Add your own note to any saved quote; notes go into Word and Markdown exports.',
+      'Type a page number (like p. 102) in chapter search to jump to that printed page.',
       'Tidier chapter titles from Project Gutenberg text, HTML and EPUB files.',
     ],
   },

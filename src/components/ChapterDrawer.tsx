@@ -61,6 +61,16 @@ export function ChapterDrawer(p: Props) {
     }
   }, [p.open, tab]);
 
+  // "p. 102", "page 102" or just "102": the printed page, when the book has page numbers.
+  const pageHit = useMemo(() => {
+    const m = q.trim().match(/^(?:p\.?|pg\.?|page)?\s*(\d{1,4}|[ivxlc]{1,7})$/i);
+    if (!m) return null;
+    const label = m[1].toLowerCase();
+    const i = p.tk.tokens.findIndex((t) => t.page?.toLowerCase() === label);
+    return i >= 0 ? { label: m[1], index: i } : { label: m[1], index: -1 };
+  }, [q, p.tk]);
+  const hasPages = useMemo(() => p.tk.tokens.some((t) => t.page), [p.tk]);
+
   const results = useMemo(() => {
     const term = q.trim().toLowerCase();
     if (term.length < 3) return [];
@@ -203,12 +213,23 @@ export function ChapterDrawer(p: Props) {
             <input
               type="search"
               className="field"
-              placeholder="A word or phrase, at least three letters"
+              placeholder={hasPages ? "A word, a phrase, or a page number" : "A word or phrase, at least three letters"}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               autoFocus
             />
-            {q.trim().length >= 3 && results.length === 0 && <p className="muted">No matches in this book.</p>}
+            {pageHit && hasPages && (
+              <p className="search__page">
+                {pageHit.index >= 0 ? (
+                  <button className="btn btn--sm" onClick={() => p.onJumpTo(pageHit.index)}>
+                    Go to page {pageHit.label}
+                  </button>
+                ) : (
+                  <span className="muted">This edition has no page {pageHit.label}.</span>
+                )}
+              </p>
+            )}
+            {q.trim().length >= 3 && results.length === 0 && !pageHit && <p className="muted">No matches in this book.</p>}
             <ul className="search__results">
               {results.map((r) => (
                 <li key={r.para}>
