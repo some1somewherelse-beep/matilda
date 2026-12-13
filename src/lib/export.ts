@@ -155,3 +155,29 @@ export async function restoreBackup(file: File): Promise<{ books: number; quotes
   await set('quotes', [...newQuotes, ...quotes].sort((a, b) => b.createdAt - a.createdAt));
   return { books: added, quotes: newQuotes.length, settings: data.settings ?? {} };
 }
+
+/** Chapter summaries as revision notes, in book order. */
+export function summariesMarkdown(book: { title: string; author?: string; chapters: { title: string }[] }, summaryFor: (c: number) => string | undefined): string {
+  const out = [`# ${book.title}${book.author ? `, ${book.author}` : ''}: chapter summaries`, ''];
+  book.chapters.forEach((c, i) => {
+    const s = summaryFor(i);
+    if (s) out.push(`## ${c.title}`, '', s, '');
+  });
+  out.push('_Written by AI from the text. Check anything you quote or rely on._', '');
+  return out.join('\n');
+}
+
+export async function summariesDocx(book: { title: string; author?: string; chapters: { title: string }[] }, summaryFor: (c: number) => string | undefined): Promise<Blob> {
+  const { Document, Packer, Paragraph, TextRun, HeadingLevel } = await import('docx');
+  const children = [
+    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: book.title, italics: true }), new TextRun(book.author ? `, ${book.author}` : '')] }),
+    new Paragraph({ children: [new TextRun({ text: 'Chapter summaries', size: 28 })] }),
+  ];
+  book.chapters.forEach((c, i) => {
+    const s = summaryFor(i);
+    if (s) children.push(new Paragraph({ text: c.title, heading: HeadingLevel.HEADING_2 }), new Paragraph({ spacing: { after: 200 }, children: [new TextRun(s)] }));
+  });
+  children.push(new Paragraph({ children: [new TextRun({ text: 'Written by AI from the text. Check anything you quote or rely on.', italics: true, size: 18, color: '777777' })] }));
+  const doc = new Document({ styles: { default: { document: { run: { font: 'Calisto MT', size: 24 } } } }, sections: [{ children }] });
+  return Packer.toBlob(doc);
+}

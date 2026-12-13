@@ -6,6 +6,9 @@ import { formatDuration, spanMs, type Tokenized } from '../lib/rsvp';
 import { Icon } from './Icon';
 import { TrackerPanel } from './TrackerPanel';
 import { firstRealChapter } from '../lib/study';
+import { download, summariesDocx, summariesMarkdown } from '../lib/export';
+
+const fileBase = (t: string) => t.replace(/[^\w ]+/g, '').trim() || 'Book';
 import type { Bookmark } from '../lib/storage';
 
 interface Props {
@@ -113,6 +116,17 @@ export function ChapterDrawer(p: Props) {
                 Summarise the {missing.length} chapters you’ve read so far
               </button>
             )}
+          </p>
+        )}
+        {tab === 'chapters' && p.book.chapters.some((_, i) => p.summaryFor(i)) && (
+          <p className="toc__recap">
+            Summaries as revision notes:{' '}
+            <button className="link" onClick={async () => download(await summariesDocx(p.book, p.summaryFor), `${fileBase(p.book.title)} summaries.docx`)}>
+              Word
+            </button>{' '}
+            <button className="link" onClick={() => download(new Blob([summariesMarkdown(p.book, p.summaryFor)], { type: 'text/markdown' }), `${fileBase(p.book.title)} summaries.md`)}>
+              Markdown
+            </button>
           </p>
         )}
         {tab === 'chapters' && p.bookmarks.length > 0 && (
