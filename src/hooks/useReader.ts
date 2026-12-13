@@ -24,7 +24,7 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
   const active = useRef(false);
   const speech = useRef<{ utter: SpeechSynthesisUtterance; tick?: number } | null>(null);
 
-  const chunkEnd = useCallback((i: number) => frameEnd(tokens, i, s.current.chunk), [tokens]);
+  const chunkEnd = useCallback((i: number) => frameEnd(tokens, i, s.current.chunk, (p) => !!book.paras[p]?.heading), [tokens, book.paras]);
 
   const stopSpeech = useCallback(() => {
     const sp = speech.current;

@@ -188,3 +188,12 @@ describe('heading titles', () => {
     expect(looksLikeHeading('Chapter 1. It was long. Then more.')).toBe(false);
   });
 });
+
+describe('heading frames', () => {
+  it('shows a short heading whole', () => {
+    const tk = tokenize([{ title: 'B1', paras: [{ text: 'BOOK 1', heading: true }, { text: 'Tell me about a complicated man.' }] }]);
+    const isH = (p: number) => !!tk.paras[p]?.heading;
+    expect(frameEnd(tk.tokens, 0, 1, isH)).toBe(2);
+    expect(frameEnd(tk.tokens, 2, 1, isH)).toBe(3);
+  });
+});

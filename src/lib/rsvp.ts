@@ -89,7 +89,15 @@ export function weight(t: Token, pauseStrength: number): number {
 }
 
 /** Group up to `chunk` words into one flash, never across a pause. */
-export function frameEnd(tokens: Token[], start: number, chunk: number): number {
+export function frameEnd(tokens: Token[], start: number, chunk: number, isHeading?: (para: number) => boolean): number {
+  // A short heading ("BOOK 1", "Chapter IV") shows whole, so it reads as a title rather than stray words.
+  const para = tokens[start]?.para;
+  if (isHeading?.(para) && (start === 0 || tokens[start - 1].para !== para)) {
+    let e = start;
+    while (e < tokens.length && tokens[e].para === para) e++;
+    const len = tokens.slice(start, e).reduce((a, t) => a + t.text.length + 1, 0);
+    if (e - start > 1 && e - start <= 4 && len <= 24) return e;
+  }
   let end = start + 1;
   while (end - start < chunk && end < tokens.length) {
     const prev = tokens[end - 1];
