@@ -56,4 +56,6 @@ npm run build    # static site in dist/
 
 Built with Vite, React and TypeScript. PDF parsing uses pdf.js, EPUB and OpenDocument use JSZip, Word files use mammoth, summaries call Gemini's REST API, WebLLM, Ollama or the Anthropic TypeScript SDK, and definitions come from the free Dictionary API. The build is a static site, so it can be hosted free on GitHub Pages, Netlify, Vercel or Cloudflare Pages.
 
+Android and iOS apps are built from the same code with Capacitor: see [mobile/README.md](mobile/README.md).
+
 See [docs/RESEARCH.md](docs/RESEARCH.md) for the research behind the reading engine.

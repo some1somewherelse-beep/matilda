@@ -1,0 +1,30 @@
+{
+  "name": "matilda-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Android and iOS apps for Matilda, built from the same web code with Capacitor.",
+  "type": "module",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "sync": "npm run build:web && cap sync",
+    "android": "npm run sync && cap open android",
+    "ios": "npm run sync && cap open ios",
+    "apk": "npm run sync && cd android && ./gradlew assembleDebug",
+    "assets": "capacitor-assets generate --iconBackgroundColor '#1E3A2F' --splashBackgroundColor '#D9DDD0' --splashBackgroundColorDark '#15201B'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

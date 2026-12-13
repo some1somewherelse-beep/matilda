@@ -3,6 +3,7 @@ import { keys } from 'idb-keyval';
 import type { BookMeta, Progress, Quote, Settings, StoredBook } from './types';
 import { forgetTombstone, listBooks, listQuotes, listTombstones, loadBook, rawGet, rawSet, saveBook, saveProgress, allProgress } from './storage';
 import { del, update } from 'idb-keyval';
+import { authRedirect } from './native';
 
 /**
  * Sync through a Supabase table `matilda_items (user_id, key, value jsonb, updated_at)`
@@ -39,7 +40,7 @@ export function getClient(s: Pick<Settings, 'syncUrl' | 'syncKey'>): SupabaseCli
 }
 
 export async function sendLink(sb: SupabaseClient, email: string) {
-  const redirect = location.origin + location.pathname;
+  const redirect = authRedirect();
   const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirect, shouldCreateUser: true } });
   if (error) throw new Error(friendly(error.message));
 }
