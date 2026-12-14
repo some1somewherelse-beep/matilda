@@ -102,7 +102,8 @@ export function PageView({
     let size = `${box.clientWidth}x${box.clientHeight}`;
     const ro = new ResizeObserver(() => {
       const now = `${box.clientWidth}x${box.clientHeight}`;
-      if (now !== size) centre();
+      // An open note grows the box: leave the reader where the note is.
+      if (now !== size && !box.querySelector('.note-card')) centre();
       size = now;
     });
     ro.observe(box);

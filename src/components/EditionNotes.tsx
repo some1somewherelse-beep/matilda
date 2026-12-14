@@ -36,7 +36,7 @@ export function NoteCard({ note, onClose }: { note: ParaNote; onClose: () => voi
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    box.current?.scrollIntoView?.({ block: 'nearest' });
+    const frame = requestAnimationFrame(() => showWhole(box.current));
     // Esc closes the note rather than leaving the book.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -45,7 +45,10 @@ export function NoteCard({ note, onClose }: { note: ParaNote; onClose: () => voi
       close.current();
     };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', onKey, true);
+    };
   }, []);
   return (
     <aside className="define note-card" aria-label={`Note ${note.label}`} aria-live="polite" ref={box} onKeyDown={keepKeys}>
@@ -58,6 +61,17 @@ export function NoteCard({ note, onClose }: { note: ParaNote; onClose: () => voi
       <p className="note-card__text">{note.text}</p>
     </aside>
   );
+}
+
+/** Scroll the paused page just enough to show the whole card, clear of the faded edges, but never past its top. */
+function showWhole(card: HTMLElement | null) {
+  const box = card?.closest('.sheet__paused');
+  if (!card || !box) return;
+  const c = card.getBoundingClientRect();
+  const b = box.getBoundingClientRect();
+  const edge = 24;
+  const down = Math.min(c.bottom + edge - b.bottom, c.top - edge - b.top);
+  if (down > 0) box.scrollTop += down;
 }
 
 /** Search results from the edition's notes, for the drawer's search tab. */
