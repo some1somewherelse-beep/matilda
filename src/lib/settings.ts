@@ -41,6 +41,8 @@ export const DEFAULT_SETTINGS: Settings = {
   followContrast: true,
   quickTags: ['Action', 'Decision', 'Risk', 'Question'],
   sittingMinutes: 10,
+  goalDays: 0,
+  goalMinutes: 10,
 };
 
 const KEY = 'matilda:settings';
@@ -63,9 +65,24 @@ export function saveSettings(s: Settings) {
 export const SPEED_PRESETS = [200, 400, 600, 800, 1000];
 
 export const LOCAL_MODELS = [
-  { id: 'Qwen3.5-4B-q4f16_1-MLC', name: 'Qwen 3.5 4B', size: 'about 2.5 GB download', note: 'Recommended: the most careful summaries that fit most laptops (needs about 4 GB of graphics memory)' },
-  { id: 'Qwen3.5-2B-q4f16_1-MLC', name: 'Qwen 3.5 2B', size: 'about 1.3 GB download', note: 'Lighter, for phones and older laptops; less reliable on hard texts' },
-  { id: 'Qwen3.5-9B-q4f16_1-MLC', name: 'Qwen 3.5 9B', size: 'about 5 GB download', note: 'Most accurate in the browser; needs a strong graphics card (about 7 GB)' },
+  {
+    id: 'Qwen3.5-4B-q4f16_1-MLC',
+    name: 'Qwen 3.5 4B',
+    size: 'about 2.5 GB download',
+    note: 'Recommended: the most careful summaries that fit most laptops (needs about 4 GB of graphics memory)',
+  },
+  {
+    id: 'Qwen3.5-2B-q4f16_1-MLC',
+    name: 'Qwen 3.5 2B',
+    size: 'about 1.3 GB download',
+    note: 'Lighter, for phones and older laptops; less reliable on hard texts',
+  },
+  {
+    id: 'Qwen3.5-9B-q4f16_1-MLC',
+    name: 'Qwen 3.5 9B',
+    size: 'about 5 GB download',
+    note: 'Most accurate in the browser; needs a strong graphics card (about 7 GB)',
+  },
 ];
 
 export const GEMINI_MODELS = [

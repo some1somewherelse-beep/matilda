@@ -273,3 +273,75 @@ export function trendCaption(change: WeeklyTrend['change']): string {
   if (change.direction === 'steady') return `Your average speed has held steady at about ${change.to} words a minute.`;
   return `Your average speed ${change.direction} from ${change.from} to ${change.to} words a minute.`;
 }
+
+/* ---- A weekly goal: a number of days a week with at least so many minutes ---- */
+
+export interface GoalDay {
+  date: string;
+  minutes: number;
+  /** Read for at least the goal's minutes. */
+  met: boolean;
+  today: boolean;
+  future: boolean;
+}
+
+export interface WeeklyGoal {
+  /** This week, Monday to Sunday. */
+  days: GoalDay[];
+  /** Days met so far this week. */
+  met: number;
+  target: number;
+  minutes: number;
+  /** This week has met the goal. */
+  done: boolean;
+  /** Weeks in a row that met the goal, counting this week once it's met. */
+  weeksInRow: number;
+  /** Last week fell short, after earlier reading: this week is a fresh start. */
+  freshStart: boolean;
+}
+
+/** How this week (Monday to Sunday) is going against a goal of `days` days with at least `minutes` minutes. Null when the goal is off. */
+export function weeklyGoal(
+  progressRows: Record<string, Progress | undefined> | (Progress | undefined)[],
+  goal: { days: number; minutes: number },
+  now = new Date(),
+): WeeklyGoal | null {
+  if (!(goal.days > 0)) return null;
+  const target = Math.min(7, Math.round(goal.days));
+  const need = Math.max(1, goal.minutes);
+  const secs: Record<string, number> = {};
+  for (const p of Object.values(progressRows)) for (const [d, s] of Object.entries(p?.daily ?? {})) secs[d] = (secs[d] ?? 0) + s;
+  const mins = (d: string) => Math.floor((secs[d] ?? 0) / 60);
+  const first = Object.keys(secs)
+    .filter((d) => secs[d] > 0)
+    .sort()[0];
+  const todayKey = today(now);
+  const mondayOf = (weeksBack: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) - 7 * weeksBack);
+  const weekDays = (weeksBack: number) => {
+    const m = mondayOf(weeksBack);
+    return Array.from({ length: 7 }, (_, i) => today(new Date(m.getFullYear(), m.getMonth(), m.getDate() + i)));
+  };
+  const metIn = (dates: string[]) => dates.filter((d) => mins(d) >= need).length;
+  const days = weekDays(0).map((date) => ({ date, minutes: mins(date), met: mins(date) >= need, today: date === todayKey, future: date > todayKey }));
+  const met = days.filter((d) => d.met).length;
+  const done = met >= target;
+  // Past weeks count back until one fell short; the log keeps about 400 days.
+  let past = 0;
+  for (let w = 1; w <= 60 && first && weekDays(w)[6] >= first; w++) {
+    if (metIn(weekDays(w)) < target) break;
+    past++;
+  }
+  const lastWeek = weekDays(1);
+  const freshStart = !done && !!first && first <= lastWeek[6] && metIn(lastWeek) < target;
+  return { days, met, target, minutes: need, done, weeksInRow: past + (done ? 1 : 0), freshStart };
+}
+
+/** Reading days for calendar reminders: spread through the week for a goal of `n` days. */
+export function goalWeekdays(n: number): ('MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA' | 'SU')[] {
+  if (n >= 6) return ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+  if (n === 5) return ['MO', 'TU', 'WE', 'TH', 'FR'];
+  if (n === 4) return ['MO', 'TU', 'TH', 'SA'];
+  if (n === 3) return ['MO', 'WE', 'FR'];
+  if (n === 2) return ['TU', 'SA'];
+  return ['SU'];
+}

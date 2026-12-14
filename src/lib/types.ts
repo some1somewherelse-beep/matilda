@@ -175,4 +175,8 @@ export interface Settings {
   quickTags: string[];
   /** Last chosen length of a timed sitting, in minutes. */
   sittingMinutes: number;
+  /** Weekly goal: days a week to read (0 = off, 7 = every day). */
+  goalDays: number;
+  /** Weekly goal: minutes that make a day count. */
+  goalMinutes: number;
 }
