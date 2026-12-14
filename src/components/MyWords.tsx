@@ -162,7 +162,9 @@ export function MyWords({
   const [said, setSaid] = useState('');
   const [reviewing, setReviewing] = useState(!!startReview);
   const card = useRef<HTMLDivElement>(null);
-  useDialog(card, true, startReview ? '.review__show' : 'input[type=search]');
+  // On a touch screen the keyboard stays down until the reader chooses to search.
+  const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+  useDialog(card, true, startReview ? '.review__show' : coarse ? '.words__close' : 'input[type=search]');
   useBackLayer('words', onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
