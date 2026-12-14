@@ -379,6 +379,7 @@ export default function App() {
               });
           }}
           onQuotesChanged={async () => setQuotes(await listQuotes())}
+          onProgressChanged={() => void refresh()}
           onOpenSettings={() => setSettingsOpen(true)}
           onStudy={settings.studyMode ? (id) => void openStudy(id) : undefined}
           onDismissError={() => setError('')}

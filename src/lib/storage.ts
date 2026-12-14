@@ -25,12 +25,27 @@ export async function touchBook(id: string): Promise<void> {
 export async function renameBook(id: string, title: string, author?: string): Promise<void> {
   changedSoon();
   await update<BookMeta[]>(LIB, (list = []) => list.map((b) => (b.id === id ? { ...b, title, author, updatedAt: Date.now() } : b)));
+  // Saved quotes keep their own copy of the title and author for citations, so correct those too.
+  const now = Date.now();
+  await update<Quote[]>('quotes', (l = []) =>
+    l.map((q) => (q.bookId === id && (q.bookTitle !== title || q.author !== author) ? { ...q, bookTitle: title, author, updatedAt: now } : q)),
+  );
 }
 
 export async function deleteBook(id: string): Promise<void> {
   await update<BookMeta[]>(LIB, (list = []) => list.filter((b) => b.id !== id));
   await Promise.all([del(`book:${id}`), del(`progress:${id}`)]);
   await tombstone(`book:${id}`);
+}
+
+/** Mark a book finished (at a time) or not finished. */
+export async function setFinished(id: string, finishedAt?: number): Promise<void> {
+  const prev = await getProgress(id);
+  const base: Progress = prev ?? { index: 0, updatedAt: 0, wordsRead: 0, secondsRead: 0 };
+  const { finishedAt: _old, ...rest } = base;
+  void _old;
+  await saveProgress(id, { ...rest, ...(finishedAt ? { finishedAt } : {}), updatedAt: Date.now() });
+  changed();
 }
 
 export const getProgress = async (id: string): Promise<Progress | undefined> => get<Progress>(`progress:${id}`);
@@ -87,6 +102,26 @@ export const getBookmarks = async (bookId: string): Promise<Bookmark[]> => (awai
 export async function setBookmarks(bookId: string, items: Bookmark[]): Promise<void> {
   await set(`bookmarks:${bookId}`, { updatedAt: Date.now(), items: [...items].sort((a, b) => a.index - b.index) } satisfies Bookmarks);
   changed();
+}
+
+/* ---- Chapter journal: the reader's own thoughts on each chapter ---- */
+
+export interface Journal {
+  updatedAt: number;
+  entries: Record<number, string>;
+}
+export const getJournal = async (bookId: string): Promise<Journal> => (await get<Journal>(`journal:${bookId}`)) ?? { updatedAt: 0, entries: {} };
+export async function saveJournal(bookId: string, chapter: number, text: string): Promise<Journal> {
+  let out: Journal = { updatedAt: 0, entries: {} };
+  await update<Journal>(`journal:${bookId}`, (j) => {
+    const entries = { ...(j?.entries ?? {}) };
+    if (text.trim()) entries[chapter] = text;
+    else delete entries[chapter];
+    out = { updatedAt: Date.now(), entries };
+    return out;
+  });
+  changedSoon();
+  return out;
 }
 
 /* ---- Sync bookkeeping ---- */
