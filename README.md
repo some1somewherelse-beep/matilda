@@ -28,6 +28,7 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 - **Pacing.** Rare words get a little longer, and an optional blink gap between sentences.
 - **Words and exams.** A list of every word you look up with flashcard review and Anki export, and exam countdowns with a revision timetable.
 - **Timeline of events.** Your own events and AI-built ones, each tied to the text, spoiler-free up to your place.
+- **Character profiles.** First appearance, mentions by chapter, who they appear with, your notes and quotes, and an optional AI profile with every point quoted from the book.
 - **Email threads.** Pasted threads and .eml files are tidied into one section per message, oldest first.
 - **Find my speed.** A one-minute reading test with three questions suggests a starting speed.
 - **Reading plan.** Set a finish date and Matilda gives you a daily target in minutes at your speed, with today's progress on the page.
