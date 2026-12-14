@@ -8,6 +8,7 @@ const FILTERS: { id: 'all' | FigureKind; label: string }[] = [
   { id: 'money', label: 'Money' },
   { id: 'percent', label: 'Percentages' },
   { id: 'date', label: 'Dates' },
+  { id: 'quantity', label: 'Counts' },
 ];
 const NAMES: Record<FigureKind, [string, string]> = {
   money: ['sum of money', 'sums of money'],

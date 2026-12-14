@@ -60,6 +60,30 @@ describe('finding figures', () => {
     expect(texts('The plan for the financial year 2025/26 and page 12 March 2026.')).toEqual(['2025/26', '12 March 2026']);
   });
 
+  it('keeps the minus sign and reads accounting brackets as money', () => {
+    expect(kinds('Costs fell by −2.1% and margins by -0.5 per cent, from −2 to −1%.')).toEqual(['percent:−2.1%', 'percent:-0.5 per cent', 'percent:−2 to −1%']);
+    expect(kinds('The deficit narrowed to £(2.3)m, after −£1.5m, $-3bn and GBP (4)m.')).toEqual([
+      'money:£(2.3)m',
+      'money:−£1.5m',
+      'money:$-3bn',
+      'money:GBP (4)m',
+    ]);
+    expect(kinds('Net change: −40 staff.')).toEqual(['quantity:−40 staff']);
+    // A hyphen after a word or number is not a minus sign.
+    expect(texts('A 3-5% rise on pre-5% levels, 2025-26 and Covid-19 patients.')).toEqual(['3-5%', '5%', '19 patients']);
+    expect(texts('Costs of £3m-£5m.')).toEqual(['£3m', '£5m']);
+  });
+
+  it('reads “7 in 10 customers” and “from 1,180 to 1,240” whole', () => {
+    expect(kinds('Some 7 in 10 customers paid on time, 1 out of 4 staff left and 3 in 5 said yes.')).toEqual([
+      'quantity:7 in 10 customers',
+      'quantity:1 out of 4 staff',
+      'quantity:3 in 5',
+    ]);
+    expect(kinds('Staff numbers rose from 1,180 to 1,240, and from 3 to 5 days.')).toEqual(['quantity:1,180 to 1,240', 'quantity:3 to 5 days']);
+    expect(kinds('From 2019 to 2023 we met from 2 to 3 June, then 1 in 2026, and scored 15 in 10 minutes.')).toEqual(['date:3 June', 'quantity:10 minutes']);
+  });
+
   it('prefers the longer figure when two overlap', () => {
     expect(kinds('£1.5m customers')).toEqual(['money:£1.5m']);
     expect(kinds('on 3 May 2026')).toEqual(['date:3 May 2026']);
@@ -112,5 +136,19 @@ describe('figures in a book', () => {
     expect(rows[0]).toBe('Section\tPage\tFigure\tSentence');
     expect(rows[1]).toBe('Summary\t2\t£4.2m\tRevenue was £4.2m in Q3 2026.');
     expect(rows[4]).toBe('Costs\t7\t£1.1m\tStaff costs fell 5% to £1.1m.');
+  });
+
+  it('quotes cells with double quotes, and copies a minus sign a spreadsheet can read', () => {
+    const t = figuresTable(
+      [
+        { kind: 'money', text: '£1.25 million', chapter: 0, index: 0, before: '"We expect a strong year," said the director of ', after: '.' },
+        { kind: 'percent', text: '−2.1%', chapter: 0, index: 0, page: '3', before: 'Costs fell by ', after: ' in "real" terms.' },
+      ],
+      () => 'The "Q3" review',
+    );
+    expect(t.trim().split('\n').slice(1)).toEqual([
+      '"The ""Q3"" review"\t\t£1.25 million\t"""We expect a strong year,"" said the director of £1.25 million."',
+      '"The ""Q3"" review"\t3\t-2.1%\t"Costs fell by −2.1% in ""real"" terms."',
+    ]);
   });
 });
