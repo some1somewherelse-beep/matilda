@@ -273,7 +273,9 @@ function OpenBook({
   // Same estimate as the reader: words left with their natural pauses.
   const tk = useMemo(() => (book ? tokenize(book.chapters) : null), [book]);
   const prefix = useMemo(() => (tk ? weightPrefix(tk.tokens, settings.pauseStrength) : null), [tk, settings.pauseStrength]);
-  const leftMs = tk && prefix ? spanMs(prefix, idx, tk.tokens.length, settings.wpm) : ((meta.wordCount - idx) / settings.wpm) * 60000 * 1.18;
+  // A book that remembers its own speed is timed at that speed.
+  const wpm = (settings.bookSpeed && progress?.wpm) || settings.wpm;
+  const leftMs = tk && prefix ? spanMs(prefix, idx, tk.tokens.length, wpm) : ((meta.wordCount - idx) / wpm) * 60000 * 1.18;
   const currentChapter = tk ? Math.max(0, tk.chapterStart.filter((s) => s <= idx).length - 1) : 0;
 
   return (
@@ -315,7 +317,7 @@ function OpenBook({
                 <dd>{pct}%</dd>
               </div>
               <div>
-                <dt>Left at {settings.wpm} wpm</dt>
+                <dt>Left at {wpm} wpm</dt>
                 <dd>{formatDuration(leftMs)}</dd>
               </div>
               <div>
@@ -336,7 +338,7 @@ function OpenBook({
                 </button>
               )}
             </div>
-            <PlanBlock meta={meta} progress={progress} wpm={settings.wpm} onSet={(d) => onSetDeadline(meta.id, d)} />
+            <PlanBlock meta={meta} progress={progress} wpm={wpm} onSet={(d) => onSetDeadline(meta.id, d)} />
             <div className="spread__minor">
               <button className="link" onClick={() => setEditing(true)}>
                 Edit title

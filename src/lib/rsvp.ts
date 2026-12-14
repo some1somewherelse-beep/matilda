@@ -13,7 +13,16 @@ export interface Tokenized {
 const CLAUSE = /[,;:–—)\]]["'’”»)]*$|[-–—]{2}$/;
 const SENTENCE = /[.!?…]["'’”»)\]]*$/;
 // Abbreviations that end with a full stop but don't end the sentence.
-const ABBREV = /^(mr|mrs|ms|dr|st|prof|sr|jr|vs|etc|e\.g|i\.e|cf|vol|no|ch|pp|p|fig|mt|rev|gen|col|capt|lt|sgt|hon|esq)\.$/i;
+const ABBREV = /^(mr|mrs|ms|dr|st|prof|sr|jr|vs|etc|e\.g|i\.e|cf|vol|ch|fig|mt|rev|gen|col|capt|lt|sgt|hon|esq)\.$/i;
+// "No. 5", "p. 12": abbreviations only when a number follows; "She said no." ends a sentence.
+const NUMBER_ABBREV = /^\(?(no|nos|p|pp)\.$/i;
+function numberAbbrev(w: string, next = ''): boolean {
+  const m = NUMBER_ABBREV.exec(w);
+  if (!m) return false;
+  if (/^\(?\d/.test(next)) return true;
+  // Pages can be roman numerals ("p. xiv"), but "no. I" is a sentence end.
+  return /^p/i.test(m[1]) && /^[ivxlc]+[.,;:)]*$/.test(next);
+}
 
 export function tokenize(chapters: Chapter[]): Tokenized {
   const tokens: Token[] = [];
@@ -32,7 +41,7 @@ export function tokenize(chapters: Chapter[]): Tokenized {
         const words = line.split(/\s+/).filter(Boolean);
         words.forEach((w, wi) => {
           let stop: Stop = 0;
-          if (SENTENCE.test(w) && !ABBREV.test(w)) stop = 2;
+          if (SENTENCE.test(w) && !ABBREV.test(w) && !numberAbbrev(w, words[wi + 1] ?? lines[li + 1]?.split(/\s+/).find(Boolean))) stop = 2;
           else if (CLAUSE.test(w)) stop = 1;
           const lastInLine = wi === words.length - 1;
           const lastInPara = lastInLine && li === lines.length - 1;
@@ -108,6 +117,113 @@ export function frameEnd(tokens: Token[], start: number, chunk: number, isHeadin
     end++;
   }
   return end;
+}
+
+// Small words that lean on the word after them: a frame never ends on one when it can help it.
+const FUNCTION_WORDS = new Set(
+  (
+    'a an the this that these those my your his her its our their whose which what some any no every each either neither ' +
+    'of to in on at by for from with into onto upon over under about above below across after against along among around ' +
+    'before behind beneath beside besides between beyond during except inside near off outside since through throughout ' +
+    'till toward towards until unto within without via per than as like ' +
+    'and but or nor yet so if though although because unless whether while whilst when where whereas once lest ' +
+    'i he she we they who ' +
+    'is am are was were be been being has have had do does did will would shall should can could may might must ' +
+    'not very too more most less such quite rather thy thine thee ye o’er ’tis'
+  ).split(' '),
+);
+// Where a phrase can start: a frame that already holds a content word breaks before one of these.
+const PHRASE_STARTS = new Set(
+  (
+    'of to in on at by for from with into onto upon over under about above below across after against along among around ' +
+    'before behind beneath beside besides between beyond during except inside near outside since through throughout till ' +
+    'toward towards until unto within without and but or nor yet so if though although because unless whether while whilst ' +
+    'when where whereas lest than'
+  ).split(' '),
+);
+const bare = (w: string) =>
+  w
+    .toLowerCase()
+    .replace(/^[^\p{L}]+|[^\p{L}’']+$/gu, '')
+    .replace(/'/g, '’');
+export const isFunctionWord = (w: string) => FUNCTION_WORDS.has(bare(w));
+
+/**
+ * Like frameEnd, but cuts frames at phrase boundaries: never ends a frame on a small word
+ * ("the", "of", "his") when it can help it, and starts a new frame at a preposition or
+ * conjunction once the frame has a word of its own. Stays inside frameEnd's limits.
+ */
+export function phraseEnd(tokens: Token[], start: number, chunk: number, isHeading?: (para: number) => boolean): number {
+  const max = frameEnd(tokens, start, chunk, isHeading);
+  if (max - start <= 1 || isHeading?.(tokens[start].para)) return max;
+  let end = start + 1;
+  let content = !isFunctionWord(tokens[start].text);
+  while (end < max) {
+    if (content && PHRASE_STARTS.has(bare(tokens[end].text))) break;
+    if (!isFunctionWord(tokens[end].text)) content = true;
+    end++;
+  }
+  // Don't leave a small word dangling at the end of the frame.
+  let e = end;
+  while (e - start > 1 && isFunctionWord(tokens[e - 1].text) && tokens[e - 1].stop === 0 && !tokens[e - 1].lineEnd) e--;
+  return e;
+}
+
+/**
+ * Skimming: after a frame that ends just before `next`, where to carry on. Headings and the
+ * first sentence of each paragraph are read; the rest of the paragraph is skipped. In very
+ * long paragraphs (a book of verse can be one block) a sentence is read every ~100 words.
+ * Never goes past the start of the next paragraph, so never past a chapter start.
+ */
+export function glanceNext(book: Pick<Tokenized, 'tokens' | 'paraStart' | 'paras'>, next: number): number {
+  const { tokens, paraStart, paras } = book;
+  if (next <= 0 || next >= tokens.length) return next;
+  const t = tokens[next];
+  if (t.para !== tokens[next - 1].para || paras[t.para]?.heading || !t.sentenceStart) return next;
+  const paraEnd = paraStart[t.para + 1] ?? tokens.length;
+  if (paraEnd - next <= 200) return paraEnd;
+  let j = Math.min(paraEnd, next + 100);
+  while (j < paraEnd && !tokens[j].sentenceStart) j++;
+  return j;
+}
+
+/** Reading time from `from` to `to` when skimming: only the words that are shown count. */
+export function skimMs(book: Pick<Tokenized, 'tokens' | 'paraStart' | 'paras'>, prefix: Float64Array, from: number, to: number, wpm: number): number {
+  const { tokens } = book;
+  let total = 0;
+  let i = from;
+  while (i < to) {
+    let e = i + 1;
+    while (e < to && !tokens[e].sentenceStart && tokens[e].para === tokens[i].para) e++;
+    total += spanMs(prefix, i, e, wpm);
+    i = e >= to ? to : Math.max(e, glanceNext(book, e));
+  }
+  return total;
+}
+
+/**
+ * The speed needed to read text that takes `ms` at `wpm` within `minutes`, with a little
+ * headroom, rounded up to 10 and kept between 200 and 1000. `fits` is false when even
+ * 1000 words a minute is too slow.
+ */
+export function speedFor(ms: number, wpm: number, minutes: number): { wpm: number; fits: boolean } {
+  const needed = ((ms * wpm) / (minutes * 60000)) * 1.05;
+  const rounded = Math.ceil(needed / 10) * 10;
+  return { wpm: Math.max(200, Math.min(1000, rounded)), fits: rounded <= 1000 };
+}
+
+/** About `ms` of reading back from `i`, at a sentence start, never before `floor`. */
+export function rewindTarget(tokens: Token[], prefix: Float64Array, i: number, ms: number, wpm: number, floor = 0): number {
+  const want = prefix[Math.min(i, prefix.length - 1)] - (ms * wpm) / 60000;
+  // The last index whose running weight is at or below the target.
+  let lo = floor;
+  let hi = Math.max(floor, i);
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (prefix[mid] <= want) lo = mid;
+    else hi = mid - 1;
+  }
+  return Math.max(floor, sentenceStartBefore(tokens, lo));
 }
 
 export function frameDelay(tokens: Token[], start: number, end: number, s: Pick<Settings, 'wpm' | 'pauseStrength'>): number {

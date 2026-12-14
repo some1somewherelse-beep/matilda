@@ -1,14 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Settings } from '../lib/types';
-import { frameDelay, frameEnd, sentenceStartBefore, type Tokenized } from '../lib/rsvp';
+import { frameDelay, frameEnd, glanceNext, phraseEnd, sentenceStartBefore, type Tokenized } from '../lib/rsvp';
 
-export type Interrupt = null | { kind: 'chapter-end'; chapter: number } | { kind: 'break' } | { kind: 'finished' };
+export type Interrupt =
+  | null
+  | { kind: 'chapter-end'; chapter: number }
+  | { kind: 'break' }
+  | { kind: 'finished' }
+  /** A timed sitting is over: how long it was, and the words read in it. */
+  | { kind: 'sitting'; minutes: number; words: number; ms: number };
+
+/** Sections shorter than this (title pages, "Maps", part dividers) don't stop reading at their end. */
+export const SHORT_SECTION = 150;
+/** A pause this long counts as a rest, so the rest reminder starts again. */
+const REST_MS = 5 * 60000;
 
 export function useReader(book: Tokenized, settings: Settings, initialIndex: number) {
   const { tokens, chapterStart } = book;
   const [index, setIndex] = useState(() => Math.min(initialIndex, Math.max(0, tokens.length - 1)));
   const [playing, setPlaying] = useState(false);
-  const [interrupt, setInterrupt] = useState<Interrupt>(null);
+  // Opening a book at its last word shows the end, rather than starting again.
+  const [interrupt, setInterrupt] = useState<Interrupt>(() => (tokens.length > 1 && initialIndex >= tokens.length - 1 ? { kind: 'finished' } : null));
+  const [skim, setSkimState] = useState(false);
+  const skimRef = useRef(false);
+  /** A timed sitting: its length, and the reading time and words so far (only while words move). */
+  const sitting = useRef<{ minutes: number; limit: number; ms: number; words: number } | null>(null);
+  const [sittingOn, setSittingOn] = useState(0);
   const [speechFailed, setSpeechFailed] = useState(0);
   const tickRef = useRef<() => void>(() => {});
 
@@ -18,13 +35,30 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
   idx.current = index;
   const timer = useRef<number | undefined>(undefined);
   const ramp = useRef(0);
-  const playStarted = useRef(0);
+  /** Reading time since the last rest, for the rest reminder. */
+  const readMs = useRef(0);
+  const stoppedAt = useRef(0);
   const stats = useRef({ words: 0, ms: 0 });
   /** True while reading, whether driven by the timer or by the voice. */
   const active = useRef(false);
   const speech = useRef<{ utter: SpeechSynthesisUtterance; tick?: number } | null>(null);
 
-  const chunkEnd = useCallback((i: number) => frameEnd(tokens, i, s.current.chunk, (p) => !!book.paras[p]?.heading), [tokens, book.paras]);
+  const chunkEnd = useCallback(
+    (i: number) => (s.current.phraseChunks && s.current.chunk > 1 ? phraseEnd : frameEnd)(tokens, i, s.current.chunk, (p) => !!book.paras[p]?.heading),
+    [tokens, book.paras],
+  );
+  /** Where reading goes after a frame that ends at `end`: the next word, or further on when skimming. */
+  const after = useCallback((end: number) => (skimRef.current ? glanceNext(book, end) : end), [book]);
+  /** Count words that were actually shown, for the stats, the sitting and the rest reminder. */
+  const count = useCallback((words: number, ms: number) => {
+    stats.current.words += words;
+    stats.current.ms += ms;
+    readMs.current += ms;
+    if (sitting.current) {
+      sitting.current.words += words;
+      sitting.current.ms += ms;
+    }
+  }, []);
 
   const stopSpeech = useCallback(() => {
     const sp = speech.current;
@@ -42,6 +76,7 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
     stopSpeech();
     active.current = false;
     setPlaying(false);
+    stoppedAt.current = Date.now();
   }, [stopSpeech]);
 
   /**
@@ -50,26 +85,34 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
    */
   const carryOn = useCallback(
     (end: number) => {
-      if (end >= tokens.length) {
+      const halt = (at: number, it: Interrupt) => {
+        idx.current = at;
+        setIndex(at);
         stop();
-        setInterrupt({ kind: 'finished' });
+        setInterrupt(it);
         return false;
+      };
+      if (end >= tokens.length) {
+        // Rest on the last word, so the place reads as 100%.
+        sitting.current = null;
+        setSittingOn(0);
+        return halt(tokens.length - 1, { kind: 'finished' });
+      }
+      const sit = sitting.current;
+      if (sit && sit.ms >= sit.limit && tokens[end].sentenceStart) {
+        sitting.current = null;
+        setSittingOn(0);
+        return halt(end, { kind: 'sitting', minutes: sit.minutes, words: sit.words, ms: sit.ms });
       }
       const crossing = chapterStart.indexOf(end);
-      if (crossing > 0 && s.current.pauseAtChapterEnd) {
-        idx.current = end;
-        setIndex(end);
-        stop();
-        setInterrupt({ kind: 'chapter-end', chapter: crossing - 1 });
-        return false;
+      // Title pages, maps and part dividers are too short to stop for.
+      if (crossing > 0 && s.current.pauseAtChapterEnd && end - chapterStart[crossing - 1] >= SHORT_SECTION) {
+        return halt(end, { kind: 'chapter-end', chapter: crossing - 1 });
       }
       const mins = s.current.breakMinutes;
-      if (mins > 0 && Date.now() - playStarted.current > mins * 60000 && tokens[end].sentenceStart) {
-        idx.current = end;
-        setIndex(end);
-        stop();
-        setInterrupt({ kind: 'break' });
-        return false;
+      if (mins > 0 && readMs.current > mins * 60000 && tokens[end].sentenceStart) {
+        readMs.current = 0;
+        return halt(end, { kind: 'break' });
       }
       return true;
     },
@@ -119,12 +162,12 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
         if (speech.current !== entry) return;
         window.clearInterval(entry.tick);
         speech.current = null;
-        stats.current.words += j - i;
-        stats.current.ms += Date.now() - started;
-        if (!carryOn(j)) return;
-        idx.current = j;
-        setIndex(j);
-        speakFrom(j);
+        count(j - i, Date.now() - started);
+        const next = after(j);
+        if (!carryOn(next)) return;
+        idx.current = next;
+        setIndex(next);
+        speakFrom(next);
       };
       utter.onerror = (e) => {
         if (speech.current !== entry || e.error === 'interrupted' || e.error === 'canceled') return;
@@ -143,7 +186,7 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
       show(i);
       speechSynthesis.speak(utter);
     },
-    [tokens, chapterStart, carryOn, stop],
+    [tokens, chapterStart, carryOn, count, after],
   );
 
   const listening = () => s.current.listen && typeof speechSynthesis !== 'undefined';
@@ -158,23 +201,27 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
       ramp.current++;
     }
     timer.current = window.setTimeout(() => {
-      stats.current.words += end - i;
-      stats.current.ms += delay;
-      if (!carryOn(end)) return;
-      idx.current = end;
-      setIndex(end);
+      count(end - i, delay);
+      const next = after(end);
+      if (!carryOn(next)) return;
+      idx.current = next;
+      setIndex(next);
       tick();
     }, delay);
-  }, [chunkEnd, tokens, carryOn]);
+  }, [chunkEnd, tokens, carryOn, count, after]);
 
   tickRef.current = tick;
   const run = useCallback(() => (listening() ? speakFrom(idx.current) : tick()), [speakFrom, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const play = useCallback(() => {
     if (active.current || !tokens.length) return;
-    setInterrupt(null);
     let i = idx.current;
-    if (i >= tokens.length - 1) i = 0;
+    // At the very end: show the end rather than starting the book again over the saved place.
+    if (i >= tokens.length - 1 && tokens.length > 1) {
+      setInterrupt({ kind: 'finished' });
+      return;
+    }
+    setInterrupt(null);
     // Step back a few words so the thread of the sentence is picked up again.
     const back = s.current.autoRewind;
     if (back > 0 && i > 0) {
@@ -184,7 +231,8 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
     idx.current = i;
     setIndex(i);
     ramp.current = 0;
-    playStarted.current = Date.now();
+    // A long pause is a rest: the rest reminder counts from here.
+    if (stoppedAt.current && Date.now() - stoppedAt.current > REST_MS) readMs.current = 0;
     active.current = true;
     setPlaying(true);
     run();
@@ -231,7 +279,27 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
 
   const chapterOf = useCallback((i: number) => tokens[i]?.chapter ?? 0, [tokens]);
 
-  const goChapter = useCallback((c: number) => seek(chapterStart[Math.max(0, Math.min(chapterStart.length - 1, c))]), [chapterStart, seek]);
+  // Past the first or last chapter there is nowhere to go: stay put.
+  const goChapter = useCallback((c: number) => (c >= 0 && c < chapterStart.length ? seek(chapterStart[c]) : undefined), [chapterStart, seek]);
+
+  const setSkim = useCallback((on: boolean) => {
+    skimRef.current = on;
+    setSkimState(on);
+  }, []);
+
+  /**
+   * Read for a set time, counting only time while words move. `minutes` 0 ends the sitting.
+   * `more` carries on from a sitting that just ended ("Five more minutes").
+   */
+  const startSitting = useCallback((minutes: number, more?: { minutes: number; words: number; ms: number }) => {
+    sitting.current = !minutes
+      ? null
+      : more
+        ? { minutes: more.minutes + minutes, limit: more.ms + minutes * 60000, ms: more.ms, words: more.words }
+        : { minutes, limit: minutes * 60000, ms: 0, words: 0 };
+    setSittingOn(sitting.current?.limit ?? 0);
+  }, []);
+  const sittingLeft = useCallback(() => (sitting.current ? Math.max(0, sitting.current.limit - sitting.current.ms) : null), []);
 
   useEffect(
     () => () => {
@@ -254,11 +322,29 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
   }, [settings.listen, run, stopSpeech]);
 
   // Keep the screen awake while reading.
+  // The browser drops the lock when the page is hidden (listening carries on), so ask again on return.
+  // A lock that arrives after reading stopped is let go at once.
   useEffect(() => {
     if (!playing || !('wakeLock' in navigator)) return;
     let lock: WakeLockSentinel | undefined;
-    navigator.wakeLock.request('screen').then((l) => (lock = l)).catch(() => {});
-    return () => void lock?.release().catch(() => {});
+    let done = false;
+    const ask = () => {
+      if (done || document.hidden || (lock && !lock.released)) return;
+      navigator.wakeLock
+        .request('screen')
+        .then((l) => {
+          if (done) void l.release().catch(() => {});
+          else lock = l;
+        })
+        .catch(() => {});
+    };
+    ask();
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      done = true;
+      document.removeEventListener('visibilitychange', ask);
+      void lock?.release().catch(() => {});
+    };
   }, [playing]);
 
   const takeStats = useCallback(() => {
@@ -267,5 +353,27 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
     return out;
   }, []);
 
-  return { index, playing, interrupt, setInterrupt, play, stop, toggle, seek, prevSentence, nextSentence, step, chapterOf, goChapter, chunkEnd, takeStats, speechFailed };
+  return {
+    index,
+    playing,
+    interrupt,
+    setInterrupt,
+    play,
+    stop,
+    toggle,
+    seek,
+    prevSentence,
+    nextSentence,
+    step,
+    chapterOf,
+    goChapter,
+    chunkEnd,
+    takeStats,
+    speechFailed,
+    skim,
+    setSkim,
+    sittingOn,
+    startSitting,
+    sittingLeft,
+  };
 }
