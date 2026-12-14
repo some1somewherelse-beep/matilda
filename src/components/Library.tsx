@@ -29,6 +29,8 @@ interface Props {
   error: string;
   onImport: (files: FileList | File[]) => void;
   onPaste: () => void;
+  /** On touch screens: add what's on the clipboard. */
+  onReadClipboard?: () => void;
   onSample: () => void;
   onOpen: (id: string, chapter?: number, at?: number) => void;
   onDelete: (id: string) => void;
@@ -178,6 +180,11 @@ export function Library(p: Props) {
               <button className="btn" onClick={p.onPaste}>
                 <Icon name="text" /> Paste text
               </button>
+              {p.onReadClipboard && (
+                <button className="btn" onClick={p.onReadClipboard}>
+                  <Icon name="copy" /> Read clipboard
+                </button>
+              )}
               <button className="btn btn--ghost" onClick={p.onSample}>
                 Try a short guide first
               </button>
@@ -284,6 +291,11 @@ export function Library(p: Props) {
               <button className="link" onClick={p.onPaste}>
                 Paste text
               </button>
+              {p.onReadClipboard && (
+                <button className="link" onClick={p.onReadClipboard}>
+                  Read clipboard
+                </button>
+              )}
               {totalWords > 0 && (
                 <span className="muted">
                   {totalWords.toLocaleString()} words read so far

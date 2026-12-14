@@ -24,7 +24,8 @@ import {
   touchBook,
   uid,
 } from './lib/storage';
-import { finalize, importFile, textBook } from './lib/importers';
+import { finalize, importFile, pastedBook, textBook } from './lib/importers';
+import { forgetPaste, loadPasteLog, pasteKey, recentPaste, rememberPaste, savePasteLog } from './lib/paste';
 import { tokenize } from './lib/rsvp';
 import { SAMPLE_TEXT, SAMPLE_TITLE } from './lib/sample';
 import { Library } from './components/Library';
@@ -43,6 +44,8 @@ import { useBackLayer } from './hooks/useBackLayer';
 
 // The study page is opt-in, so it loads only when opened.
 const Study = lazy(() => import('./components/Study').then((m) => ({ default: m.Study })));
+// Quote cards draw on a canvas, only when asked for.
+const ShareCard = lazy(() => import('./components/ShareCard').then((m) => ({ default: m.ShareCard })));
 
 type View =
   | { kind: 'library' }
@@ -75,6 +78,7 @@ export default function App() {
   }, []);
   const [pasting, setPasting] = useState(false);
   const [finding, setFinding] = useState(false);
+  const [sharing, setSharing] = useState<Quote | null>(null);
   const [importing, setImporting] = useState<{
     name: string;
     pct: number;
@@ -313,6 +317,69 @@ export default function App() {
     [openBook],
   );
 
+  /**
+   * Add pasted text as a new document (`open` reads it straight away), or, when the same text was pasted
+   * in the last day and is still on the shelf, open that one again.
+   */
+  const addPasted = useCallback(
+    async (text: string, html: string | undefined, title: string, open: boolean) => {
+      const key = pasteKey(text);
+      const shelf = await listBooks();
+      const again = recentPaste(loadPasteLog(), key, Date.now(), (id) => shelf.some((b) => b.id === id));
+      if (again) {
+        await openBook(again);
+        setUndo(null);
+        setNotice('You pasted this earlier, so here it is again.');
+        return;
+      }
+      let id: string;
+      try {
+        id = (await addBook(pastedBook(text, html, settings, title))).id;
+      } catch (e) {
+        setError((e as Error).message);
+        return;
+      }
+      savePasteLog(rememberPaste(loadPasteLog(), key, id, Date.now()));
+      await refresh();
+      if (!open) return;
+      await openBook(id);
+      setUndo({
+        label: 'Added from the clipboard',
+        run: async () => {
+          savePasteLog(forgetPaste(loadPasteLog(), key));
+          abort.current?.abort();
+          setView({ kind: 'library' });
+          // Let the reader save its place before the document and everything about it goes.
+          await new Promise((r) => window.setTimeout(r, 200));
+          await deleteBook(id);
+          await refresh();
+        },
+      });
+    },
+    [addBook, openBook, refresh, settings],
+  );
+
+  /** "Read clipboard" on touch screens, where there's no keyboard to paste with. */
+  const readClipboard = useCallback(async () => {
+    let text = '';
+    let html: string | undefined;
+    try {
+      for (const item of (await navigator.clipboard.read?.()) ?? []) {
+        if (!html && item.types.includes('text/html')) html = await (await item.getType('text/html')).text();
+        if (!text && item.types.includes('text/plain')) text = await (await item.getType('text/plain')).text();
+      }
+    } catch {
+      // Some browsers only allow plain text, below.
+    }
+    if (!text) text = await navigator.clipboard.readText().catch(() => '');
+    if (!text && html) text = new DOMParser().parseFromString(html, 'text/html').body?.textContent ?? '';
+    if (text.trim()) return void addPasted(text, html, '', true);
+    setPasting(true);
+    setUndo(null);
+    setNotice('Matilda couldn’t read any text on the clipboard. Paste it into the box instead.');
+  }, [addPasted]);
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !!navigator.clipboard;
+
   const openStudy = useCallback(async (id: string, index?: number, fromReader = false) => {
     const book = await loadBook(id);
     if (!book) return;
@@ -375,9 +442,10 @@ export default function App() {
   useBackLayer(settingsOpen && 'settings', () => setSettingsOpen(false));
   useBackLayer(pasting && 'paste', () => setPasting(false));
   useBackLayer(finding && 'find', () => setFinding(false));
+  useBackLayer(sharing && 'share', () => setSharing(null));
 
   // Find anything: / or Ctrl+K (Cmd+K on a Mac) in the library.
-  const libraryFree = view.kind === 'library' && !finding && !pasting && !settingsOpen;
+  const libraryFree = view.kind === 'library' && !finding && !pasting && !settingsOpen && !sharing;
   useEffect(() => {
     if (!libraryFree) return;
     const onKey = (e: KeyboardEvent) => {
@@ -391,6 +459,20 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [libraryFree]);
+
+  // Paste anywhere: Ctrl+V (Cmd+V on a Mac) in the library, outside fields and dialogs, reads the clipboard at once.
+  useEffect(() => {
+    if (!libraryFree) return;
+    const onPaste = (e: ClipboardEvent) => {
+      if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable], [role=dialog]') || document.querySelector('.modal')) return;
+      const text = e.clipboardData?.getData('text/plain') ?? '';
+      if (!text.trim()) return;
+      e.preventDefault();
+      void addPasted(text, e.clipboardData?.getData('text/html') || undefined, '', true);
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, [libraryFree, addPasted]);
 
   return (
     <>
@@ -430,6 +512,7 @@ export default function App() {
           error={error}
           onImport={onImport}
           onPaste={() => setPasting(true)}
+          onReadClipboard={touch ? () => void readClipboard() : undefined}
           onFind={() => setFinding(true)}
           onSample={async () => {
             const b = await addBook(finalize(textBook(SAMPLE_TEXT, SAMPLE_TITLE), 'txt', settings));
@@ -469,6 +552,7 @@ export default function App() {
           onQuotesChanged={async () => setQuotes(await listQuotes())}
           onProgressChanged={() => void refresh()}
           onReadQuote={(q) => void readInContext(q)}
+          onShareQuote={setSharing}
           onOpenSettings={() => setSettingsOpen(true)}
           onStudy={settings.studyMode ? (id) => void openStudy(id) : undefined}
           onDismissError={() => setError('')}
@@ -581,16 +665,17 @@ export default function App() {
       {pasting && (
         <PasteDialog
           onClose={() => setPasting(false)}
-          onSave={async (title, text) => {
+          onSave={(title, text, html) => {
             setPasting(false);
-            try {
-              await addBook(finalize(textBook(text, title), 'txt', settings));
-            } catch (e) {
-              setError((e as Error).message);
-            }
-            await refresh();
+            void addPasted(text, html, title, false);
           }}
         />
+      )}
+
+      {sharing && (
+        <Suspense fallback={null}>
+          <ShareCard quote={sharing} settings={settings} onClose={() => setSharing(null)} />
+        </Suspense>
       )}
     </>
   );
