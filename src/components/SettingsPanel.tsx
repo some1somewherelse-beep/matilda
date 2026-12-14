@@ -9,6 +9,7 @@ import { SpeedSlider } from './SpeedSlider';
 import { AiSettings } from './AiSettings';
 import { Icon } from './Icon';
 import { useDialog } from '../hooks/useDialog';
+import { QuickTagsEditor } from './QuickTagsEditor';
 
 interface Props {
   open: boolean;
@@ -94,6 +95,12 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
                 }}
               />
             )}
+            <Toggle
+              label="Each book remembers its own speed"
+              hint="Change the speed while reading a book and it opens at that speed next time."
+              checked={s.bookSpeed}
+              onChange={(bookSpeed) => update({ bookSpeed })}
+            />
             <Choice
               label="Words at a time"
               value={s.chunk}
@@ -105,6 +112,14 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
               onChange={(chunk) => update({ chunk })}
               hint="Short words are grouped together; long words always show alone."
             />
+            {s.chunk > 1 && (
+              <Toggle
+                label="Keep small words with the word they belong to"
+                hint="Words like “the”, “of” and “his” go with the next word, and a new group starts at words like “into” and “but”."
+                checked={s.phraseChunks}
+                onChange={(phraseChunks) => update({ phraseChunks })}
+              />
+            )}
             <Range
               label="Pauses at punctuation"
               min={0}
@@ -163,6 +178,7 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
               ]}
               onChange={(breakMinutes) => update({ breakMinutes })}
             />
+            <QuickTagsEditor tags={s.quickTags} onChange={(quickTags) => update({ quickTags })} />
           </section>
 
           <section>

@@ -30,17 +30,24 @@ import { Library } from './components/Library';
 import { Reader } from './components/Reader';
 import { SettingsPanel } from './components/SettingsPanel';
 import { PasteDialog } from './components/PasteDialog';
+import { FindAnything } from './components/FindAnything';
+import { quotePlace } from './lib/search';
+import { sameText } from './lib/twin';
 import { firstRealChapter } from './lib/study';
 import { download, makeBackup, restoreBackup } from './lib/export';
 import { useSync } from './hooks/useSync';
 import { applyUpdate } from './lib/swUpdate';
 import { Toast } from './components/Toast';
 import { applyComfort, mediaNow, pickTheme, watchMedia } from './lib/comfort';
+import { useBackLayer } from './hooks/useBackLayer';
 
 // The study page is opt-in, so it loads only when opened.
 const Study = lazy(() => import('./components/Study').then((m) => ({ default: m.Study })));
 
-type View = { kind: 'library' } | { kind: 'reader'; book: StoredBook; index: number } | { kind: 'study'; book: StoredBook; index: number; fromReader: boolean };
+type View =
+  | { kind: 'library' }
+  | { kind: 'reader'; book: StoredBook; index: number; peekFrom?: number }
+  | { kind: 'study'; book: StoredBook; index: number; fromReader: boolean };
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings);
@@ -67,6 +74,7 @@ export default function App() {
     return () => window.removeEventListener('matilda:open-settings', on);
   }, []);
   const [pasting, setPasting] = useState(false);
+  const [finding, setFinding] = useState(false);
   const [importing, setImporting] = useState<{
     name: string;
     pct: number;
@@ -174,6 +182,20 @@ export default function App() {
     return book;
   }, []);
 
+  /** The book on the shelf that holds the same text as a new import, if any (whatever it has been renamed to). */
+  const findTwin = useCallback(async (parsed: Awaited<ReturnType<typeof importFile>>): Promise<BookMeta | undefined> => {
+    const sameMeta = (b: BookMeta) => b.title === parsed.title && (b.author ?? '') === (parsed.author ?? '');
+    const candidates = (await listBooks())
+      .filter((b) => b.format === parsed.format && (sameMeta(b) || Math.abs(b.wordCount - parsed.wordCount) <= parsed.wordCount * 0.2))
+      .sort((a, b) => Number(sameMeta(b)) - Number(sameMeta(a)) || Math.abs(a.wordCount - parsed.wordCount) - Math.abs(b.wordCount - parsed.wordCount))
+      .slice(0, 8);
+    for (const c of candidates) {
+      const full = await loadBook(c.id);
+      if (full && sameText(full.chapters, parsed.chapters)) return c;
+    }
+    return undefined;
+  }, []);
+
   const onImport = useCallback(
     async (files: FileList | File[]) => {
       setError('');
@@ -188,8 +210,9 @@ export default function App() {
             continue;
           }
           const parsed = await importFile(file, settings, (pct) => setImporting({ name: file.name, pct }));
-          // Adding a book that's already on the shelf refreshes it in place, keeping your place and quotes.
-          const twin = (await listBooks()).find((b) => b.title === parsed.title && b.format === parsed.format && (b.author ?? '') === (parsed.author ?? ''));
+          // Adding a book that's already on the shelf refreshes it in place, keeping your place and quotes,
+          // but only when the text is the same: a second translation or another memo with the same title is a new book.
+          const twin = await findTwin(parsed);
           if (twin) {
             await saveBook({
               ...twin,
@@ -198,10 +221,12 @@ export default function App() {
               chapterCount: parsed.chapters.length,
               updatedAt: Date.now(),
             });
-            setNotice(`${parsed.title} was already on your shelf, so it has been refreshed`);
+            setNotice(`${twin.title} was already on your shelf, so it has been refreshed`);
             continue;
           }
           await addBook(parsed);
+          if (books.some((b) => b.title === parsed.title))
+            setNotice(`Added ${parsed.title} as a new book. One with the same title is already on your shelf, but the text is different.`);
         } catch (e) {
           setError(`Couldn’t add ${file.name}. ${e instanceof Error ? e.message : String(e)}`);
         }
@@ -209,7 +234,7 @@ export default function App() {
       setImporting(null);
       await refresh();
     },
-    [settings, addBook, refresh],
+    [settings, addBook, refresh, findTwin, books],
   );
 
   // Books opened with Matilda (installed app on a computer) or shared to it (Android share sheet).
@@ -242,15 +267,19 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const openBook = useCallback(async (id: string, chapter?: number) => {
+  const openBook = useCallback(async (id: string, chapter?: number, at?: number, peek?: boolean) => {
     const book = await loadBook(id);
     if (!book) return;
     const saved = await getProgress(id);
     let index = saved?.index ?? 0;
     // A book opened for the first time starts after the cover, copyright and contents pages.
-    if (!saved && chapter === undefined) chapter = firstRealChapter(book.chapters);
+    if (!saved && chapter === undefined && at === undefined) chapter = firstRealChapter(book.chapters);
     if (chapter !== undefined) index = tokenize(book.chapters.slice(0, chapter)).tokens.length;
-    await touchBook(id);
+    // A search result opens at the very word.
+    if (at !== undefined) index = at;
+    // A peek ("Read in context") leaves the saved place, and the shelf order, as they were.
+    const peekFrom = peek ? (saved?.index ?? tokenize(book.chapters.slice(0, firstRealChapter(book.chapters))).tokens.length) : undefined;
+    if (!peek) await touchBook(id);
     const cached: Record<number, string> = {};
     await Promise.all(
       book.chapters.map(async (_, i) => {
@@ -260,8 +289,31 @@ export default function App() {
     );
     setSummaries(cached);
     setSummaryError(null);
-    setView({ kind: 'reader', book, index });
+    setView({ kind: 'reader', book, index, peekFrom });
   }, []);
+
+  /** Open a saved quote's book paused at the quote, without moving the saved place. */
+  const readInContext = useCallback(
+    async (q: Quote) => {
+      const book = await loadBook(q.bookId);
+      if (!book) {
+        setNotice('That book is no longer on your shelf.');
+        return;
+      }
+      const place = quotePlace(
+        tokenize(book.chapters),
+        book.chapters.map((c) => c.title),
+        q,
+      );
+      if (!place) {
+        setNotice('Couldn’t find that quote in the book. It may have been changed since.');
+        return;
+      }
+      await openBook(q.bookId, undefined, place.index, true);
+      if (!place.exact) setNotice('Couldn’t find the exact words, so here’s the start of their chapter.');
+    },
+    [openBook],
+  );
 
   const openStudy = useCallback(async (id: string, index?: number, fromReader = false) => {
     const book = await loadBook(id);
@@ -317,6 +369,31 @@ export default function App() {
     window.setTimeout(() => void refresh(), 150);
   }, [refresh]);
 
+  // The phone's Back button closes the top sheet or dialog, or goes from the reader or study page back to the library.
+  useBackLayer(view.kind !== 'library' && view.kind, () => {
+    if (view.kind === 'study' && view.fromReader) void openBook(view.book.id);
+    else void exitReader();
+  });
+  useBackLayer(settingsOpen && 'settings', () => setSettingsOpen(false));
+  useBackLayer(pasting && 'paste', () => setPasting(false));
+  useBackLayer(finding && 'find', () => setFinding(false));
+
+  // Find anything: / or Ctrl+K (Cmd+K on a Mac) in the library.
+  const libraryFree = view.kind === 'library' && !finding && !pasting && !settingsOpen;
+  useEffect(() => {
+    if (!libraryFree) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]') || document.querySelector('.modal')) return;
+      const k = e.key.toLowerCase();
+      if ((k === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) || (k === 'k' && (e.ctrlKey || e.metaKey) && !e.altKey)) {
+        e.preventDefault();
+        setFinding(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [libraryFree]);
+
   return (
     <>
       {view.kind === 'study' ? (
@@ -355,6 +432,7 @@ export default function App() {
           error={error}
           onImport={onImport}
           onPaste={() => setPasting(true)}
+          onFind={() => setFinding(true)}
           onSample={async () => {
             const b = await addBook(finalize(textBook(SAMPLE_TEXT, SAMPLE_TITLE), 'txt', settings));
             await refresh();
@@ -387,6 +465,8 @@ export default function App() {
               });
           }}
           onQuotesChanged={async () => setQuotes(await listQuotes())}
+          onProgressChanged={() => void refresh()}
+          onReadQuote={(q) => void readInContext(q)}
           onOpenSettings={() => setSettingsOpen(true)}
           onStudy={settings.studyMode ? (id) => void openStudy(id) : undefined}
           onDismissError={() => setError('')}
@@ -407,6 +487,7 @@ export default function App() {
           key={view.book.id}
           book={view.book}
           initialIndex={view.index}
+          peekFrom={view.peekFrom}
           settings={settings}
           update={update}
           onExit={exitReader}
@@ -476,6 +557,23 @@ export default function App() {
             Undo
           </button>
         </Toast>
+      )}
+
+      {finding && view.kind === 'library' && (
+        <FindAnything
+          books={books}
+          progress={progress}
+          quotes={quotes}
+          onClose={() => setFinding(false)}
+          onOpen={(id, chapter, at) => {
+            setFinding(false);
+            void openBook(id, chapter, at);
+          }}
+          onQuote={(q) => {
+            setFinding(false);
+            void readInContext(q);
+          }}
+        />
       )}
 
       {pasting && (

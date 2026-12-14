@@ -1,1 +1,119 @@
 /* Styles for the reader work package. */
+
+/* Narrow phones: six buttons in the reader bar must fit. */
+@media (max-width: 380px) {
+  .reader__bar .btn {
+    padding-inline: 0.55rem;
+  }
+  .reader__bar {
+    gap: 0.25rem;
+  }
+}
+
+/* The scrubber: a finger-sized hit area around the thin line. */
+.rail::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -11px;
+  bottom: -11px;
+}
+.rail.is-dragging .rail__fill {
+  transition: none;
+}
+.rail:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Press and hold the back button: no callout or text selection. */
+.btn--hold {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The time left in the footer opens the "finish in a set time" chooser. */
+.folio__time {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.folio__time:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* On the paused page: read for a set time, and the shortcuts card. */
+.paused-extras {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.2rem 1.2rem;
+  margin-top: 0.4rem;
+  font-size: var(--t-1);
+  font-style: italic;
+  color: var(--soft);
+  cursor: auto;
+}
+.paused-extras p {
+  margin: 0;
+}
+.sitting__len {
+  min-width: 1.6rem;
+  min-height: 1.6rem;
+  font-style: normal;
+}
+.sitting__len.is-on {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Finish in a set time */
+.timebox {
+  max-width: 26rem;
+}
+.timebox__targets {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.6rem 0;
+}
+.timebox__targets .btn.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.timebox__choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 0.5rem;
+  margin: 0.8rem 0;
+}
+.timebox__choices .btn {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding-block: 0.55rem;
+}
+.timebox__choices small {
+  color: var(--soft);
+  font-size: var(--t-1);
+}
+.timebox__offer {
+  margin: 0.8rem 0;
+}
+.timebox__offer .row {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.timebox__foot {
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}

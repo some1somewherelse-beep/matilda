@@ -1,9 +1,39 @@
 import type { Para } from '../types';
 
 const BLOCK = new Set([
-  'P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE', 'PRE', 'TR', 'DD', 'DT',
-  'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'ASIDE', 'FIGCAPTION', 'TABLE', 'UL', 'OL', 'DL',
-  'BODY', 'MAIN', 'NAV', 'FIGURE', 'HR', 'TD', 'TH', 'ADDRESS', 'CENTER',
+  'P',
+  'DIV',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'LI',
+  'BLOCKQUOTE',
+  'PRE',
+  'TR',
+  'DD',
+  'DT',
+  'SECTION',
+  'ARTICLE',
+  'HEADER',
+  'FOOTER',
+  'ASIDE',
+  'FIGCAPTION',
+  'TABLE',
+  'UL',
+  'OL',
+  'DL',
+  'BODY',
+  'MAIN',
+  'NAV',
+  'FIGURE',
+  'HR',
+  'TD',
+  'TH',
+  'ADDRESS',
+  'CENTER',
 ]);
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG', 'IMG', 'HEAD', 'TITLE', 'IFRAME', 'OBJECT', 'BUTTON', 'MATH', 'NAV']);
 const LINE_NUMBER_CLASS = /(^|[\s_-])(line-?num(ber)?s?|lineno|linenum|lnum|ln|margin-?num|verse-?num|marginal)([\s_-]|$)/i;
@@ -17,12 +47,17 @@ export interface WalkOptions {
   onAnchor?: (id: string, parasSoFar: number) => void;
 }
 
-function isFootnoteRef(el: Element): boolean {
+function isFootnoteRef(el: Element, before: string): boolean {
   const type = el.getAttribute('epub:type') ?? el.getAttribute('role') ?? '';
   if (/noteref|doc-noteref/.test(type)) return true;
   if (el.tagName === 'SUP') {
+    if (el.querySelector('a[href*="#"]')) return true;
     const t = el.textContent?.trim() ?? '';
-    return /^[\d*†‡§a-z]{1,4}$/i.test(t) || !!el.querySelector('a[href*="#"]');
+    // Ordinals ("19th"), powers ("10⁶", "m²") and other real superscripts stay.
+    if (/^(st|nd|rd|th|er|e|re|o|a|ème)$/i.test(t)) return false;
+    if (/^[*†‡§]{1,3}$/.test(t)) return true;
+    if (!/^\d{1,3}$/.test(t)) return false;
+    return !superscriptStays(before);
   }
   if (el.tagName === 'A') {
     const t = el.textContent?.trim() ?? '';
@@ -31,6 +66,15 @@ function isFootnoteRef(el: Element): boolean {
   }
   return false;
 }
+
+/** A bare superscript number after a digit or a short unit ("10", "km", "mc") is a power, not a note. */
+function superscriptStays(before: string): boolean {
+  if (/\s$/.test(before) || !before) return false;
+  const word = before.match(/[\p{L}\p{N}]+$/u)?.[0] ?? '';
+  return /\d$/.test(word) || (word.length > 0 && word.length <= 3);
+}
+
+const SUPERSCRIPT: Record<string, string> = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
 
 function isLineNumber(el: Element): boolean {
   const cls = (el.getAttribute('class') ?? '') + ' ' + (el.getAttribute('id') ?? '');
@@ -57,10 +101,15 @@ export function walkHtml(root: Element | Document, o: WalkOptions): Para[] {
   let verse = false;
   let page: string | undefined;
   let paraPage: string | undefined;
+  let pre = 0;
 
   const flush = () => {
-    const text = buf.replace(/[ \t\r\f\v]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n').trim();
-    if (text) {
+    const tidy = buf.replace(/[ \t\r\f\v]+/g, ' ').replace(/ *\n */g, '\n');
+    // A blank line inside a poem separates stanzas.
+    const parts = verse ? tidy.split(/\n{2,}/) : [tidy];
+    for (const part of parts) {
+      const text = part.replace(/\n{2,}/g, '\n').trim();
+      if (!text) continue;
       const multi = text.includes('\n');
       paras.push({ text, heading: heading && text.length < 160 ? true : undefined, verse: verse || multi ? true : undefined, page: paraPage ?? page });
     }
@@ -72,7 +121,8 @@ export function walkHtml(root: Element | Document, o: WalkOptions): Para[] {
 
   const visit = (node: Node) => {
     if (node.nodeType === 3) {
-      buf += (node.nodeValue ?? '').replace(/\s+/g, ' ');
+      // Inside <pre> (a poem, lyrics) the line breaks are the text's own.
+      buf += pre > 0 ? (node.nodeValue ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ') : (node.nodeValue ?? '').replace(/\s+/g, ' ');
       return;
     }
     if (node.nodeType !== 1) return;
@@ -81,7 +131,12 @@ export function walkHtml(root: Element | Document, o: WalkOptions): Para[] {
     if (SKIP.has(tag)) return;
     // Project Gutenberg's licence header and footer in its HTML and EPUB editions.
     if (el.id === 'pg-header' || el.id === 'pg-footer' || el.classList?.contains('pg-boilerplate')) return;
-    if (o.removeFootnoteMarkers && isFootnoteRef(el)) return;
+    if (o.removeFootnoteMarkers && isFootnoteRef(el, buf)) return;
+    // A power kept as a superscript number reads as one: "10⁶", "m²".
+    if (tag === 'SUP' && /^\d{1,3}$/.test(el.textContent?.trim() ?? '') && superscriptStays(buf)) {
+      buf += (el.textContent ?? '').trim().replace(/\d/g, (d) => SUPERSCRIPT[d]);
+      return;
+    }
     if (isFootnoteBody(el)) return;
     if (o.removeLineNumbers && isLineNumber(el)) return;
     if (isPageNumber(el)) {
@@ -118,7 +173,10 @@ export function walkHtml(root: Element | Document, o: WalkOptions): Para[] {
       if (buf.trim() && !buf.endsWith('\n')) buf += '\n';
       verse = true;
     }
+    const keepsLines = tag === 'PRE' || /white-space\s*:\s*pre(-wrap|-line)?\b/i.test(el.getAttribute('style') ?? '');
+    if (keepsLines) pre++;
     for (const c of Array.from(el.childNodes)) visit(c);
+    if (keepsLines) pre--;
     if (lineEl) buf += '\n';
     if (block) flush();
   };

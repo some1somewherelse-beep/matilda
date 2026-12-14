@@ -68,3 +68,137 @@ export function readingLog(progress: Record<string, Progress | undefined>, span 
     })(),
   };
 }
+
+/* ---- Finished books, date stamps and today's reading ---- */
+
+export type ReadingState = 'unread' | 'reading' | 'finished';
+
+/** Where a reader is with a book: not started, partway, or finished (once reached the last word). */
+export function readingState(progress: Pick<Progress, 'index' | 'finishedAt'> | undefined, wordCount: number): ReadingState {
+  if (!progress) return 'unread';
+  if (progress.finishedAt || (wordCount > 0 && progress.index >= wordCount)) return 'finished';
+  return progress.index > 0 ? 'reading' : 'unread';
+}
+
+const dayDate = (d: string) => new Date(parse(d));
+/** "Tue 2 December" */
+export const longDay = (d: string | number) =>
+  (typeof d === 'number' ? new Date(d) : dayDate(d)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' });
+/** "2 DEC", the way a library date stamp prints it. */
+export const stampDay = (d: string) => dayDate(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).replace('Sept', 'Sep').toUpperCase();
+
+export interface ReadDays {
+  /** Days with some reading, oldest first (YYYY-MM-DD). */
+  days: string[];
+  seconds: number;
+  /** Average speed over all reading of the book, 0 when too little to tell. */
+  wpm: number;
+}
+
+/** The days a book was read on, with its total time and average speed. A day needs half a minute of reading to count. */
+export function readDays(progress: Pick<Progress, 'daily' | 'wordsRead' | 'secondsRead'> | undefined): ReadDays {
+  const days = Object.entries(progress?.daily ?? {})
+    .filter(([, s]) => s >= 30)
+    .map(([d]) => d)
+    .sort();
+  const seconds = progress?.secondsRead ?? 0;
+  return { days, seconds, wpm: seconds >= 60 ? Math.round((progress?.wordsRead ?? 0) / (seconds / 60)) : 0 };
+}
+
+/** "4 h 12 min", "35 min", "1 min" */
+export function hoursMinutes(seconds: number): string {
+  const m = Math.round(seconds / 60);
+  if (m < 60) return `${Math.max(1, m)} min`;
+  return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+}
+
+/** Public-domain works of familiar length, in words (rounded). */
+export const LENGTHS: [string, number][] = [
+  ['a sonnet', 110],
+  ['the Gettysburg Address', 270],
+  ['the Declaration of Independence', 1_340],
+  ['“The Tell-Tale Heart”', 2_100],
+  ['“The Yellow Wallpaper”', 6_000],
+  ['The Importance of Being Earnest', 22_000],
+  ['Dr Jekyll and Mr Hyde', 25_500],
+  ['A Christmas Carol', 28_500],
+  ['Hamlet', 30_000],
+  ['Heart of Darkness', 38_000],
+  ['The Great Gatsby', 47_000],
+  ['Mrs Dalloway', 64_000],
+  ['Frankenstein', 75_000],
+  ['The Picture of Dorian Gray', 78_000],
+  ['Wuthering Heights', 107_000],
+  ['Pride and Prejudice', 122_000],
+  ['Emma', 160_000],
+  ['Jane Eyre', 183_000],
+  ['Bleak House', 360_000],
+  ['War and Peace', 587_000],
+];
+
+/** "About as long as Pride and Prejudice", "About twice as long as Hamlet". */
+export function lengthLine(words: number): string {
+  if (words < 40) return '';
+  const [name, n] = LENGTHS.reduce((best, x) => (Math.abs(Math.log(words / x[1])) < Math.abs(Math.log(words / best[1])) ? x : best));
+  const r = words / n;
+  if (r < 0.8) return `About ${r < 0.6 ? 'half' : 'three-quarters'} as long as ${name}`;
+  if (r <= 1.25) return `About as long as ${name}`;
+  if (r < 1.75) return `About one and a half times as long as ${name}`;
+  if (r < 2.5) return `About twice as long as ${name}`;
+  return `About ${Math.round(r)} times as long as ${name}`;
+}
+
+export interface TodayRow {
+  id: string;
+  title: string;
+  deadline: string;
+  daysLeft: number;
+  minutesPerDay: number;
+  todayMinutes: number;
+  done: boolean;
+}
+export interface TodayPlan {
+  /** Books still on track, most urgent first. */
+  rows: TodayRow[];
+  /** Books whose finish date has passed. */
+  passed: { id: string; title: string; deadline: string }[];
+  /** Minutes still to read today across every book on track. */
+  minutesLeft: number;
+  done: boolean;
+}
+
+/** Today's reading across every unfinished book with a finish date. Null when there's nothing planned. */
+export function todayPlan(
+  books: Pick<BookMeta, 'id' | 'title' | 'deadline' | 'wordCount'>[],
+  progress: Record<string, Progress | undefined>,
+  wpm: number,
+  now = new Date(),
+): TodayPlan | null {
+  const rows: TodayRow[] = [];
+  const passed: TodayPlan['passed'] = [];
+  for (const b of books) {
+    if (!b.deadline || readingState(progress[b.id], b.wordCount) === 'finished') continue;
+    const p = readingPlan(b, progress[b.id], wpm, now);
+    if (!p || p.finished) continue;
+    if (p.overdue) passed.push({ id: b.id, title: b.title, deadline: b.deadline });
+    else
+      rows.push({
+        id: b.id,
+        title: b.title,
+        deadline: b.deadline,
+        daysLeft: p.daysLeft,
+        minutesPerDay: p.minutesPerDay,
+        todayMinutes: p.todayMinutes,
+        done: p.todayMinutes >= p.minutesPerDay,
+      });
+  }
+  if (!rows.length && !passed.length) return null;
+  const left = (r: TodayRow) => Math.max(0, r.minutesPerDay - r.todayMinutes);
+  // Unfinished targets first, then the nearest date, then the most left to read.
+  rows.sort((a, b) => Number(a.done) - Number(b.done) || a.daysLeft - b.daysLeft || left(b) - left(a));
+  passed.sort((a, b) => a.deadline.localeCompare(b.deadline));
+  const minutesLeft = rows.reduce((n, r) => n + left(r), 0);
+  return { rows, passed, minutesLeft, done: rows.length > 0 && minutesLeft === 0 };
+}
+
+export const minutes = (n: number) => (n === 1 ? '1 minute' : `${n} minutes`);

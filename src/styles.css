@@ -683,6 +683,7 @@ button {
 .reader {
   display: grid;
   grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   height: 100dvh;
   padding: env(safe-area-inset-top) clamp(0.6rem, 3vw, 2rem) 0;
   overflow: hidden;
@@ -721,6 +722,14 @@ button {
 .reader.is-quiet .sheet__folio,
 .reader.is-quiet .rail {
   opacity: 0.12;
+}
+
+/* Keyboard focus brings the controls back while reading. */
+.reader.is-quiet .reader__bar:focus-within,
+.reader.is-quiet .controls:focus-within,
+.reader.is-quiet .sheet__folio:focus-within,
+.reader.is-quiet .rail:focus-within {
+  opacity: 1;
 }
 
 .reader.is-quiet {
@@ -765,6 +774,7 @@ button {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  justify-content: safe center;
   min-height: 0;
   overflow: hidden;
   touch-action: pan-y;
@@ -773,7 +783,8 @@ button {
   cursor: pointer;
 }
 
-.reader.is-playing .sheet__body {
+.reader.is-playing .sheet__body,
+.reader.is-hold .sheet__body {
   touch-action: none;
 }
 
@@ -971,6 +982,10 @@ button {
 
 .pause-card {
   max-width: 32em;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   margin: 0 auto;
   text-align: center;
   cursor: auto;
@@ -1755,6 +1770,23 @@ button {
     padding: 0.4rem 0;
   }
 
+  /* The head is hidden, so the sheet has one row fewer. */
+  .sheet {
+    grid-template-rows: 1fr auto auto;
+    padding-top: 0.6rem;
+  }
+
+  /* Paused: the page gets the room, and the word is marked on it. */
+  .reader:not(.is-playing) .stage {
+    display: none;
+  }
+  .sheet__paused {
+    flex: 1 1 auto;
+    max-height: none;
+    margin-top: 0;
+    mask-image: linear-gradient(to bottom, transparent, #000 0.5rem, #000 calc(100% - 0.5rem), transparent);
+  }
+
   .sheet__head,
   .context {
     display: none;
@@ -1860,10 +1892,11 @@ button {
   background: var(--paper);
   cursor: pointer;
 }
-.quiz__opt:not(:disabled):hover {
+.quiz__opt:not(:disabled):not([aria-disabled='true']):hover {
   border-color: var(--accent);
 }
-.quiz__opt:disabled {
+.quiz__opt:disabled,
+.quiz__opt[aria-disabled='true'] {
   cursor: default;
 }
 .quiz__opt.is-right {
@@ -1877,6 +1910,9 @@ button {
 .quiz__opt.is-dim {
   opacity: 0.55;
 }
+.quiz__why:empty {
+  margin: 0;
+}
 .quiz__why {
   margin: 0.6rem 0 0;
   font-size: 0.95rem;
@@ -1889,7 +1925,6 @@ button {
 /* People and themes */
 .tracker {
   padding: 0.25rem 1.25rem 2rem;
-  overflow-y: auto;
 }
 .tracker h4 {
   margin: 1.3rem 0 0.4rem;
@@ -2415,7 +2450,8 @@ button.tag.is-on {
   margin-top: 2rem;
 }
 
-@media (max-width: 820px) {
+/* Narrow screens, and phones held sideways: stack the passage and notes and let the page scroll. */
+@media (max-width: 820px), (max-height: 560px) {
   .study {
     overflow-y: auto;
     height: auto;

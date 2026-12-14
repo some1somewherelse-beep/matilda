@@ -1,6 +1,32 @@
 /** Recent additions, newest first, shown at the foot of Settings. */
 export const WHATS_NEW: { date: string; items: string[] }[] = [
   {
+    date: '14 December',
+    items: [
+      'Ask the document (A): a question answered from the text itself, with every reference checked word for word.',
+      'Skim (G): headings and the first sentence of each paragraph. Finish in a set time (T): Matilda sets the speed you need.',
+      'Back 15 seconds (R, or hold the back button) when your mind wandered.',
+      'Read for 5, 10, 15 or 25 minutes, with a countdown and a short report at the end.',
+      'Each book remembers its own speed, and two or three words at a time keep small words with the word they belong to.',
+      'Back to where you were: after any jump, one tap takes you back.',
+      'Who’s that? Look up a name (D) to see where they first appeared and their latest mentions.',
+      'Acronyms and defined terms: D on “TOM” shows what this document says it means, and the search tab lists every term.',
+      'Say it plainly (P): a plain English paraphrase of a hard sentence, to help you follow.',
+      'Search finds every match, even in long verse, and a single word shows where it appears across the book (trace a word).',
+      'Verse line numbers are kept: the footer shows the line, and quotes cite lines in MLA.',
+      'Find anything (/ or Ctrl K in the library): books, chapters and words across every book, opening at the match.',
+      'Read a saved quote in context without losing your place.',
+      'Finished books: a proper last page, a Finished mark on the shelf, and a filter for what you’re reading.',
+      'A date slip on each book showing the days you read it.',
+      'Today’s reading: how long to read today to meet every finish date.',
+      'One line a day from your notebook, to keep quotations fresh.',
+      'Keys 1 to 4 save the sentence with a quick tag (Action, Decision, Risk, Question, or your own words), with tag filters in the notebook.',
+      'A chapter journal on the end-of-chapter card, included in your revision notes.',
+      'Study page: critical lens readings, learn quotations by heart, and a revision pack of everything saved for a book.',
+      'Fixes: “Next chapter” no longer skips a chapter, hold-to-read stops when you lift your finger, Back closes sheets on Android, backups no longer contain your keys, imports keep real numbers and read more file encodings, and many phone layout fixes.',
+    ],
+  },
+  {
     date: '13 December',
     items: [
       'Free AI by default: Gemini with a free key, an open-source model on your device, Ollama, or Claude.',
