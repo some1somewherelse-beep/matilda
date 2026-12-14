@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { BookMeta, Progress, Quote } from '../lib/types';
 import { reviewYear, yearInReading } from '../lib/year';
 import { useDialog } from '../hooks/useDialog';
@@ -40,7 +41,8 @@ export function YearInReading({ books, progress, quotes, spines, onClose }: Prop
 
   const hours = y.seconds / 3600;
   const minutes = Math.round(y.seconds / 60);
-  return (
+  // On the body, so it sits above everything and nothing in the library styles it.
+  return createPortal(
     <div className="year" ref={page} role="dialog" aria-modal="true" aria-labelledby="year-title">
       <div className="year__bar">
         <button className="btn btn--ghost year__close" onClick={onClose}>
@@ -80,7 +82,7 @@ export function YearInReading({ books, progress, quotes, spines, onClose }: Prop
           )}
           {y.words > 0 && (
             <section className="year__stat">
-              <p className="year__num">{y.words.toLocaleString('en-GB')}</p>
+              <p className={`year__num ${y.words >= 100_000 ? 'year__num--long' : ''}`}>{y.words.toLocaleString('en-GB')}</p>
               <h2>words read</h2>
               {y.length && <p className="year__aside">{y.length}</p>}
             </section>
@@ -107,7 +109,10 @@ export function YearInReading({ books, progress, quotes, spines, onClose }: Prop
               <p className="year__num">{y.longestRun.days}</p>
               <h2>days in a row, your longest run</h2>
               <p className="year__aside">
-                {dayMonth(y.longestRun.from)} to {dayMonth(y.longestRun.to)}.
+                {y.longestRun.from.slice(0, 7) === y.longestRun.to.slice(0, 7)
+                  ? `${Number(y.longestRun.from.slice(8))} to ${dayMonth(y.longestRun.to)}`
+                  : `${dayMonth(y.longestRun.from)} to ${dayMonth(y.longestRun.to)}`}
+                .
               </p>
             </section>
           )}
@@ -141,7 +146,8 @@ export function YearInReading({ books, progress, quotes, spines, onClose }: Prop
           </button>
         </p>
       </article>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

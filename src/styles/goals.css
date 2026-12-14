@@ -113,14 +113,13 @@
   font-size: 0.85rem;
 }
 .remind__days {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 3.2rem));
+  gap: 0.25rem;
 }
 .remind__days button {
-  min-width: 2.75rem;
   min-height: 2.75rem;
-  padding: 0 0.4rem;
+  padding: 0;
   border: 1px solid var(--rule);
   border-radius: 6px;
   background: none;
@@ -219,11 +218,17 @@
   font-size: clamp(2.8rem, 10vw, 4.6rem);
   line-height: 1;
   font-variant-numeric: lining-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+.year__num--long {
+  font-size: clamp(2.3rem, 7vw, 3.5rem);
+  /* Keep its label in line with the bigger numbers beside it. */
+  padding-top: calc(clamp(2.8rem, 10vw, 4.6rem) - clamp(2.3rem, 7vw, 3.5rem));
 }
 .year__num--title {
   font-size: clamp(1.8rem, 6vw, 2.6rem);
   font-style: italic;
+  white-space: normal;
 }
 .year__aside {
   margin: 0.35rem 0 0;
