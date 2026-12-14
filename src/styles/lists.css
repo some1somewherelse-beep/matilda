@@ -208,3 +208,229 @@
     transition: none;
   }
 }
+
+/* ---- Compare versions ---- */
+
+.modal__card.cmp {
+  --cmp-pad: 1.8rem;
+  gap: 0.9rem;
+  padding: var(--cmp-pad);
+}
+
+.cmp--result {
+  width: min(52rem, 100%);
+}
+
+.cmp__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.cmp__head h2 {
+  margin: 0;
+}
+
+.modal__card .cmp__head .btn {
+  justify-self: auto;
+}
+
+.cmp__choose,
+.cmp__result {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.cmp__choose p,
+.cmp__result p {
+  margin: 0;
+}
+
+.cmp__pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.cmp__pick label {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.cmp__file {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--rule);
+}
+
+.cmp__versions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.4rem 1.5rem;
+  margin: 0;
+}
+
+.cmp__versions dt {
+  font-size: var(--t-1);
+  font-style: italic;
+  color: var(--soft);
+}
+
+.cmp__versions dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cmp__row {
+  gap: 0.4rem 0.8rem;
+}
+
+.modal__card .cmp__row .btn,
+.modal__card .cmp__nav .btn {
+  justify-self: auto;
+}
+
+.cmp__summary {
+  font-size: var(--t1);
+  font-style: italic;
+}
+
+.cmp__nav {
+  position: sticky;
+  top: calc(-1 * var(--cmp-pad));
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.7rem;
+  margin: 0 calc(-1 * var(--cmp-pad));
+  padding: 0.6rem var(--cmp-pad);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+
+.cmp__read {
+  margin-left: auto;
+}
+
+.cmp__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.cmp__li {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.cmp__gap {
+  font-size: var(--t-1);
+  font-style: italic;
+  color: var(--soft);
+  text-align: center;
+  border-top: 1px dashed var(--rule);
+  padding-top: 0.3rem;
+}
+
+.cmp__change {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-left-width: 4px;
+  border-radius: 4px;
+  scroll-margin-top: 4.5rem;
+}
+
+.cmp__change:focus-visible,
+.cmp__change.is-current {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cmp__change--added {
+  border-left-style: double;
+  border-left-width: 6px;
+}
+
+.cmp__change--removed {
+  border-left-style: dashed;
+}
+
+.cmp__label {
+  margin: 0;
+  font-size: var(--t-1);
+  font-weight: 400;
+}
+
+.cmp__tag {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cmp__text {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.cmp__text ins,
+.cmp__text del {
+  padding: 0 0.1em;
+  border-radius: 2px;
+  color: var(--ink);
+}
+
+/* Not colour alone: added words are underlined, removed words struck through. */
+.cmp__text ins {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+  background: color-mix(in srgb, #2e8b57 22%, transparent);
+}
+
+.cmp__text del {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  background: color-mix(in srgb, #c0392b 18%, transparent);
+}
+
+.cmp__change--added .cmp__text ins,
+.cmp__change--removed .cmp__text del {
+  background: none;
+}
+
+.cmp__change--removed .cmp__text {
+  color: var(--soft);
+}
+
+.modal__card .cmp__change .link {
+  justify-self: start;
+}
+
+@media (forced-colors: active) {
+  .cmp__text ins,
+  .cmp__text del {
+    background: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .modal__card.cmp {
+    --cmp-pad: 1.1rem;
+  }
+  .cmp__nav {
+    gap: 0.4rem 0.5rem;
+    padding-block: 0.45rem;
+  }
+  .cmp__change {
+    padding: 0.6rem 0.7rem;
+  }
+}

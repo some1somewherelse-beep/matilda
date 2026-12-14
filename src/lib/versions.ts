@@ -313,3 +313,55 @@ export function summary(c: VersionDiff['counts']): string {
   if (!bits.length) return 'No changes: the two versions have the same text.';
   return bits.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.';
 }
+
+/** One version's paragraphs in reading order (the order the reader counts them), with the chapter each is in. */
+export function flatten(chapters: readonly { title: string; paras: readonly { text: string }[] }[]): { texts: string[]; chapter: number[] } {
+  const texts: string[] = [];
+  const chapter: number[] = [];
+  chapters.forEach((c, ci) =>
+    c.paras.forEach((p) => {
+      texts.push(p.text);
+      chapter.push(ci);
+    }),
+  );
+  return { texts, chapter };
+}
+
+/** Only the changes, numbered from 1, each with where it is. */
+export const changesOnly = (d: VersionDiff) => d.items.filter((c): c is Exclude<Change, { kind: 'same' }> => c.kind !== 'same');
+
+const KIND_LABEL = { changed: 'changed', added: 'added', removed: 'removed' } as const;
+
+/**
+ * The changes as chapters of a document to read at speed: one chapter per change, holding the new text
+ * (and, for a changed paragraph, the words taken out). `where` names the place of a change, e.g. its chapter.
+ */
+export function changesChapters(
+  d: VersionDiff,
+  older: readonly string[],
+  newer: readonly string[],
+  where?: (c: Exclude<Change, { kind: 'same' }>) => string | undefined,
+): { title: string; paras: { text: string }[] }[] {
+  const list = changesOnly(d);
+  return list.map((c, k) => {
+    const place = where?.(c);
+    const title = `Change ${k + 1} of ${list.length}: ${KIND_LABEL[c.kind]}${place ? `, ${place}` : ''}`;
+    if (c.kind === 'added') return { title, paras: [{ text: newer[c.b] }] };
+    if (c.kind === 'removed') return { title, paras: [{ text: `Removed: ${older[c.a]}` }] };
+    const parts = c.parts.length ? c.parts : wordDiff(older[c.a], newer[c.b]);
+    const gone = parts.filter((p) => p.kind === 'del').map((p) => p.text);
+    const paras = [{ text: newer[c.b] }];
+    if (gone.length) paras.push({ text: `Taken out: ${gone.join(' … ')}` });
+    return { title, paras };
+  });
+}
+
+/** Whether two versions have exactly the same paragraphs (quotes, dashes and spacing aside). */
+export function sameParagraphs(
+  a: readonly { title: string; paras: readonly { text: string }[] }[],
+  b: readonly { title: string; paras: readonly { text: string }[] }[],
+): boolean {
+  const x = flatten(a).texts;
+  const y = flatten(b).texts;
+  return x.length === y.length && x.every((t, i) => normalise(t) === normalise(y[i]));
+}

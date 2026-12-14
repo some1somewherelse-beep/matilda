@@ -30,6 +30,7 @@ import { FirstSteps, NotebookEmpty, ReadingLogEmpty } from './FirstSteps';
 import { WantToRead } from './WantToRead';
 
 const QuoteCheck = lazy(() => import('./QuoteCheck').then((m) => ({ default: m.QuoteCheck })));
+const CompareVersions = lazy(() => import('./CompareVersions').then((m) => ({ default: m.CompareVersions })));
 
 interface Props {
   books: BookMeta[];
@@ -435,6 +436,7 @@ function OpenBook({
   const [edition, setEdition] = useState<Edition>(meta.edition ?? {});
   const [confirm, setConfirm] = useState(false);
   const [briefing, setBriefing] = useState(false);
+  const [comparing, setComparing] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -583,6 +585,11 @@ function OpenBook({
                 onQuote={(i) => onOpen(meta.id, undefined, i, true)}
               />
             )}
+            {comparing && (
+              <Suspense fallback={null}>
+                <CompareVersions meta={meta} settings={settings} onOpen={onOpen} onClose={() => setComparing(false)} />
+              </Suspense>
+            )}
             <OnDeviceSwitch meta={meta} onChanged={onProgressChanged} />
             <PlaySwitch play={play} />
             <div className="spread__minor">
@@ -595,6 +602,9 @@ function OpenBook({
                 Edit title and details
               </button>
               <CoverLinks bookId={meta.id} has={!!cover} />
+              <button className="link" onClick={() => setComparing(true)}>
+                Compare with another version
+              </button>
               {confirm ? (
                 <span>
                   Remove this book and its progress?{' '}

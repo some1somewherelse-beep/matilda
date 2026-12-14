@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { diffSeq, diffVersions, normalise, similarity, summary, withWordChanges, wordDiff, type Run } from '../versions';
+import {
+  changesChapters,
+  changesOnly,
+  sameParagraphs,
+  diffSeq,
+  diffVersions,
+  flatten,
+  normalise,
+  similarity,
+  summary,
+  withWordChanges,
+  wordDiff,
+  type Run,
+} from '../versions';
 
 /** Apply an edit script to check it really turns a into b. */
 function apply(a: string[], b: string[], runs: Run[]): string[] {
@@ -139,5 +152,42 @@ describe('comparing two versions of a document', () => {
     expect(performance.now() - t).toBeLessThan(3000);
     expect(d.counts.same).toBe(0);
     expect(d.counts.added + d.counts.changed).toBe(2500);
+  });
+});
+
+describe('reading the changes', () => {
+  it('lists paragraphs in reader order and makes a chapter for each change', () => {
+    const older = {
+      chapters: [
+        { title: 'One', paras: [{ text: 'Keep this.' }, { text: 'Pay within 30 days.' }] },
+        { title: 'Two', paras: [{ text: 'Old clause.' }] },
+      ],
+    };
+    const newer = {
+      chapters: [
+        { title: 'One', paras: [{ text: 'Keep this.' }, { text: 'Pay within 14 days.' }] },
+        { title: 'Two', paras: [{ text: 'A completely new clause here.' }] },
+      ],
+    };
+    const a = flatten(older.chapters);
+    const b = flatten(newer.chapters);
+    expect(b).toEqual({ texts: ['Keep this.', 'Pay within 14 days.', 'A completely new clause here.'], chapter: [0, 0, 1] });
+    const d = diffVersions(a.texts, b.texts);
+    expect(changesOnly(d).map((c) => c.kind)).toEqual(['changed', 'removed', 'added']);
+    const chapters = changesChapters(d, a.texts, b.texts, (c) => newer.chapters[c.kind === 'removed' ? a.chapter[c.a] : b.chapter[c.b]].title);
+    expect(chapters).toEqual([
+      { title: 'Change 1 of 3: changed, One', paras: [{ text: 'Pay within 14 days.' }, { text: 'Taken out: 30' }] },
+      { title: 'Change 2 of 3: removed, Two', paras: [{ text: 'Removed: Old clause.' }] },
+      { title: 'Change 3 of 3: added, Two', paras: [{ text: 'A completely new clause here.' }] },
+    ]);
+  });
+});
+
+describe('telling a revised version from the same text', () => {
+  it('counts only quote, dash and spacing differences as the same', () => {
+    const one = [{ title: 'A', paras: [{ text: '“Hello,”  she said.' }, { text: 'Pay within 30 days.' }] }];
+    expect(sameParagraphs(one, [{ title: 'B', paras: [{ text: '"Hello," she said.' }, { text: 'Pay within 30 days.' }] }])).toBe(true);
+    expect(sameParagraphs(one, [{ title: 'A', paras: [{ text: '“Hello,” she said.' }, { text: 'Pay within 14 days.' }] }])).toBe(false);
+    expect(sameParagraphs(one, [{ title: 'A', paras: [{ text: '“Hello,” she said.' }] }])).toBe(false);
   });
 });
