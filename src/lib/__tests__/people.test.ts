@@ -315,3 +315,11 @@ describe('AI profile', () => {
     ).rejects.toThrow(/isn’t mentioned in the book/);
   });
 });
+
+describe('strip summary for plays', () => {
+  it('names scenes, without a doubled full stop', () => {
+    expect(stripSummary([0, 12], ['SCENE I.', 'SCENE III. A heath.'], ['word spoken', 'words spoken'], ['scene', 'scenes'])).toBe(
+      '12 words spoken in 1 of 2 scenes. Most in SCENE III. A heath (12 words spoken).',
+    );
+  });
+});

@@ -295,7 +295,12 @@ export function perChapter(tk: Pick<Tokenized, 'tokens' | 'chapterStart'>, posit
 }
 
 /** A sentence for screen readers (and for everyone, under the strip) on where someone appears most. */
-export function stripSummary(counts: number[], titles: string[], unit: [string, string] = ['mention', 'mentions']): string {
+export function stripSummary(
+  counts: number[],
+  titles: string[],
+  unit: [string, string] = ['mention', 'mentions'],
+  part: [string, string] = ['chapter', 'chapters'],
+): string {
   const total = counts.reduce((s, n) => s + n, 0);
   if (!total) return `No ${unit[1]} yet.`;
   const inCh = counts.filter((n) => n > 0).length;
@@ -304,7 +309,8 @@ export function stripSummary(counts: number[], titles: string[], unit: [string, 
     if (n > counts[best]) best = i;
   });
   const u = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? unit[0] : unit[1]}`;
-  return `${u(total)} in ${inCh} of ${counts.length} ${counts.length === 1 ? 'chapter' : 'chapters'}. Most in ${titles[best] ?? `chapter ${best + 1}`} (${u(counts[best])}).`;
+  const title = (titles[best] ?? `${part[0]} ${best + 1}`).replace(/[.:;,]+$/, '');
+  return `${u(total)} in ${inCh} of ${counts.length} ${counts.length === 1 ? part[0] : part[1]}. Most in ${title} (${u(counts[best])}).`;
 }
 
 /**

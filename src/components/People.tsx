@@ -316,6 +316,7 @@ function PersonProfile({
               unit={['word spoken', 'words spoken']}
               heading="Words spoken in each scene"
               extra={(i) => plural(speech.byChapter[i].speeches, 'speech', 'speeches')}
+              part={['scene', 'scenes']}
             />
           )
         : mentions.length > 0 && (
@@ -401,7 +402,10 @@ function Strip({
   unit,
   heading,
   extra,
+  part,
 }: {
+  /** What each bar stands for: chapters, or scenes in a play. */
+  part?: [string, string];
   counts: number[];
   titles: string[];
   here: number;
@@ -411,41 +415,38 @@ function Strip({
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const [table, setTable] = useState(false);
-  const COL = 8;
-  const W = Math.max(1, counts.length) * COL;
+  // A fixed width, shared out between the bars: thin bars for a long book, never fat ones for a short one.
+  const W = 280;
   const H = 40;
+  const col = W / Math.max(1, counts.length);
+  const bw = Math.max(0.6, Math.min(col * 0.6, 10));
   const max = Math.max(1, ...counts);
-  const summary = stripSummary(counts, titles, unit);
+  const summary = stripSummary(counts, titles, unit, part);
   const on = hover;
   return (
     <figure className="person__strip">
       <h4>{heading}</h4>
-      <svg
-        viewBox={`0 0 ${W} ${H + 6}`}
-        style={{ maxWidth: Math.max(120, counts.length * 18) }}
-        role="img"
-        aria-label={summary}
-        onPointerLeave={() => setHover(null)}
-      >
+      <svg viewBox={`0 0 ${W} ${H + 7}`} role="img" aria-label={summary} onPointerLeave={() => setHover(null)}>
         <line x1="0" x2={W} y1={H + 0.5} y2={H + 0.5} className="person__base" />
         {counts.map((v, i) => {
           const bh = v ? Math.max(2, (v / max) * (H - 2)) : 0;
+          const cx = i * col + col / 2;
           return (
             <g key={i} onPointerEnter={() => setHover(i)} onPointerDown={() => setHover(i)}>
-              <rect x={i * COL} y="0" width={COL} height={H + 6} fill="transparent" />
+              <rect x={i * col} y="0" width={col} height={H + 7} fill="transparent" />
               {bh > 0 ? (
                 <rect
                   className={`person__bar ${i === here ? 'is-here' : ''} ${i === on ? 'is-on' : ''}`}
-                  x={i * COL + 2}
+                  x={cx - bw / 2}
                   y={H - bh}
-                  width={COL - 4}
+                  width={bw}
                   height={bh}
-                  rx="1"
+                  rx={Math.min(1, bw / 3)}
                 />
               ) : (
-                <rect className="person__none" x={i * COL + COL / 2 - 1} y={H - 2} width="2" height="2" rx="1" />
+                col >= 4 && <circle className="person__none" cx={cx} cy={H - 1.5} r="1.2" />
               )}
-              {i === here && <path className="person__here" d={`M${i * COL + COL / 2},${H + 2} l2.5,4 h-5 z`} />}
+              {i === here && <path className="person__here" d={`M${cx},${H + 2} l3,5 h-6 z`} />}
             </g>
           );
         })}
@@ -459,7 +460,7 @@ function Strip({
             </>
           ) : (
             <>
-              {summary} <span className="muted">The marker shows your chapter.</span>
+              {summary} <span className="muted">The marker shows your {part?.[0] ?? 'chapter'}.</span>
             </>
           )}
         </span>
@@ -620,7 +621,7 @@ function AiProfile({
 
   const where = (i: number, page?: string) => {
     const t = tk.tokens[i];
-    return `${book.chapters[t?.chapter ?? 0]?.title ?? ''}${page ? `, p. ${page}` : ''}`;
+    return `${(book.chapters[t?.chapter ?? 0]?.title ?? '').replace(/[.:;,]+$/, '')}${page ? `, p. ${page}` : ''}`;
   };
 
   return (

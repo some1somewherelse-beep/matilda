@@ -143,6 +143,7 @@
 .person__strip svg {
   display: block;
   width: 100%;
+  max-width: 24rem;
   height: auto;
   overflow: visible;
   touch-action: pan-y;
