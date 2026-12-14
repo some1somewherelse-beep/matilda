@@ -1,7 +1,7 @@
 import { keys } from 'idb-keyval';
 import type { Allusion, ContextCard, Gloss, SeminarBrief, Tracker } from './ai';
 import type { Quote } from './types';
-import { getAi, getQuizScores, getSummary, listQuotes, rawGet, type QuizScores } from './storage';
+import { getAi, getJournal, getQuizScores, getSummary, listQuotes, rawGet, type QuizScores } from './storage';
 
 /**
  * A revision pack: everything already saved for one book, gathered into one
@@ -20,6 +20,8 @@ export interface PackData {
   allusions: Allusion[];
   seminars: { chapter: number; brief: SeminarBrief }[];
   scores: QuizScores;
+  /** The reader's own chapter journal entries, by chapter. */
+  journal?: Record<number, string>;
 }
 
 export type Block =
@@ -52,7 +54,7 @@ export async function loadPackData(book: { id: string; title: string; author?: s
       .map((k) => k.slice(`ai:${kind}:${book.id}:`.length))
       .sort((a, b) => byScope(a) - byScope(b));
   const n = book.chapters.length;
-  const [context, summaries, trackers, quotes, glossLists, alluLists, seminars, scores] = await Promise.all([
+  const [context, summaries, trackers, quotes, glossLists, alluLists, seminars, scores, journal] = await Promise.all([
     getAi<ContextCard>('context', book.id, 'book'),
     Promise.all(Array.from({ length: n }, (_, i) => getSummary(book.id, i))),
     Promise.all(Array.from({ length: n }, (_, i) => getAi<Tracker>('tracker', book.id, i))),
@@ -61,6 +63,7 @@ export async function loadPackData(book: { id: string; title: string; author?: s
     Promise.all(scoped('allusions').map((s) => rawGet<Allusion[]>(`ai:allusions:${book.id}:${s}`))),
     Promise.all(scoped('seminar').map(async (s) => ({ chapter: Number(s), brief: await rawGet<SeminarBrief>(`ai:seminar:${book.id}:${s}`) }))),
     getQuizScores(book.id),
+    getJournal(book.id),
   ]);
   return {
     title: book.title,
@@ -74,6 +77,7 @@ export async function loadPackData(book: { id: string; title: string; author?: s
     allusions: alluLists.flatMap((a) => (Array.isArray(a) ? a : [])),
     seminars: seminars.filter((s): s is { chapter: number; brief: SeminarBrief } => !!s.brief && Number.isFinite(s.chapter)),
     scores,
+    journal: journal.entries,
   };
 }
 
@@ -114,6 +118,14 @@ export function revisionPack(d: PackData): Section[] {
       chapterBlocks.push({ kind: 'p', text: `Themes and motifs: ${motifs.map((x) => `${x.motif} (${x.note.replace(/\.$/, '')})`).join('; ')}.` });
   });
   if (chapterBlocks.length) out.push({ heading: 'Chapter by chapter', ai: true, blocks: chapterBlocks });
+
+  const journalBlocks: Block[] = [];
+  d.chapters.forEach((title, i) => {
+    const j = d.journal?.[i]?.trim();
+    if (!j) return;
+    journalBlocks.push({ kind: 'h3', text: title }, ...j.split(/\n+/).map((t) => ({ kind: 'p' as const, text: t })));
+  });
+  if (journalBlocks.length) out.push({ heading: 'Your chapter journal', ai: false, blocks: journalBlocks });
 
   if (d.quotes.length) {
     // Oldest first within a theme reads in book order more often than not; a quote with several themes appears under each.

@@ -337,7 +337,7 @@ export default function App() {
       const key = pasteKey(text);
       const shelf = await listBooks();
       const again = recentPaste(loadPasteLog(), key, Date.now(), (id) => shelf.some((b) => b.id === id));
-      if (again) {
+      if (again && open && !onDevice) {
         await openBook(again);
         setUndo(null);
         setNotice('You pasted this earlier, so here it is again.');
@@ -664,7 +664,8 @@ export default function App() {
           onClose={() => setFinding(false)}
           onOpen={(id, chapter, at) => {
             setFinding(false);
-            void openBook(id, chapter, at);
+            // A match inside the text opens as a peek, so your saved place stays where it was.
+            void openBook(id, chapter, at, at !== undefined);
           }}
           onQuote={(q) => {
             setFinding(false);

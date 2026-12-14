@@ -259,6 +259,8 @@ export function Reader(p: Props) {
   }>();
   // "Say it plainly": the start of the sentence being paraphrased.
   const [plain, setPlain] = useState<number | null>(null);
+  const plainRef = useRef(plain);
+  plainRef.current = plain;
   // Back to where you were: a far jump remembers the place it left until you read on or go back.
   const [back, setBack] = useState<{ from: number; to: number } | null>(null);
   const jumpTo = useCallback(
@@ -547,6 +549,7 @@ export function Reader(p: Props) {
       else if (k === 'Escape') {
         if (drawer) setDrawer(false);
         else if (lookupRef.current) setLookup(null);
+        else if (plainRef.current !== null) setPlain(null);
         else if (r.playing) r.stop();
         else void exit();
       } else return;

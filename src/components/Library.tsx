@@ -33,7 +33,7 @@ interface Props {
   /** On touch screens: add what's on the clipboard. */
   onReadClipboard?: () => void;
   onSample: () => void;
-  onOpen: (id: string, chapter?: number, at?: number) => void;
+  onOpen: (id: string, chapter?: number, at?: number, peek?: boolean) => void;
   onDelete: (id: string) => void;
   onRename: (id: string, title: string, author?: string) => void;
   onSetDeadline: (id: string, deadline?: string) => void;
@@ -126,12 +126,12 @@ export function Library(p: Props) {
               {!p.syncStatus.online
                 ? 'Offline'
                 : p.syncStatus.error
-                ? 'Sync problem'
-                : p.syncStatus.busy
-                  ? 'Syncing…'
-                  : p.syncStatus.lastSynced
-                    ? `Synced ${new Date(p.syncStatus.lastSynced).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                    : 'Sync on'}
+                  ? 'Sync problem'
+                  : p.syncStatus.busy
+                    ? 'Syncing…'
+                    : p.syncStatus.lastSynced
+                      ? `Synced ${new Date(p.syncStatus.lastSynced).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                      : 'Sync on'}
             </button>
           )}
           {p.onFind && p.books.length > 0 && <FindButton onClick={p.onFind} />}
@@ -141,7 +141,13 @@ export function Library(p: Props) {
         </nav>
       </header>
 
-      <input ref={fileInput} type="file" accept={ACCEPT} multiple hidden onChange={(e) => {
+      <input
+        ref={fileInput}
+        type="file"
+        accept={ACCEPT}
+        multiple
+        hidden
+        onChange={(e) => {
           const files = Array.from(e.target.files ?? []);
           // Clear it so choosing the same file again still works.
           e.target.value = '';
@@ -171,8 +177,8 @@ export function Library(p: Props) {
           <div className="welcome__page">
             <h1>Read the whole book. Faster.</h1>
             <p>
-              Matilda shows a text one word at a time, holding your eye still on the letter it recognises fastest. Add a set text or a report and
-              read it at two or three times your normal pace, with every chapter a tap away.
+              Matilda shows a text one word at a time, holding your eye still on the letter it recognises fastest. Add a set text or a report and read it at two
+              or three times your normal pace, with every chapter a tap away.
             </p>
             <div className="welcome__actions">
               <button className="btn btn--primary" onClick={() => fileInput.current?.click()}>
@@ -252,7 +258,14 @@ export function Library(p: Props) {
             <div className="shelf__plank" aria-hidden="true" />
             {tools && (
               <div className="shelf__tools">
-                <input className="field field--inline" type="search" placeholder="Find a book" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a book by title or author" />
+                <input
+                  className="field field--inline"
+                  type="search"
+                  placeholder="Find a book"
+                  value={find}
+                  onChange={(e) => setFind(e.target.value)}
+                  aria-label="Find a book by title or author"
+                />
                 <label>
                   <span className="muted">Order by</span>{' '}
                   <select className="field field--inline" value={order} onChange={(e) => setOrder(e.target.value as typeof order)}>
@@ -451,13 +464,9 @@ function OpenBook({
                 <dt>Read</dt>
                 <dd>{finished && !rereading ? 'Finished' : `${pct}%`}</dd>
               </div>
-              <div>
-                <dt>Left at {wpm} wpm</dt>
-                <dd>{formatDuration(leftMs)}</dd>
-              </div>
               {(!finished || rereading) && (
                 <div>
-                  <dt>Left at {settings.wpm} wpm</dt>
+                  <dt>Left at {wpm} wpm</dt>
                   <dd>{formatDuration(leftMs)}</dd>
                 </div>
               )}
@@ -509,12 +518,12 @@ function OpenBook({
             {book && <RevisionPack book={book} className="spread__pack" />}
             {briefing && book && tk && (
               <BriefPanel
-                book={book}
+                book={{ ...book, confidential: meta.confidential }}
                 tk={tk}
                 settings={settings}
                 onClose={() => setBriefing(false)}
-                onSection={(c) => onOpen(meta.id, c)}
-                onQuote={(i) => onOpen(meta.id, undefined, i)}
+                onSection={(c) => onOpen(meta.id, c, undefined, true)}
+                onQuote={(i) => onOpen(meta.id, undefined, i, true)}
               />
             )}
             <OnDeviceSwitch meta={meta} onChanged={onProgressChanged} />
@@ -664,7 +673,14 @@ function Notebook({
         </div>
       </div>
       {(quotes.length > 5 || needle) && (
-        <input className="field notebook__find" type="search" placeholder="Find a quote, note or tag" aria-label="Find in your notebook" value={find} onChange={(e) => setFind(e.target.value)} />
+        <input
+          className="field notebook__find"
+          type="search"
+          placeholder="Find a quote, note or tag"
+          aria-label="Find in your notebook"
+          value={find}
+          onChange={(e) => setFind(e.target.value)}
+        />
       )}
       {tags.length > 0 && (
         <div className="notebook__tags" role="group" aria-label="Show quotes tagged">
@@ -701,7 +717,16 @@ function Notebook({
               {q.author ? `${q.author}, ` : ''}
               <em>{q.bookTitle}</em>, {q.chapterTitle}
               {q.page ? `, p. ${q.page}` : ''}
-              {q.tags?.length ? <span className="quote__tags"> {q.tags.map((t) => <span key={t} className="tag">{t}</span>)}</span> : null}
+              {q.tags?.length ? (
+                <span className="quote__tags">
+                  {' '}
+                  {q.tags.map((t) => (
+                    <span key={t} className="tag">
+                      {t}
+                    </span>
+                  ))}
+                </span>
+              ) : null}
             </p>
             <QuoteNote q={q} onChanged={onChanged} />
             <div className="quote__tools">

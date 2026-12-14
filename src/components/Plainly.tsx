@@ -59,9 +59,11 @@ export function Plainly({ book, tk, start, settings, onClose }: { book: StoredBo
       ) : ai.error ? (
         <p className="hint hint--error">
           {ai.error}{' '}
-          <button className="link" onClick={() => void ai.start()}>
-            Try again
-          </button>
+          {!/kept on this device only/.test(ai.error) && (
+            <button className="link" onClick={() => void ai.start()}>
+              Try again
+            </button>
+          )}
         </p>
       ) : (
         <p className="hint">{work ?? 'Putting it plainly…'}</p>
