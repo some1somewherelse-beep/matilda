@@ -121,6 +121,18 @@ Mr. Bennet was among the earliest of those who waited on Mr. Bingley.
 
 Yes.
 
+Certainly. She would go.
+
+Nonsense. He laughed.
+
+Certainly. It was so.
+
+Nonsense. Not at all.
+
+Certainly. They went.
+
+Nonsense. She smiled.
+
 “I hope Mr. Bingley will like it, Lizzy.”
 `;
 
@@ -224,6 +236,23 @@ describe('detectSpeakers', () => {
     const he = tk.tokens.findIndex((t) => t.text === 'He.');
     expect(s.names[s.who[he]]).toBe('Barnardo');
     expect(s.label[he]).toBe(0);
+  });
+  it('finds names in ordinary type before the speech (“Ham. To be”)', () => {
+    const lines = [
+      'Ham. Hail to your lordship!',
+      'Hor. The same, my lord, and your poor servant ever.',
+      'Ham. Sir, my good friend, I’ll change that name with you.',
+      'Hor. A truant disposition, good my lord.',
+      'Ham. I would not hear your enemy say so.',
+      'Hor. My lord, I came to see your father’s funeral.',
+      'Ham. I pray thee do not mock me, fellow-student.',
+      'Hor. Indeed, my lord, it followed hard upon.',
+    ];
+    const tk = fromText(lines.join('\n\n'));
+    const s = detectSpeakers(tk)!;
+    expect(s.names).toEqual(['Ham', 'Hor']);
+    expect(castList(s).map((c) => c.speeches)).toEqual([4, 4]);
+    expect(s.names[s.who[tk.tokens.findIndex((t) => t.text === 'truant')]]).toBe('Hor');
   });
   it('does not take a novel for a play', () => {
     expect(detectSpeakers(fromText(NOVEL))).toBeNull();

@@ -28,8 +28,13 @@ export function PlaySwitch({ play }: { play: PlayState }) {
 export function SpeakerLine({ speakers, index }: { speakers: Speakers; index: number }) {
   const id = speakers.who[index] ?? -1;
   return (
-    <p className={`speaker ${speakers.label[index] ? 'is-new' : ''}`} aria-hidden="true">
-      {id >= 0 ? speakers.names[id] : ''}
+    <p className={`speaker ${speakers.label[index] ? 'is-new' : ''}`}>
+      {id >= 0 && (
+        <>
+          <span className="sr-only">Speaking: </span>
+          {speakers.names[id]}
+        </>
+      )}
     </p>
   );
 }

@@ -116,13 +116,13 @@ export interface DetectOptions {
 /**
  * Find the speakers in a play. Returns null for books that aren't plays: at least two names must
  * each label three or more speeches, and labels must start a clear share of the paragraphs (a
- * quarter; with `force`, when the reader asked for play mode, a twentieth).
+ * quarter in capitals, half in ordinary type; far less with `force`, when the reader asked).
  */
 export function detectSpeakers(tk: Pick<Tokenized, 'tokens' | 'paraStart' | 'paras'>, o: DetectOptions = {}): Speakers | null {
   const { tokens, paraStart, paras } = tk;
   const n = tokens.length;
   // First pass: every candidate label at a line start.
-  const found: { at: number; c: Candidate; text: string }[] = [];
+  const found: { at: number; c: Candidate; style: 'caps' | 'line' | 'inline'; text: string }[] = [];
   let textParas = 0;
   for (let p = 0; p < paras.length; p++) {
     const from = paraStart[p];
@@ -142,11 +142,11 @@ export function detectSpeakers(tk: Pick<Tokenized, 'tokens' | 'paraStart' | 'par
       const ended = /[.:]$/.test(tokens[s + c.len - 1].text);
       const wholeLine = s + c.len === to || tokens[s + c.len - 1].lineEnd;
       if (!ended && !wholeLine) continue;
-      // A name in ordinary type is a label only when it stands on its own line.
-      if (!c.caps && !wholeLine) continue;
       found.push({
         at: s,
         c,
+        // How the play sets its labels: in capitals, a name on its own line, or a name and a full stop before the speech.
+        style: c.caps ? 'caps' : wholeLine ? 'line' : 'inline',
         text: tokens
           .slice(s, s + c.len)
           .map((t) => t.text.replace(/[.:]$/, ''))
@@ -154,27 +154,37 @@ export function detectSpeakers(tk: Pick<Tokenized, 'tokens' | 'paraStart' | 'par
       });
     }
   }
-  const count = new Map<string, { caps: number; plain: number; first: string }>();
+  type Style = (typeof found)[number]['style'];
+  const count = new Map<string, { n: Record<Style, number>; first: string }>();
   for (const f of found) {
-    const m = count.get(f.c.key) ?? { caps: 0, plain: 0, first: f.text };
-    if (f.c.caps) m.caps++;
-    else m.plain++;
+    const m = count.get(f.c.key) ?? { n: { caps: 0, line: 0, inline: 0 }, first: f.text };
+    m.n[f.style]++;
     count.set(f.c.key, m);
   }
-  const recurring = [...count].filter(([, m]) => m.caps + m.plain >= 3);
-  const capsOcc = recurring.reduce((a, [, m]) => a + m.caps, 0);
-  const plainOcc = recurring.reduce((a, [, m]) => a + m.plain, 0);
-  // Plays set their labels one way: all in capitals, or names on their own line in ordinary type.
-  const caps = capsOcc >= plainOcc;
-  const isRecurring = new Set(recurring.map(([k]) => k));
-  const accept = (f: (typeof found)[number]) => (caps ? f.c.caps : true) && (isRecurring.has(f.c.key) || (f.c.caps && caps));
+  const total = (k: string) => {
+    const n = count.get(k)?.n;
+    return n ? n.caps + n.line + n.inline : 0;
+  };
+  const isRecurring = new Set([...count.keys()].filter((k) => total(k) >= 3));
+  // A play sets its labels one way: the way most recurring labels are set.
+  const occ: Record<Style, number> = { caps: 0, line: 0, inline: 0 };
+  for (const k of isRecurring) for (const st of ['caps', 'line', 'inline'] as const) occ[st] += count.get(k)!.n[st];
+  const style: Style = occ.caps >= occ.line && occ.caps >= occ.inline ? 'caps' : occ.line >= occ.inline ? 'line' : 'inline';
+  const accept = (f: (typeof found)[number]) =>
+    f.style === style
+      ? // In capitals, even a name that speaks once ("ALL.") is a label; in ordinary type a name must recur.
+        style === 'caps' || isRecurring.has(f.c.key)
+      : // Set another way, only a name already known as a speaker.
+        isRecurring.has(f.c.key) && count.get(f.c.key)!.n[style] > 0;
   const labels = found.filter(accept);
   // Is it a play? Recurring names must start a clear share of the paragraphs.
   const labelParas = new Set(labels.filter((f) => isRecurring.has(f.c.key)).map((f) => tokens[f.at].para)).size;
   const names = new Set(labels.filter((f) => isRecurring.has(f.c.key)).map((f) => f.c.key)).size;
   if (!labels.length) return null;
-  // Asked for, a play with a long introduction still counts; on its own, Matilda wants labels on a quarter of the paragraphs.
-  const [minParas, minShare] = o.force ? [4, 0.05] : [6, 0.25];
+  // Labels in capitals are clear: a quarter of the paragraphs will do. Names in ordinary type could be ordinary
+  // words ("Certainly."), so they must start half. Asked for, a play with a long introduction still counts.
+  const plain = style !== 'caps';
+  const [minParas, minShare] = o.force ? [4, plain ? 0.1 : 0.05] : [6, plain ? 0.5 : 0.25];
   if (names < 2 || labelParas < minParas || labelParas / Math.max(1, textParas) < minShare) return null;
 
   // Second pass: give each token its speaker.
