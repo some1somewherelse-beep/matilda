@@ -74,7 +74,8 @@ const PART_WORDS = 2400;
 export async function loadLocal(model: string): Promise<Engine> {
   if (engine && engineModel === model) return engine;
   if (loading && engineModel === model) return loading;
-  if (!webGpuAvailable()) throw new AiError('This browser can’t run models on the device. Use Chrome or Edge on a laptop or desktop, or pick Gemini in Settings.');
+  if (!webGpuAvailable())
+    throw new AiError('This browser can’t run models on the device. Use Chrome or Edge on a laptop or desktop, or pick Gemini in Settings.');
   engineModel = model;
   emit({ model, progress: 0, text: 'Starting…', ready: false });
   loading = (async () => {
@@ -127,7 +128,11 @@ export async function removeDownload(model: string): Promise<void> {
   await deleteModelAllInfoInCache(model);
 }
 
-const clean = (t: string) => t.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^<think>[\s\S]*$/, '').trim();
+const clean = (t: string) =>
+  t
+    .replace(/<think>[\s\S]*?<\/think>/g, '')
+    .replace(/^<think>[\s\S]*$/, '')
+    .trim();
 
 async function chatLocal(model: string, messages: Msg[], schema?: Record<string, unknown>, maxTokens = 900, signal?: AbortSignal): Promise<string> {
   const e = await loadLocal(model);
@@ -145,6 +150,10 @@ async function chatLocal(model: string, messages: Msg[], schema?: Record<string,
     });
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     return clean(r.choices[0]?.message?.content ?? '');
+  } catch (err) {
+    if (/context.?window|exceed|too long|prompt tokens/i.test((err as Error)?.message ?? ''))
+      throw new AiError('That’s too much text for the model on this device. Try a shorter passage, or pick Gemini or Ollama in Settings.');
+    throw err;
   } finally {
     signal?.removeEventListener('abort', stop);
     // Each request stands alone: forget the conversation.
@@ -219,6 +228,24 @@ function splitText(text: string, size: number): string[] {
   return parts;
 }
 
+/** Drop the oldest chapter summaries from an <earlier_chapters> outline until it fits in `room` words. */
+export function trimOutline(prompt: string, room: number): string {
+  const m = prompt.match(/(<earlier_chapters>\n)([\s\S]*?)(\n<\/earlier_chapters>)/);
+  if (!m || words(m[2]) <= room) return prompt;
+  const items = m[2].match(/<chapter\b[\s\S]*?<\/chapter>/g) ?? [];
+  const kept: string[] = [];
+  let n = 0;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const w = words(items[i]);
+    if (n + w > room) break;
+    kept.unshift(items[i]);
+    n += w;
+  }
+  const gone = items.length - kept.length;
+  const note = `[${gone} earlier chapter${gone === 1 ? ' was' : 's were'} left out to fit. These are the most recent.]`;
+  return prompt.replace(m[0], () => `${m[1]}${note}\n${kept.join('\n')}${m[3]}`);
+}
+
 const NOTES_SYSTEM = `You take careful reading notes on one part of a longer text. Write 5 to 8 short factual sentences covering what happens or is argued in this part, in order: who does what, key events, turning points, and any striking images or claims. Use only what is written in this part. Use names exactly as the text does. Never guess, never add outside knowledge, never mention later events.`;
 
 /**
@@ -255,8 +282,14 @@ async function askLocalInner<T>(a: Ask): Promise<T> {
       );
       notes.push(`Part ${i + 1}: ${n}`);
     }
-    prompt = prompt.replace(m[0], `${m[1]}[The chapter was too long to include in full. These are careful notes on each part, in order. Treat them as the text.]\n\n${notes.join('\n\n')}${m[3]}`);
+    prompt = prompt.replace(
+      m[0],
+      `${m[1]}[The chapter was too long to include in full. These are careful notes on each part, in order. Treat them as the text.]\n\n${notes.join('\n\n')}${m[3]}`,
+    );
   }
+
+  // A recap's earlier chapters: keep the most recent summaries that fit in half the room, so a long book doesn't overflow the model's memory.
+  prompt = trimOutline(prompt, Math.floor(limit / 2));
 
   // A recap's recent text: keep only the end, which is what matters, so it fits the model's memory.
   const cur = prompt.match(/(<current_chapter title="[^"]*">\n)([\s\S]*?)(\n<\/current_chapter>)/);
@@ -267,10 +300,14 @@ async function askLocalInner<T>(a: Ask): Promise<T> {
   }
   setWork(work?.startsWith('Reading part') ? 'Writing it up' : work);
   const system = `${a.system}\n\nStay strictly faithful to the text you are given. If something isn’t in it, leave it out.${a.schema ? ' Reply with JSON only.' : ''}`;
-  const out = await chat([
-    { role: 'system', content: system },
-    { role: 'user', content: prompt },
-  ], a.schema, a.schema ? 2000 : 700);
+  const out = await chat(
+    [
+      { role: 'system', content: system },
+      { role: 'user', content: prompt },
+    ],
+    a.schema,
+    a.schema ? 2000 : 700,
+  );
   if (!out) throw new AiError('The answer came back empty. Try again.');
   if (!a.schema) return out as T;
   try {

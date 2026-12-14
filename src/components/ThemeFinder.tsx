@@ -3,7 +3,7 @@ import type { Settings, StoredBook } from '../lib/types';
 import type { Passage } from '../lib/ai';
 import { aiKeys, hasAi } from '../lib/settings';
 import { chapterText, type Tokenized } from '../lib/rsvp';
-import { locateQuote } from '../lib/locate';
+import { matchQuote } from '../lib/locate';
 import { addQuote, uid } from '../lib/storage';
 import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
@@ -15,7 +15,19 @@ type Result = { busy?: boolean; found?: Found[]; dropped?: number; error?: strin
 const last = new Map<string, { theme: string; st: Result }>();
 
 /** Find passages on a theme in the chapters read so far, checked word for word against the book. */
-export function ThemeFinder({ book, tk, current, settings, onJumpTo }: { book: StoredBook; tk: Tokenized; current: number; settings: Settings; onJumpTo: (i: number) => void }) {
+export function ThemeFinder({
+  book,
+  tk,
+  current,
+  settings,
+  onJumpTo,
+}: {
+  book: StoredBook;
+  tk: Tokenized;
+  current: number;
+  settings: Settings;
+  onJumpTo: (i: number) => void;
+}) {
   const [theme, setTheme] = useState(() => last.get(book.id)?.theme ?? '');
   const [st, setStRaw] = useState<Result>(() => last.get(book.id)?.st ?? {});
   const setSt = (r: Result) => {
@@ -51,11 +63,16 @@ export function ThemeFinder({ book, tk, current, settings, onJumpTo }: { book: S
       const end = tk.chapterStart[current + 1] ?? tk.tokens.length;
       const found: Found[] = [];
       for (const p of raw) {
-        const index = locateQuote(tk, p.quote, small ? tk.chapterStart[current] : 0, end);
-        if (index >= 0 && !found.some((f) => f.index === index)) found.push({ ...p, index });
+        // Shown and saved in the book's own words, once every word has matched.
+        const m = matchQuote(tk, p.quote, small ? tk.chapterStart[current] : 0, end);
+        if (m && !found.some((f) => f.index === m.start)) found.push({ ...p, quote: m.text, index: m.start });
       }
       found.sort((a, b) => a.index - b.index);
-      setSt({ found, dropped: raw.length - found.length, scope: small ? 'this chapter' : chosen.length === current + 1 ? 'the chapters you’ve read' : `the first ${chosen.length} chapters` });
+      setSt({
+        found,
+        dropped: raw.length - found.length,
+        scope: small ? 'this chapter' : chosen.length === current + 1 ? 'the chapters you’ve read' : `the first ${chosen.length} chapters`,
+      });
     } catch (e) {
       setSt({ error: (e as Error).message });
     }
@@ -84,7 +101,13 @@ export function ThemeFinder({ book, tk, current, settings, onJumpTo }: { book: S
           void run();
         }}
       >
-        <input className="field" value={theme} onChange={(e) => setTheme(e.target.value)} placeholder="For example: hospitality, disguise, grief" aria-label="Theme to find" />
+        <input
+          className="field"
+          value={theme}
+          onChange={(e) => setTheme(e.target.value)}
+          placeholder="For example: hospitality, disguise, grief"
+          aria-label="Theme to find"
+        />
         <button className="btn" type="submit" disabled={st.busy || !theme.trim()}>
           {st.busy ? (work ?? 'Searching…') : 'Find'}
         </button>
@@ -93,8 +116,12 @@ export function ThemeFinder({ book, tk, current, settings, onJumpTo }: { book: S
       {st.found && (
         <>
           <p className="hint">
-            {st.found.length ? `${st.found.length} passage${st.found.length === 1 ? '' : 's'} from ${st.scope}, each checked word for word against the book.` : `Nothing on that in ${st.scope}.`}
-            {st.dropped ? ` ${st.dropped} more ${st.dropped === 1 ? 'was' : 'were'} left out because ${st.dropped === 1 ? 'it' : 'they'} didn’t match the text exactly.` : ''}
+            {st.found.length
+              ? `${st.found.length} passage${st.found.length === 1 ? '' : 's'} from ${st.scope}, each checked word for word against the book.`
+              : `Nothing on that in ${st.scope}.`}
+            {st.dropped
+              ? ` ${st.dropped} more ${st.dropped === 1 ? 'was' : 'were'} left out because ${st.dropped === 1 ? 'it' : 'they'} didn’t match the text exactly.`
+              : ''}
           </p>
           <ol className="finder__list">
             {st.found.map((f) => (
@@ -111,7 +138,18 @@ export function ThemeFinder({ book, tk, current, settings, onJumpTo }: { book: S
                     disabled={saved.has(f.index)}
                     onClick={async () => {
                       const tok = tk.tokens[f.index];
-                      await addQuote({ id: uid(), bookId: book.id, bookTitle: book.title, author: book.author, chapterTitle: book.chapters[tok.chapter].title, text: f.quote, createdAt: Date.now(), page: tok.page, tags: [theme.trim().toLowerCase()] });
+                      await addQuote({
+                        id: uid(),
+                        bookId: book.id,
+                        bookTitle: book.title,
+                        author: book.author,
+                        chapterTitle: book.chapters[tok.chapter].title,
+                        text: f.quote,
+                        createdAt: Date.now(),
+                        page: tok.page,
+                        at: f.index,
+                        tags: [theme.trim().toLowerCase()],
+                      });
                       setSaved((s) => new Set(s).add(f.index));
                     }}
                   >

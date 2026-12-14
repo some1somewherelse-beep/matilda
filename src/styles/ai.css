@@ -1,1 +1,24 @@
 /* Styles for the ai work package. */
+
+/* The People and themes tab scrolls as one: theme finder results, then the tracker. */
+.drawer__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Quiz: right and wrong said in words, not colour alone. */
+.quiz__tag {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: var(--t-1, 0.9rem);
+  font-weight: 600;
+}
+.quiz__opt.is-right .quiz__tag {
+  color: #2f7a4a;
+}
+.quiz__opt.is-wrong .quiz__tag {
+  color: #a3283a;
+}

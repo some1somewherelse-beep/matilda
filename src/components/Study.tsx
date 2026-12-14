@@ -1,6 +1,6 @@
 import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { aiKeys, hasAi } from '../lib/settings';
 import type { BookMeta, Quote, Settings, StoredBook } from '../lib/types';
 import type { Allusion, CloseReading, ContextCard, Gloss, SeminarBrief } from '../lib/ai';
@@ -8,7 +8,22 @@ import { useAi } from '../hooks/useAi';
 import { addQuote, loadBook, uid, updateQuote } from '../lib/storage';
 import { chapterText, tokenize } from '../lib/rsvp';
 import { quoteInText } from '../lib/locate';
-import { cloze, isDue, matchPassage, nextPassage, passageFrom, passageKey, passageLines, passageParas, passageText, prevPassage, schedule, unitAt, type Grade, type Passage } from '../lib/study';
+import {
+  cloze,
+  isDue,
+  matchPassage,
+  nextPassage,
+  passageFrom,
+  passageKey,
+  passageLines,
+  passageParas,
+  passageText,
+  prevPassage,
+  schedule,
+  unitAt,
+  type Grade,
+  type Passage,
+} from '../lib/study';
 import { citation, download, quotesDocx, quotesMarkdown } from '../lib/export';
 import { Icon } from './Icon';
 
@@ -81,10 +96,19 @@ export function Study(p: Props) {
   // Save a selection from the passage as a quote.
   const passageRef = useRef<HTMLDivElement>(null);
   const [selection, setSelection] = useState('');
+  // Where the selection starts: the paragraph (or verse slice) and the line within it, for its page.
+  const selAt = useRef<{ unit: number; line: number } | null>(null);
   useEffect(() => {
     const onSel = () => {
       const s = window.getSelection();
       const inside = s && s.rangeCount && passageRef.current?.contains(s.getRangeAt(0).commonAncestorContainer);
+      if (inside) {
+        const n = s!.getRangeAt(0).startContainer;
+        const el = n instanceof Element ? n : n.parentElement;
+        const u = el?.closest<HTMLElement>('[data-u]');
+        const l = el?.closest<HTMLElement>('[data-l]');
+        selAt.current = u ? { unit: Number(u.dataset.u), line: l ? Number(l.dataset.l) : 0 } : null;
+      }
       setSelection(inside ? s!.toString().trim() : '');
     };
     document.addEventListener('selectionchange', onSel);
@@ -93,7 +117,10 @@ export function Study(p: Props) {
   const [saved, setSaved] = useState('');
   const saveSelection = async () => {
     const paras = passageParas(chapters, passage);
-    const page = paras.find((x) => x.text.includes(selection.slice(0, 30)))?.page ?? paras[0]?.page;
+    // Long verse runs across pages: cite the page of the line the selection starts on.
+    const at = selAt.current;
+    const unit = at ? paras[at.unit] : paras.find((x) => x.text.includes(selection.slice(0, 30)));
+    const page = (unit && at ? unit.linePages?.[at.line] : undefined) ?? unit?.page ?? paras[0]?.page;
     await addQuote({ id: uid(), bookId: book.id, bookTitle: book.title, author: book.author, chapterTitle, text: selection, createdAt: Date.now(), page });
     window.getSelection()?.removeAllRanges();
     setSaved('Quote saved');
@@ -162,7 +189,12 @@ export function Study(p: Props) {
         <h1 className="sr-only">Study: {book.title}</h1>
         <section className="study__page" aria-label="Passage">
           <div className="study__nav">
-            <select className="field field--inline" value={passage.chapter} onChange={(e) => go(passageFrom(chapters, Number(e.target.value), 0))} aria-label="Chapter">
+            <select
+              className="field field--inline"
+              value={passage.chapter}
+              onChange={(e) => go(passageFrom(chapters, Number(e.target.value), 0))}
+              aria-label="Chapter"
+            >
               {chapters.map((c, i) => (
                 <option key={i} value={i}>
                   {c.title}
@@ -170,7 +202,12 @@ export function Study(p: Props) {
               ))}
             </select>
             <span className="study__arrows">
-              <button className="btn btn--ghost" onClick={() => go(prevPassage(chapters, passage))} disabled={passage.chapter === 0 && passage.start === 0} aria-label="Previous passage">
+              <button
+                className="btn btn--ghost"
+                onClick={() => go(prevPassage(chapters, passage))}
+                disabled={passage.chapter === 0 && passage.start === 0}
+                aria-label="Previous passage"
+              >
                 <Icon name="rewind" />
               </button>
               <button className="btn btn--ghost" onClick={() => go(nextPassage(chapters, passage))} aria-label="Next passage">
@@ -194,13 +231,24 @@ export function Study(p: Props) {
 
         <section className="study__notes" aria-label="Notes">
           {tool === 'close' && (
-            <AiBlock ai={close} settings={settings} onOpenSettings={p.onOpenSettings} intro="Notes on imagery, sound, syntax, rhetorical devices and rhythm in this passage." action="Read this passage closely">
+            <AiBlock
+              ai={close}
+              settings={settings}
+              onOpenSettings={p.onOpenSettings}
+              intro="Notes on imagery, sound, syntax, rhetorical devices and rhythm in this passage."
+              action="Read this passage closely"
+            >
               {close.data && (
                 <>
                   <p className="study__lede">{close.data.overview}</p>
                   <dl className="notes">
                     {close.data.notes.map((n, i) => (
-                      <div key={i} className={activeTerm === n.quote ? 'is-active' : ''} onMouseEnter={() => setActiveTerm(n.quote)} onMouseLeave={() => setActiveTerm(null)}>
+                      <div
+                        key={i}
+                        className={activeTerm === n.quote ? 'is-active' : ''}
+                        onMouseEnter={() => setActiveTerm(n.quote)}
+                        onMouseLeave={() => setActiveTerm(null)}
+                      >
                         <dt>{n.device}</dt>
                         <dd>
                           <q>{n.quote}</q> {n.comment}
@@ -216,7 +264,13 @@ export function Study(p: Props) {
           )}
 
           {tool === 'glossary' && (
-            <AiBlock ai={gloss} settings={settings} onOpenSettings={p.onOpenSettings} intro="Archaic, unusual and specialist words in this passage, underlined in the text. Tap one to see what it means." action="Find unusual words">
+            <AiBlock
+              ai={gloss}
+              settings={settings}
+              onOpenSettings={p.onOpenSettings}
+              intro="Archaic, unusual and specialist words in this passage, underlined in the text. Tap one to see what it means."
+              action="Find unusual words"
+            >
               {gloss.data &&
                 (gloss.data.length === 0 ? (
                   <p className="muted">Nothing here needs a gloss.</p>
@@ -234,14 +288,25 @@ export function Study(p: Props) {
           )}
 
           {tool === 'allusions' && (
-            <AiBlock ai={allu} settings={settings} onOpenSettings={p.onOpenSettings} intro="Biblical, classical, literary and historical references in this passage." action="Spot allusions">
+            <AiBlock
+              ai={allu}
+              settings={settings}
+              onOpenSettings={p.onOpenSettings}
+              intro="Biblical, classical, literary and historical references in this passage."
+              action="Spot allusions"
+            >
               {allu.data &&
                 (allu.data.length === 0 ? (
                   <p className="muted">No clear allusions in this passage.</p>
                 ) : (
                   <dl className="notes">
                     {allu.data.map((a, i) => (
-                      <div key={i} className={activeTerm === a.quote ? 'is-active' : ''} onMouseEnter={() => setActiveTerm(a.quote)} onMouseLeave={() => setActiveTerm(null)}>
+                      <div
+                        key={i}
+                        className={activeTerm === a.quote ? 'is-active' : ''}
+                        onMouseEnter={() => setActiveTerm(a.quote)}
+                        onMouseLeave={() => setActiveTerm(null)}
+                      >
                         <dt>
                           <q>{a.quote}</q>
                         </dt>
@@ -260,7 +325,11 @@ export function Study(p: Props) {
               ai={metre}
               settings={settings}
               onOpenSettings={p.onOpenSettings}
-              intro={passageParas(chapters, passage).some((x) => x.verse) ? 'Each line scanned, with stressed syllables marked and feet divided.' : 'This passage is prose, so each sentence is scanned for its rhythm instead of its metre.'}
+              intro={
+                passageParas(chapters, passage).some((x) => x.verse)
+                  ? 'Each line scanned, with stressed syllables marked and feet divided.'
+                  : 'This passage is prose, so each sentence is scanned for its rhythm instead of its metre.'
+              }
               action="Scan the lines"
             >
               {metre.data && (
@@ -298,7 +367,9 @@ export function Study(p: Props) {
                     ))}
                 </select>
               </label>
-              {p.books.length < 2 && <p className="muted">Add a second translation of this book to your shelf, then pick it here to read the two side by side.</p>}
+              {p.books.length < 2 && (
+                <p className="muted">Add a second translation of this book to your shelf, then pick it here to read the two side by side.</p>
+              )}
               {comparing && (
                 <>
                   <div className="compare__head">
@@ -333,11 +404,26 @@ export function Study(p: Props) {
 
 /* ---------- Passage rendering with highlights ---------- */
 
-function PassageText({ paras, marks, active, onPick }: { paras: StoredBook['chapters'][number]['paras']; marks: { text: string; kind: string; note: string }[]; active: string | null; onPick: (t: string | null) => void }) {
+function PassageText({
+  paras,
+  marks,
+  active,
+  onPick,
+}: {
+  paras: StoredBook['chapters'][number]['paras'];
+  marks: { text: string; kind: string; note: string }[];
+  active: string | null;
+  onPick: (t: string | null) => void;
+}) {
   const usable = marks.filter((m) => m.text && m.text.length > 1).sort((a, b) => b.text.length - a.text.length);
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
   const re = usable.length ? new RegExp(`(${usable.map((m) => esc(m.text)).join('|')})`, 'gi') : null;
   const find = (s: string) => usable.find((m) => m.text.toLowerCase().replace(/\s+/g, ' ') === s.toLowerCase().replace(/\s+/g, ' '));
+  // Which copy of a term has its gloss open: by position, so a repeated word opens only where it was tapped.
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  useEffect(() => {
+    if (active === null) setOpenAt(null);
+  }, [active]);
 
   const render = (text: string, key: string): ReactNode[] => {
     if (!re) return [text];
@@ -349,17 +435,23 @@ function PassageText({ paras, marks, active, onPick }: { paras: StoredBook['chap
       // Mark each term once per paragraph, so repeated words don't clutter the page.
       if (m.kind === 'gloss' && seen.has(m.text)) return out.push(part);
       seen.add(m.text);
+      const at = `${key}-${i}`;
       const on = active === m.text;
+      const open = on && openAt === at && m.kind === 'gloss';
       out.push(
-        <span key={`${key}-${i}`} className={`mark mark--${m.kind} ${on ? 'is-active' : ''}`}>
-          <button type="button" onClick={() => onPick(on ? null : m.text)} aria-expanded={on}>
+        <span key={at} className={`mark mark--${m.kind} ${on ? 'is-active' : ''}`}>
+          <button
+            type="button"
+            onClick={() => {
+              const close = on && openAt === at;
+              setOpenAt(close ? null : at);
+              onPick(close ? null : m.text);
+            }}
+            aria-expanded={m.kind === 'gloss' ? open : on}
+          >
             {part}
           </button>
-          {on && m.kind === 'gloss' && (
-            <span className="mark__pop" role="note">
-              {m.note}
-            </span>
-          )}
+          {open && <GlossPop note={m.note} />}
         </span>,
       );
     });
@@ -370,22 +462,46 @@ function PassageText({ paras, marks, active, onPick }: { paras: StoredBook['chap
     <>
       {paras.map((para, i) =>
         para.heading ? (
-          <h2 key={i} className="study__heading">
+          <h2 key={i} className="study__heading" data-u={i}>
             {para.text}
           </h2>
         ) : para.verse ? (
-          <p key={i} className="study__verse">
+          <p key={i} className="study__verse" data-u={i}>
             {para.text.split('\n').map((l, j) => (
-              <span key={j} className="pv__line">
+              <span key={j} className="pv__line" data-l={j}>
                 {render(l, `${i}-${j}`)}
               </span>
             ))}
           </p>
         ) : (
-          <p key={i}>{render(para.text, String(i))}</p>
+          <p key={i} data-u={i}>
+            {render(para.text, String(i))}
+          </p>
         ),
       )}
     </>
+  );
+}
+
+/** A gloss under its word, nudged left so it stays inside the passage box. */
+function GlossPop({ note }: { note: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const box = el?.closest('.study__text');
+    if (!el || !box) return;
+    el.style.left = '0px';
+    const b = box.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const pad = 8;
+    const over = r.right - (b.right - pad);
+    if (over > 0) el.style.left = `${-Math.min(over, r.left - (b.left + pad))}px`;
+    el.scrollIntoView?.({ block: 'nearest' });
+  }, [note]);
+  return (
+    <span ref={ref} className="mark__pop" role="note">
+      {note}
+    </span>
   );
 }
 
@@ -399,7 +515,18 @@ function Scansion({ marked }: { marked: string }) {
             {s.toLowerCase()}
           </b>
         ) : (
-          <span key={i}>{s.split('|').map((f, j, a) => (j < a.length - 1 ? [f, <span key={j} className="foot">|</span>] : f))}</span>
+          <span key={i}>
+            {s.split('|').map((f, j, a) =>
+              j < a.length - 1
+                ? [
+                    f,
+                    <span key={j} className="foot">
+                      |
+                    </span>,
+                  ]
+                : f,
+            )}
+          </span>
         ),
       )}
     </>
@@ -463,7 +590,13 @@ function SeminarTool({ book, chapter, settings, onOpenSettings }: { book: Stored
   const asText = (s: SeminarBrief) =>
     `${book.title}: ${c.title}\n\n${s.brief}\n\nDiscussion questions\n${s.questions.map((q, i) => `${i + 1}. ${q}`).join('\n')}\n\nPassages to bring\n${s.passages.map((x) => `“${x.quote}” ${x.why}`).join('\n')}\n`;
   return (
-    <AiBlock ai={ai} settings={settings} onOpenSettings={onOpenSettings} intro={`A one-page brief on ${c.title}, six discussion questions, and three passages worth bringing to the seminar.`} action="Prepare a seminar brief">
+    <AiBlock
+      ai={ai}
+      settings={settings}
+      onOpenSettings={onOpenSettings}
+      intro={`A one-page brief on ${c.title}, six discussion questions, and three passages worth bringing to the seminar.`}
+      action="Prepare a seminar brief"
+    >
       {ai.data && (
         <article className="seminar">
           <h3>{c.title}</h3>
@@ -481,7 +614,9 @@ function SeminarTool({ book, chapter, settings, onOpenSettings }: { book: Stored
             {ai.data.passages.map((x, i) => (
               <li key={i}>
                 <q>{x.quote}</q> {x.why}
-                {!quoteInText(x.quote, chapterText(c)) && <em className="seminar__check"> Not found word for word in this chapter, so check it before quoting.</em>}
+                {!quoteInText(x.quote, chapterText(c)) && (
+                  <em className="seminar__check"> Not found word for word in this chapter, so check it before quoting.</em>
+                )}
               </li>
             ))}
           </ul>
@@ -510,7 +645,13 @@ function ContextTool({ book, settings, onOpenSettings }: { book: StoredBook; set
     return (await import('../lib/ai')).contextCard(aiKeys(settings), book, opening, signal);
   });
   return (
-    <AiBlock ai={ai} settings={settings} onOpenSettings={onOpenSettings} intro="The author, the period, how the book was received, and the critical approaches that get the most out of it." action="Write context cards">
+    <AiBlock
+      ai={ai}
+      settings={settings}
+      onOpenSettings={onOpenSettings}
+      intro="The author, the period, how the book was received, and the critical approaches that get the most out of it."
+      action="Write context cards"
+    >
       {ai.data && (
         <div className="cards">
           <article className="card">
@@ -582,7 +723,12 @@ function QuotesTool({ book, quotes, onChanged }: { book: StoredBook; quotes: Quo
       {tags.length > 0 && (
         <div className="qt__filter" aria-label="Filter by theme">
           {tags.map((t) => (
-            <button key={t} className={`tag ${filter.includes(t) ? 'is-on' : ''}`} aria-pressed={filter.includes(t)} onClick={() => setFilter((f) => (f.includes(t) ? f.filter((x) => x !== t) : [...f, t]))}>
+            <button
+              key={t}
+              className={`tag ${filter.includes(t) ? 'is-on' : ''}`}
+              aria-pressed={filter.includes(t)}
+              onClick={() => setFilter((f) => (f.includes(t) ? f.filter((x) => x !== t) : [...f, t]))}
+            >
               {t}
             </button>
           ))}
@@ -632,7 +778,14 @@ function TagEditor({ tags, suggestions, onChange }: { tags: string[]; suggestion
           setDraft('');
         }}
       >
-        <input className="tagedit__input" list={id} placeholder="Add a theme" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Add a theme" />
+        <input
+          className="tagedit__input"
+          list={id}
+          placeholder="Add a theme"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          aria-label="Add a theme"
+        />
         <datalist id={id}>
           {suggestions
             .filter((s) => !tags.includes(s))
@@ -685,7 +838,11 @@ function Flashcards({ book, quotes, onChanged }: { book: StoredBook; quotes: Quo
       ) : !card || !c ? (
         <div className="fc__done">
           <p>{done ? `All done: ${done} card${done === 1 ? '' : 's'} reviewed.` : 'Nothing due right now.'}</p>
-          {nextDue && <p className="muted">The next card is due {new Date(nextDue.review!.due).toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' })}.</p>}
+          {nextDue && (
+            <p className="muted">
+              The next card is due {new Date(nextDue.review!.due).toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' })}.
+            </p>
+          )}
         </div>
       ) : (
         <article className="fc__card" aria-live="polite">

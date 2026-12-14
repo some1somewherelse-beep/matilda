@@ -213,10 +213,10 @@ export function ChapterDrawer(p: Props) {
             })}
           </ol>
         ) : tab === 'tracker' ? (
-          <>
+          <div className="drawer__scroll">
             <ThemeFinder book={p.book} tk={p.tk} current={p.current} settings={p.settings} onJumpTo={p.onJumpTo} />
             <TrackerPanel book={p.book} current={p.current} settings={p.settings} onOpenSettings={p.onOpenSettings} />
-          </>
+          </div>
         ) : (
           <div className="search">
             <input
