@@ -1,4 +1,5 @@
-import type { Para } from '../types';
+import type { Para, ParaNote } from '../types';
+import { buildNoteIndex, NOTE_MARK, placeNotes, type NoteIndex } from './notes';
 
 const BLOCK = new Set([
   'P',
@@ -45,6 +46,8 @@ export interface WalkOptions {
   /** Ids where a new chapter starts, reported via onAnchor. */
   anchors?: Set<string>;
   onAnchor?: (id: string, parasSoFar: number) => void;
+  /** The book's notes, when they can sit in other documents (EPUB); else found in this document. */
+  notes?: NoteIndex;
 }
 
 function isFootnoteRef(el: Element, before: string): boolean {
@@ -102,6 +105,9 @@ export function walkHtml(root: Element | Document, o: WalkOptions): Para[] {
   let page: string | undefined;
   let paraPage: string | undefined;
   let pre = 0;
+  // Linked notes are always kept (the "Remove footnote markers" setting is for stray numbers).
+  const notes = o.notes ?? buildNoteIndex([root.nodeType === 9 ? (root as Document) : (root.ownerDocument as Document)]);
+  let pending: { label: string; text: string }[] = [];
 
   const flush = () => {
     const tidy = buf.replace(/[ \t\r\f\v]+/g, ' ').replace(/ *\n */g, '\n');
@@ -111,8 +117,17 @@ export function walkHtml(root: Element | Document, o: WalkOptions): Para[] {
       const text = part.replace(/\n{2,}/g, '\n').trim();
       if (!text) continue;
       const multi = text.includes('\n');
-      paras.push({ text, heading: heading && text.length < 160 ? true : undefined, verse: verse || multi ? true : undefined, page: paraPage ?? page });
+      let para: Para = { text, heading: heading && text.length < 160 ? true : undefined, verse: verse || multi ? true : undefined, page: paraPage ?? page };
+      const marks = text.split(NOTE_MARK).length - 1;
+      if (marks) {
+        para.notes = pending.splice(0, marks).map((n): ParaNote => ({ at: -1, ...n }));
+        // Headings aren't cleaned up later, and give chapter titles: place their notes now.
+        if (para.heading) para = placeNotes([para])[0];
+        if (!para.text) continue;
+      }
+      paras.push(para);
     }
+    pending = [];
     paraPage = undefined;
     buf = '';
     heading = false;
@@ -131,6 +146,15 @@ export function walkHtml(root: Element | Document, o: WalkOptions): Para[] {
     if (SKIP.has(tag)) return;
     // Project Gutenberg's licence header and footer in its HTML and EPUB editions.
     if (el.id === 'pg-header' || el.id === 'pg-footer' || el.classList?.contains('pg-boilerplate')) return;
+    // A linked note: a placeholder glued to the word before, the note kept on the paragraph.
+    const note = notes.refs.get(el);
+    if (note) {
+      const space = buf.match(/\s*$/)?.[0] ?? '';
+      buf = buf.slice(0, buf.length - space.length) + NOTE_MARK + space;
+      pending.push(note);
+      return;
+    }
+    if (notes.skip.has(el)) return;
     if (o.removeFootnoteMarkers && isFootnoteRef(el, buf)) return;
     // A power kept as a superscript number reads as one: "10⁶", "m²".
     if (tag === 'SUP' && /^\d{1,3}$/.test(el.textContent?.trim() ?? '') && superscriptStays(buf)) {

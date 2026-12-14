@@ -271,6 +271,7 @@ export function mergeVerseLines(paras: Para[]): Para[] {
         verse: true,
         page: run[0].page,
         linePages: run.some((p) => p.page !== run[0].page) ? run.map((p) => p.page) : undefined,
+        ...(run.some((p) => p.notes) ? { notes: run.flatMap((p) => p.notes ?? []) } : {}),
       });
     } else out.push(...run);
     i = j;

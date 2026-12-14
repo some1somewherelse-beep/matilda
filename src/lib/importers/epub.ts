@@ -3,6 +3,7 @@ import type { Chapter, ParsedBook, Para } from '../types';
 import { walkHtml, type WalkOptions } from './html';
 import { chaptersFromHeadings, chaptersFromText, evenSections, pickStructure, wordCount } from './structure';
 import { epubAuthor, epubEdition } from './edition';
+import { buildNoteIndex, byId, onlyNotesLeft } from './notes';
 
 interface TocEntry {
   title: string;
@@ -109,6 +110,9 @@ export async function parseEpub(data: ArrayBuffer, o: WalkOptions): Promise<Pars
     docs.push({ href: item.href, doc });
   }
 
+  // The edition's notes, which often sit in a notes file of their own (sometimes left out of the reading order).
+  const notes = await noteIndex(zip, docs);
+
   // Many converted books (Calibre from PDF, for example) have a useless TOC
   // but a printed contents page full of links. Collect those as well.
   const contents = findContentsPage(docs);
@@ -128,13 +132,16 @@ export async function parseEpub(data: ArrayBuffer, o: WalkOptions): Promise<Pars
   for (const { href, doc } of docs) {
     fileStart.set(href, allParas.length);
     const base = allParas.length;
-    const paras = walkHtml(doc, {
+    let paras = walkHtml(doc, {
       ...o,
+      notes: notes.index,
       anchors: anchorsByFile.get(href),
       onAnchor: (id, at) => {
         if (!anchorAt.has(`${href}#${id}`)) anchorAt.set(`${href}#${id}`, base + at);
       },
     });
+    // A notes file is left with only its "Notes" heading: it isn't a chapter.
+    if (notes.docs.has(doc) && onlyNotesLeft(paras)) paras = [];
     allParas.push(...paras);
   }
 
@@ -175,6 +182,47 @@ export async function parseEpub(data: ArrayBuffer, o: WalkOptions): Promise<Pars
   }
   const chapters = pickStructure(options);
   return { title, author, edition, chapters: chapters.length >= 2 || wordCount(allParas) <= 3500 ? chapters : evenSections(allParas, title) };
+}
+
+/** Notes across the book's files, loading any notes file that isn't in the reading order. */
+async function noteIndex(zip: JSZip, docs: { href: string; doc: Document }[]) {
+  const byHref = new Map(docs.map((d) => [d.href, d.doc]));
+  const hrefOf = new Map(docs.map((d) => [d.doc, d.href]));
+  const extra = new Set<string>();
+  for (const { href, doc } of docs) {
+    const links = doc.getElementsByTagName('a');
+    for (let i = 0; i < links.length; i++) {
+      const raw = links[i].getAttribute('href') || '';
+      if (!raw.includes('#') || raw.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(raw)) continue;
+      const file = resolve(href, raw);
+      if (!byHref.has(file) && /\.x?html?$/i.test(file) && zip.file(file)) extra.add(file);
+    }
+  }
+  const all = docs.map((d) => d.doc);
+  for (const file of extra) {
+    const text = await zip.file(file)?.async('string');
+    if (!text) continue;
+    let doc = xml(text, 'application/xhtml+xml');
+    if (doc.getElementsByTagName('parsererror').length) doc = xml(text, 'text/html');
+    byHref.set(file, doc);
+    hrefOf.set(doc, file);
+    all.push(doc);
+  }
+  const index = buildNoteIndex(all, (from, href) => {
+    const base = hrefOf.get(from);
+    if (base === undefined) return null;
+    const doc = href.startsWith('#') ? from : byHref.get(resolve(base, href));
+    const frag = href.slice(href.indexOf('#') + 1);
+    if (!doc || !frag) return null;
+    let id = frag;
+    try {
+      id = decodeURIComponent(frag);
+    } catch {
+      /* keep it as written */
+    }
+    return byId(doc, id);
+  });
+  return { index, docs: new Set(Array.from(index.skip, (e) => e.ownerDocument)) };
 }
 
 /** A chapter title from a file's first heading, else its number. */
