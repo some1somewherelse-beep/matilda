@@ -9,6 +9,7 @@ import { CITE_STYLES, citeAs, download, quotesDocx, quotesMarkdown, surname, typ
 import { Icon } from './Icon';
 import { Wordmark } from './Wordmark';
 import { RevisionPack } from './RevisionPack';
+import { TimelineLink } from './TimelinePanel';
 import { BriefPanel } from './Brief';
 import { hasAi } from '../lib/settings';
 import { ReadingLog } from './ReadingLog';
@@ -588,6 +589,15 @@ function OpenBook({
               onEditingShown={onPlanShown}
             />
             {book && <RevisionPack book={book} className="spread__pack" />}
+            {book && tk && (
+              <TimelineLink
+                book={{ ...book, confidential: meta.confidential }}
+                tk={tk}
+                place={idx}
+                settings={settings}
+                onOpenAt={(i) => onOpen(meta.id, undefined, i, true)}
+              />
+            )}
             {briefing && book && tk && (
               <BriefPanel
                 book={{ ...book, confidential: meta.confidential }}

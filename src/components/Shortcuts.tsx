@@ -22,6 +22,7 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
     ['A', 'Ask a question about this document'],
     ['P', 'Say the current sentence plainly'],
     ['B', 'Bookmark this place, or remove the bookmark'],
+    ['E', 'Add this place to the timeline of events'],
     ['L', 'Listen along on or off'],
     ['S', 'Study this passage (when the study page is on)'],
     ['I', 'Where am I: chapter, page, how far through and time left'],
