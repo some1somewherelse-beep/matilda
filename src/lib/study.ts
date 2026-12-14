@@ -101,13 +101,20 @@ export function prevPassage(chapters: Chapter[], p: Passage): Passage | null {
 }
 
 export const passageParas = (chapters: Chapter[], p: Passage): Unit[] => unitsOf(chapters[p.chapter]).slice(p.start, p.end);
-export const passageText = (chapters: Chapter[], p: Passage) => passageParas(chapters, p).map((x) => x.text).join('\n\n');
+export const passageText = (chapters: Chapter[], p: Passage) =>
+  passageParas(chapters, p)
+    .map((x) => x.text)
+    .join('\n\n');
 export const passageKey = (p: Passage) => `${p.chapter}:${p.start}`;
 
 /** Lines for the metre view: verse lines, or sentences for prose. */
 export function passageLines(chapters: Chapter[], p: Passage): string[] {
   const paras = passageParas(chapters, p).filter((x) => !x.heading);
-  if (paras.some((x) => x.verse)) return paras.flatMap((x) => x.text.split('\n')).filter((x) => x.trim()).slice(0, 30);
+  if (paras.some((x) => x.verse))
+    return paras
+      .flatMap((x) => x.text.split('\n'))
+      .filter((x) => x.trim())
+      .slice(0, 30);
   return paras
     .flatMap((x) => x.text.match(/[^.!?]+[.!?]+["'’”]*|[^.!?]+$/g) ?? [])
     .map((x) => x.trim())
@@ -189,7 +196,38 @@ export function cloze(text: string, count = 2): { parts: { text: string; hidden:
 
 /* ---------- Where a new book starts ---------- */
 
-const FRONT = /^(opening( pages)?|cover|title( page)?|half[- ]title|copyright|imprint|contents|table of contents|dedication|epigraph|also by\b|by the same author|praise for\b|about the (author|publisher)|frontispiece|maps?)$/i;
+const FRONT =
+  /^(opening( pages)?|cover|title( page)?|half[- ]title|copyright|imprint|contents|table of contents|dedication|epigraph|also by\b|by the same author|praise for\b|about the (author|publisher)|frontispiece|maps?)$/i;
+
+/**
+ * An editor's or translator's matter rather than the work itself: introductions, notes, glossaries and the like,
+ * which have no events of the story in them. Only the whole title counts, so "Notes from Underground" is the work.
+ */
+const APPARATUS = new RegExp(
+  '^(' +
+    [
+      "(editor|translator)[’'s]* (introduction|note|preface)",
+      '(general |critical )?introduction',
+      '(a )?notes? on (the )?(text|translation|translator|sources|names|pronunciation|spelling|editions?)',
+      'foreword',
+      'afterword',
+      '(explanatory |textual |editorial |end)?notes',
+      'glossary( of names)?',
+      'acknowledg(e)?ments?',
+      '(select(ed)? )?bibliography',
+      '(suggestions for )?further reading',
+      'index( of names)?',
+      'appendix|appendices',
+      'chronology',
+      'maps?|list of (maps|illustrations)',
+      'about the (author|translator|editor)',
+      '(a )?(guide to )?pronunciation( guide)?',
+      'family trees?|genealog(y|ies)',
+    ].join('|') +
+    ')(\\s+([ivxlc]+|\\d+|[a-z]))?\\s*([:.,–—-].*)?$',
+  'i',
+);
+export const isApparatus = (title: string) => APPARATUS.test(title.replace(/\s+/g, ' ').trim());
 
 /** The first chapter worth reading: skips the cover, copyright page, contents and the like. */
 export function firstRealChapter(chapters: Chapter[]): number {

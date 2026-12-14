@@ -1,7 +1,9 @@
 import type { Chapter } from './types';
 import type { Tokenized } from './rsvp';
 import { matchQuote } from './locate';
-import { firstRealChapter } from './study';
+import { firstRealChapter, isApparatus } from './study';
+
+export { isApparatus };
 
 /**
  * A timeline of key events, chapter by chapter, kept per book under `timeline:<bookId>`.
@@ -322,7 +324,7 @@ export function placeEvents(
 
 /**
  * Chapters for the AI to go through: from the first real chapter (not the contents or title page)
- * up to `upTo`, skipping near-empty ones and any already built.
+ * up to `upTo`, skipping near-empty ones, any already built, and an editor's matter (introduction, notes, glossary).
  */
 export function chaptersToBuild(
   chapters: Chapter[],
@@ -334,7 +336,7 @@ export function chaptersToBuild(
   const done = new Set(built);
   for (let c = firstRealChapter(chapters); c <= Math.min(upTo, chapters.length - 1); c++) {
     const words = (tk.chapterStart[c + 1] ?? tk.tokens.length) - tk.chapterStart[c];
-    if (words >= 150 && !done.has(c)) out.push(c);
+    if (words >= 150 && !done.has(c) && !isApparatus(chapters[c].title)) out.push(c);
   }
   return out;
 }

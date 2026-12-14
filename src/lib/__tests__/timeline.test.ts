@@ -8,6 +8,7 @@ import {
   chaptersToBuild,
   editEvent,
   eventsWanted,
+  isApparatus,
   mergeTimelines,
   mergeTimeline,
   parseTimelineReply,
@@ -232,6 +233,42 @@ describe('timeline: undo and merging copies', () => {
 });
 
 describe('timeline: chapters and parts for the AI', () => {
+  it('skips an editor’s matter: introduction, notes, glossary and the like', () => {
+    for (const t of [
+      'Introduction',
+      'INTRODUCTION',
+      'Translator’s Note',
+      'A Note on the Translation',
+      'Notes',
+      'Explanatory Notes',
+      'Glossary',
+      'Acknowledgments',
+      'Acknowledgements',
+      'Appendix B',
+      'Further Reading',
+      'Maps',
+      'Introduction: Homer and his world',
+      'Index',
+    ])
+      expect(isApparatus(t), t).toBe(true);
+    for (const t of [
+      'Notes from Underground',
+      'Book 1: The Boy and the Goddess',
+      'Chapter 1',
+      'Prologue',
+      'Epilogue',
+      'Preface',
+      'The Introduction of Mr Collins',
+      'Glossary of a Life',
+    ])
+      expect(isApparatus(t), t).toBe(false);
+    const book: Chapter[] = [
+      { title: 'Introduction', paras: [{ text: 'word '.repeat(200) }] },
+      { title: 'Book 1', paras: [{ text: 'word '.repeat(200) }] },
+      { title: 'Notes', paras: [{ text: 'word '.repeat(200) }] },
+    ];
+    expect(chaptersToBuild(book, tokenize(book), 2, [])).toEqual([1]);
+  });
   it('builds real chapters up to the place, skipping short and built ones', () => {
     const long: Chapter[] = [chapters[0], ...[1, 2, 3].map((i) => ({ title: `Book ${i}`, paras: [{ text: 'word '.repeat(200) }] }))];
     const t = tokenize(long);

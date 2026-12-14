@@ -56,7 +56,10 @@ export function ChapterPreview({ tk, book, settings, ended }: { tk: Tokenized; b
     return () => window.removeEventListener('keydown', onKey, true);
   }, [lookup]); // eslint-disable-line react-hooks/exhaustive-deps
   const chapter = useMemo(() => previewChapter(tk, ended), [tk, ended]);
-  const { names, words } = useMemo(() => (chapter === null ? { names: [], words: [] } : chapterPreview(tk, chapter)), [tk, chapter]);
+  const { names, words } = useMemo(
+    () => (chapter === null ? { names: [], words: [] } : chapterPreview(tk, chapter, book.chapters[chapter]?.title)),
+    [tk, chapter, book],
+  );
   if (chapter === null || (!names.length && !words.length)) return null;
   const title = book.chapters[chapter]?.title ?? 'the next chapter';
   const count = [names.length && `${names.length} name${names.length === 1 ? '' : 's'}`, words.length && `${words.length} word${words.length === 1 ? '' : 's'}`]
