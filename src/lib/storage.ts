@@ -1,5 +1,6 @@
 import { del, delMany, get, keys, set, update } from 'idb-keyval';
 import type { BookMeta, Edition, Progress, Quote, StoredBook } from './types';
+import { NO_SHELVES, chosenShelf, findShelf, pruneShelves, setOnShelf, type Shelves } from './shelves';
 
 const LIB = 'library';
 
@@ -40,9 +41,9 @@ export async function deleteBook(id: string): Promise<void> {
 }
 
 /** Kinds of record kept for one book, keyed `<kind>:<bookId>…`. AI results are `ai:<tool>:<bookId>:<scope>`. */
-const PER_BOOK = ['progress', 'summary', 'bookmarks', 'quizscores', 'journal'];
+const PER_BOOK = ['progress', 'summary', 'bookmarks', 'quizscores', 'journal', 'cover'];
 /** Of those, the ones that travel through sync. */
-export const SYNCED_PER_BOOK = ['progress', 'summary', 'bookmarks', 'ai', 'journal'];
+export const SYNCED_PER_BOOK = ['progress', 'summary', 'bookmarks', 'ai', 'journal', 'cover'];
 
 /** The book a stored key belongs to (not counting quotes), or undefined. */
 export function bookOfKey(key: string): string | undefined {
@@ -88,6 +89,8 @@ export async function setConfidential(id: string, on: boolean): Promise<void> {
   if (p) await saveProgress(id, { ...p, updatedAt: later });
   const bm = await get<Bookmarks>(`bookmarks:${id}`);
   if (bm) await set(`bookmarks:${id}`, { ...bm, updatedAt: later });
+  const cover = await getCover(id);
+  if (cover) await set(`cover:${id}`, { ...cover, updatedAt: later });
   await update<Record<string, number>>(STAMPS, (s = {}) => ({
     ...s,
     ...Object.fromEntries(mine.filter((k) => /^(summary|ai):/.test(k)).map((k) => [k, later])),
@@ -246,5 +249,48 @@ export async function saveQuizScore(bookId: string, chapter: number, score: numb
  * Without this, browsers (Safari especially) may clear a site's books after a while unused.
  */
 export function keepData() {
-  void navigator.storage?.persisted?.().then((done) => (done ? undefined : navigator.storage.persist?.())).catch(() => {});
+  void navigator.storage
+    ?.persisted?.()
+    .then((done) => (done ? undefined : navigator.storage.persist?.()))
+    .catch(() => {});
+}
+
+/* ---- Covers: a small JPEG of the book's cover, kept apart from the book ---- */
+
+export interface Cover {
+  updatedAt: number;
+  /** A JPEG data URL, at most 240 px wide. */
+  data: string;
+  /** The reader chose this picture, so adding the book again leaves it alone. */
+  own?: boolean;
+}
+export const getCover = (bookId: string) => get<Cover>(`cover:${bookId}`);
+export async function saveCover(bookId: string, data: string, own?: boolean): Promise<void> {
+  await set(`cover:${bookId}`, { updatedAt: Date.now(), data, ...(own ? { own: true } : {}) } satisfies Cover);
+  await forgetTombstone(`cover:${bookId}`);
+  changed();
+}
+export async function removeCover(bookId: string): Promise<void> {
+  await del(`cover:${bookId}`);
+  await tombstone(`cover:${bookId}`);
+}
+
+/* ---- Shelves the reader names ---- */
+
+export const getShelves = async (): Promise<Shelves> => (await get<Shelves>('shelves')) ?? NO_SHELVES;
+/** Save the shelves, forgetting books no longer in the library. */
+export async function saveShelves(s: Shelves): Promise<Shelves> {
+  const ids = new Set((await listBooks()).map((b) => b.id));
+  const out = pruneShelves({ ...s, updatedAt: Date.now() }, ids);
+  await set('shelves', out);
+  changed();
+  return out;
+}
+/** A book just added goes onto the shelf chosen above the shelf, if any. Returns that shelf's name. */
+export async function shelveNewBook(bookId: string): Promise<string | undefined> {
+  const s = await getShelves();
+  const name = findShelf(s, chosenShelf());
+  if (!name) return undefined;
+  await saveShelves(setOnShelf(s, bookId, name, true));
+  return name;
 }

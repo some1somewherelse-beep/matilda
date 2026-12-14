@@ -131,11 +131,13 @@ async function odtBook(data: ArrayBuffer, name: string): Promise<ParsedBook> {
 export interface ImportResult extends ParsedBook {
   format: string;
   wordCount: number;
+  /** Pictures that may be the book's cover, best first (EPUB only). */
+  coverImages?: Blob[];
 }
 
 export async function importFile(file: File, o: CleanOptions, onProgress?: (f: number) => void): Promise<ImportResult> {
   const ext = (file.name.match(/\.([^.]+)$/)?.[1] ?? '').toLowerCase();
-  let book: ParsedBook;
+  let book: ParsedBook & { coverImages?: Blob[] };
   switch (ext) {
     case 'pdf': {
       const { parsePdf } = await import('./pdf');
@@ -258,7 +260,7 @@ export function pasteChapters(paras: Para[], title: string): Chapter[] {
   return paras.some((p) => p.heading) ? chaptersFromHeadings(paras, title) : autoChapters(paras, title);
 }
 
-export function finalize(book: ParsedBook, format: string, o: CleanOptions): ImportResult {
+export function finalize(book: ParsedBook & { coverImages?: Blob[] }, format: string, o: CleanOptions): ImportResult {
   const chapters = (o.removeLineNumbers ? withoutPageNumbers(book.chapters) : book.chapters)
     .map((c) => ({
       title: prettyTitle(normalizeChars(withoutMarks(c.title))) || 'Untitled section',

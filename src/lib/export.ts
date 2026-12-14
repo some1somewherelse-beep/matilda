@@ -1,6 +1,7 @@
 import type { BookMeta, Edition, Progress, Quote, Settings, StoredBook } from './types';
 import { divisions } from './lines';
-import { allProgress, bookOfKey, listBooks, listQuotes, listStamps, loadBook, saveBook, saveProgress, setStamp } from './storage';
+import { allProgress, bookOfKey, getShelves, listBooks, listQuotes, listStamps, loadBook, saveBook, saveProgress, saveShelves, setStamp } from './storage';
+import { mergeShelves, type Shelves } from './shelves';
 import { get, keys, set } from 'idb-keyval';
 
 /** "Homer, The Odyssey, Book 1: The Boy and the Goddess, p. 102" */
@@ -318,6 +319,8 @@ interface Backup {
   extras?: Record<string, unknown>;
   /** When each summary and AI note was written. */
   stamps?: Record<string, number>;
+  /** The reader's own shelves. */
+  shelves?: Shelves;
 }
 
 /** Keys, sync details and anything else secret never go in a backup, and a backup never replaces them. */
@@ -328,7 +331,7 @@ export function withoutSecrets(s: Partial<Settings>): Partial<Settings> {
   return out;
 }
 
-const EXTRA = /^(bookmarks|summary|ai|quizscores|journal):/;
+const EXTRA = /^(bookmarks|summary|ai|quizscores|journal|cover):/;
 
 export async function makeBackup(settings: Settings): Promise<Blob> {
   const metas = await listBooks();
@@ -351,6 +354,7 @@ export async function makeBackup(settings: Settings): Promise<Blob> {
     settings: withoutSecrets(settings),
     extras,
     stamps,
+    shelves: await getShelves(),
   };
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
 }
@@ -410,6 +414,7 @@ export async function restoreBackup(file: File): Promise<{ books: number; quotes
     const id = bookOfKey(k);
     if (EXTRA.test(k) && id && shelf.has(id) && v !== undefined && v !== null) await mergeExtra(k, v, data.stamps?.[k]);
   }
+  if (data.shelves?.names?.length) await saveShelves(mergeShelves(await getShelves(), data.shelves));
   const quotes = await listQuotes();
   const ids = new Set(quotes.map((q) => q.id));
   const newQuotes = (data.quotes ?? []).filter((q) => !ids.has(q.id));

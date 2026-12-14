@@ -1,0 +1,254 @@
+/* Styles for the shelf work package: covers and the reader's own shelves. */
+
+/* ---- Shelf chips above the shelf ---- */
+
+.shelf-chips-wrap {
+  margin: 0 0 0.2rem;
+}
+
+.shelf-chips {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  /* Room for the focus ring inside the scrolling row. */
+  padding: 4px 0.25rem 6px;
+}
+
+.shelf-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  padding: 0.25rem 0.85rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 70%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.shelf-chip:hover {
+  border-color: var(--accent);
+}
+
+.shelf-chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--paper);
+}
+
+.shelf-chip__n {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.shelf-chip--new {
+  border-style: dashed;
+  color: var(--soft);
+  background: none;
+}
+
+.shelf-form,
+.shelf-manage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.8rem;
+  margin: 0.4rem 0.25rem 0;
+  font-size: 0.92rem;
+}
+
+.shelf-form label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+}
+
+.shelf-form input {
+  width: 14rem;
+  max-width: 100%;
+}
+
+.shelf-manage {
+  gap: 0.4rem 1.2rem;
+  font-size: var(--t-1);
+}
+
+.shelf-empty {
+  margin: 0.8rem 0.25rem 0;
+  font-size: 0.92rem;
+}
+
+/* ---- The open book's shelves ---- */
+
+.book-shelves {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin-top: 0.7rem;
+  font-size: var(--t-1);
+}
+
+.book-shelf {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0 0.1rem 0 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  font-style: italic;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--paper) 60%, transparent);
+}
+
+.book-shelf__off {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  font-style: normal;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.book-shelf__off:hover {
+  color: var(--accent);
+}
+
+.shelf-pick {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: 14rem;
+  max-width: min(22rem, calc(100vw - 2.5rem));
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 14px 30px -12px var(--shadow);
+  font-size: 0.95rem;
+}
+
+.shelf-pick__row {
+  -webkit-tap-highlight-color: transparent;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 36px;
+  width: 100%;
+  cursor: pointer;
+}
+
+.shelf-pick__row input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent);
+}
+
+.shelf-pick__new {
+  display: flex;
+  gap: 0.4rem;
+  width: 100%;
+  margin-top: 0.2rem;
+}
+
+.shelf-pick__new input {
+  flex: 1;
+  min-width: 0;
+}
+
+.shelf-pick__more {
+  min-height: 36px;
+}
+
+.shelf-pick__done {
+  align-self: flex-end;
+  margin-top: 0.2rem;
+}
+
+/* ---- Covers ---- */
+
+.spread__head.has-cover {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.3rem;
+}
+
+.spread__head > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.spread__cover {
+  flex: none;
+  width: clamp(84px, 22%, 120px);
+  height: auto;
+  border-radius: 2px 4px 4px 2px;
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.08),
+    0 10px 18px -8px var(--shadow);
+}
+
+.cover-status {
+  flex-basis: 100%;
+  color: #a3283a;
+}
+
+:root[data-dark='true'] .cover-status {
+  color: #f08a8a;
+}
+
+/* The open book stands face out on the shelf, showing its cover. */
+.spine--face {
+  padding: 0;
+  border-radius: 2px 4px 2px 2px;
+  box-shadow:
+    inset 3px 0 0 rgba(0, 0, 0, 0.18),
+    0 6px 14px -6px var(--shadow);
+}
+
+.spine--face .spine__title {
+  /* The cover shows the title; the button's label still names the book. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 720px) {
+  /* Phones: the cover sits above the title. */
+  .spread__head.has-cover {
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .spread__cover {
+    width: 96px;
+  }
+}
