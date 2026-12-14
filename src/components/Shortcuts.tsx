@@ -6,7 +6,7 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
   useDialog(card);
   const rows: [string, string][] = [
     ['Space', 'Read or pause'],
-    ['← →', 'Back or forward a sentence (when paused, screen readers say it)'],
+    ['← →', 'Back or forward a sentence'],
     ['Shift ← →', 'Back or forward a word'],
     ['↑ ↓', 'Faster or slower'],
     ['R', 'Back 15 seconds (or hold the back button)'],
