@@ -10,6 +10,7 @@ import { AiSettings } from './AiSettings';
 import { Icon } from './Icon';
 import { useDialog } from '../hooks/useDialog';
 import { QuickTagsEditor } from './QuickTagsEditor';
+import { markSpeedFound } from '../lib/firstSteps';
 
 interface Props {
   open: boolean;
@@ -27,6 +28,18 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const restoreInput = useRef<HTMLInputElement>(null);
   const [test, setTest] = useState(false);
+  // "Find your speed" from First steps opens Settings with the test running (once the panel is open, so the test sits on top).
+  const [testNext, setTestNext] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => (e as CustomEvent<string>).detail === 'settings-speed' && setTestNext(true);
+    window.addEventListener('matilda:open-settings', on);
+    return () => window.removeEventListener('matilda:open-settings', on);
+  }, []);
+  useEffect(() => {
+    if (!open || !testNext) return;
+    setTestNext(false);
+    setTest(true);
+  }, [open, testNext]);
 
   useEffect(() => {
     if (!('speechSynthesis' in window)) return;
@@ -77,7 +90,7 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
         <div className="settings">
           <SyncSection sync={sync} settings={s} update={update} />
 
-          <section>
+          <section id="settings-speed">
             <h3>Speed</h3>
             <SpeedSlider value={s.wpm} onChange={(wpm) => update({ wpm })} />
             <p className="hint">
@@ -91,6 +104,7 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
                 onClose={() => setTest(false)}
                 onUse={(wpm) => {
                   update({ wpm });
+                  markSpeedFound();
                   setTest(false);
                 }}
               />
@@ -161,6 +175,12 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
             <Toggle label="Show guide marks above and below" checked={s.guides} onChange={(guides) => update({ guides })} />
             <Toggle label="Show the sentence faintly beneath the word" checked={s.showContext} onChange={(showContext) => update({ showContext })} />
             <Toggle label="Stop at the end of each chapter" checked={s.pauseAtChapterEnd} onChange={(pauseAtChapterEnd) => update({ pauseAtChapterEnd })} />
+            <Toggle
+              label="Preview each chapter before you start"
+              hint="Stops before each chapter with the names you’ll meet and its rarest words. A name marked new can give a little away."
+              checked={s.chapterPreview}
+              onChange={(chapterPreview) => update({ chapterPreview })}
+            />
             <Toggle
               label="Hold to read (touch screens)"
               hint="Read only while your finger is on the page."

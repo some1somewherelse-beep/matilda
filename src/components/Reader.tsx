@@ -25,6 +25,7 @@ import { Rail } from './Rail';
 import { Shortcuts } from './Shortcuts';
 import { Toast } from './Toast';
 import { DefineCard } from './DefineCard';
+import { ChapterPreview } from './ChapterPreview';
 import { AskPanel } from './AskPanel';
 import { BriefPanel } from './Brief';
 import { Plainly } from './Plainly';
@@ -859,6 +860,7 @@ export function Reader(p: Props) {
               book={{ id: book.id, title: book.title, wordCount: tk.tokens.length }}
               progress={prog}
               onLibrary={() => void exit()}
+              preview={it.kind === 'chapter-end' && <ChapterPreview key={it.chapter} tk={tk} book={book} settings={settings} ended={it.chapter} />}
             />
           ) : r.playing && settings.pageMode ? (
             <div className="sheet__paused sheet__guided">

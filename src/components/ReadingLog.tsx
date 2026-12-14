@@ -20,12 +20,15 @@ export function ReadingLog({
   settings,
   books,
   quotes,
+  empty,
 }: {
   progress: Record<string, Progress | undefined>;
   /** For the weekly goal and the colours of the year's books. */
   settings?: Pick<Settings, 'goalDays' | 'goalMinutes' | 'theme'>;
   books?: BookMeta[];
   quotes?: Quote[];
+  /** Shown instead of nothing before any reading. */
+  empty?: React.ReactNode;
 }) {
   const log = readingLog(progress);
   const [hover, setHover] = useState<number | null>(null);
@@ -36,7 +39,7 @@ export function ReadingLog({
   const goal = settings ? weeklyGoal(progress, { days: settings.goalDays, minutes: settings.goalMinutes }) : null;
   const review = reviewYear();
   const readThisYear = Object.values(progress).some((p) => Object.keys(p?.daily ?? {}).some((d) => d.startsWith(`${review.year}-`)));
-  if (!log.days.some((d) => d.minutes > 0) && !trend.weeks.some((w) => w.minutes > 0) && !goal && !readThisYear) return null;
+  if (!log.days.some((d) => d.minutes > 0) && !trend.weeks.some((w) => w.minutes > 0) && !goal && !readThisYear) return empty || null;
 
   const W = 14 * 22;
   const H = 72;

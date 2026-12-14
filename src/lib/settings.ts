@@ -43,6 +43,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sittingMinutes: 10,
   goalDays: 0,
   goalMinutes: 10,
+  chapterPreview: false,
 };
 
 const KEY = 'matilda:settings';

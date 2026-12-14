@@ -106,7 +106,7 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
       }
       const crossing = chapterStart.indexOf(end);
       // Title pages, maps and part dividers are too short to stop for.
-      if (crossing > 0 && s.current.pauseAtChapterEnd && end - chapterStart[crossing - 1] >= SHORT_SECTION) {
+      if (crossing > 0 && (s.current.pauseAtChapterEnd || s.current.chapterPreview) && end - chapterStart[crossing - 1] >= SHORT_SECTION) {
         return halt(end, { kind: 'chapter-end', chapter: crossing - 1 });
       }
       const mins = s.current.breakMinutes;
