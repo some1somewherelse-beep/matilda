@@ -1,0 +1,254 @@
+/* Styles for the exams work package: exam countdown and revision timetable. */
+
+.exams {
+  display: grid;
+  gap: 1rem;
+  max-width: 46rem;
+  margin: 0 0 1.4rem;
+  scroll-margin-top: 1rem;
+}
+
+.exam {
+  padding: 1rem 1.2rem 0.7rem;
+  background: var(--paper);
+  border-left: 3px solid var(--ink);
+  border-radius: 3px 6px 6px 3px;
+  box-shadow: 0 14px 24px -20px var(--shadow);
+}
+.exam.is-past {
+  border-left-color: var(--rule);
+}
+
+.exam__head {
+  margin: 0;
+  font-size: var(--t1);
+  font-weight: 400;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.exam__date {
+  margin: 0.15rem 0 0.5rem;
+  font-size: var(--t-1);
+}
+.exam__bar {
+  margin: 0 0 0.6rem;
+}
+.exam__sub {
+  margin: 0.4rem 0 0.2rem;
+  font-size: var(--t0);
+  font-weight: 600;
+}
+
+.exam__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  margin: 0.4rem 0;
+}
+.exam__note p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+.exam__note--behind {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+}
+
+.exam__tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.exam__task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  padding: 0.55rem 0;
+  border-top: 1px dotted var(--rule);
+}
+.exam__task:first-child {
+  border-top: 0;
+}
+.exam__what {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.exam__label {
+  overflow-wrap: anywhere;
+}
+.exam__task.is-done .exam__label {
+  color: var(--soft);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.exam__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+.exam__buttons .btn {
+  min-height: 2.75rem;
+}
+.exam__pack {
+  margin: 0.2rem 0 0;
+  font-size: 0.92rem;
+}
+.exam__read {
+  margin: 0.2rem 0 0;
+}
+
+.exam__toggle {
+  display: inline-block;
+  min-height: 2.75rem;
+  margin-top: 0.3rem;
+}
+
+.exam__days {
+  list-style: none;
+  margin: 0.2rem 0 0.4rem;
+  padding: 0;
+  max-height: 24rem;
+  overflow-y: auto;
+  border-top: 1px solid var(--rule);
+}
+.exam__day {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) auto;
+  gap: 0.2rem 0.8rem;
+  padding: 0.4rem 0.2rem;
+  border-bottom: 1px dotted var(--rule);
+  font-size: 0.92rem;
+}
+.exam__day.is-today {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.exam__day.is-done .exam__plan {
+  color: var(--soft);
+}
+.exam__day.is-missed .exam__state {
+  color: var(--accent);
+}
+.exam__plan {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.exam__plan .is-done {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.exam__state {
+  text-align: right;
+}
+
+.exam__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 1rem;
+  margin: 0.4rem 0 0;
+  font-size: 0.92rem;
+}
+.exam__actions > .link,
+.exam__confirm .link {
+  min-height: 2.75rem;
+}
+.exam__cal {
+  flex-basis: 100%;
+}
+
+/* The form */
+.exam--form {
+  display: grid;
+  gap: 0.8rem;
+  border-left-color: var(--accent);
+}
+.exam--form p {
+  margin: 0;
+}
+.exam__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0.6rem 1rem;
+}
+.exam__fields label {
+  display: grid;
+  gap: 0.25rem;
+}
+.exam__books,
+.exam__weekdays {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.exam__books legend,
+.exam__weekdays legend {
+  margin-bottom: 0.3rem;
+  padding: 0;
+}
+.exam__books {
+  display: grid;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+.exam__check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.exam__check input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--accent);
+}
+.exam__check span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.exam__cap input {
+  width: 5rem;
+}
+.exam__error {
+  color: var(--accent);
+  font-weight: 600;
+}
+.exam__formbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 520px) {
+  .exam {
+    padding: 0.8rem 0.9rem 0.5rem;
+  }
+  .exam__task {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .exam__buttons {
+    justify-content: flex-start;
+  }
+  .exam__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .exam__day {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .exam__plan {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .exam__weekdays .remind__days {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}

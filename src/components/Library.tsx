@@ -30,6 +30,7 @@ import { chooseShelf, chosenShelf, filterBooks, filtering, findShelf } from '../
 import { FirstSteps, NotebookEmpty, ReadingLogEmpty } from './FirstSteps';
 import { EssayTools, openCompare, openEssayPlanner } from './EssayTools';
 import { WantToRead } from './WantToRead';
+import { Exams, openExamPlanner } from './Exams';
 
 const QuoteCheck = lazy(() => import('./QuoteCheck').then((m) => ({ default: m.QuoteCheck })));
 const CompareVersions = lazy(() => import('./CompareVersions').then((m) => ({ default: m.CompareVersions })));
@@ -241,6 +242,7 @@ export function Library(p: Props) {
         </section>
       ) : (
         <>
+          <Exams books={p.books} progress={p.progress} settings={p.settings} onOpen={(id) => p.onOpen(id)} onStudy={p.onStudy} />
           <TodayCard books={p.books} progress={p.progress} wpm={p.settings.wpm} onRead={(id) => p.onOpen(id)} onNewDate={showPlan} />
           <section className="shelf-wrap" aria-label="Your books">
             <ShelfChips books={p.books} shelves={shelves.shelves} chosen={activeShelf} onChoose={setShelf} onSave={shelves.save} />
@@ -345,6 +347,9 @@ export function Library(p: Props) {
               </button>
               <button className="link" onClick={() => setChecking(true)}>
                 Check an essay’s quotes
+              </button>
+              <button className="link" onClick={openExamPlanner}>
+                Plan for an exam
               </button>
               {p.onReadClipboard && (
                 <button className="link" onClick={p.onReadClipboard}>
