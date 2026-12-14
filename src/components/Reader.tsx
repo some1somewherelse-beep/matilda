@@ -23,6 +23,8 @@ import { SPEED_PRESETS, hasAi } from '../lib/settings';
 interface Props {
   book: StoredBook;
   initialIndex: number;
+  /** Reading in context: the saved place to go back to. Progress isn't saved until the reader presses Read. */
+  peekFrom?: number;
   settings: Settings;
   update: (p: Partial<Settings>) => void;
   onExit: () => void;
@@ -47,7 +49,9 @@ export function Reader(p: Props) {
   const [help, setHelp] = useState(false);
   const [quiz, setQuiz] = useState<number | null>(null);
   // Coming back after a couple of days away: offer a reminder of the story so far.
-  const [recap, setRecap] = useState(() => p.initialIndex > 300 && !!book.lastOpened && Date.now() - book.lastOpened > 2 * 86_400_000);
+  const [recap, setRecap] = useState(
+    () => p.peekFrom === undefined && p.initialIndex > 300 && !!book.lastOpened && Date.now() - book.lastOpened > 2 * 86_400_000,
+  );
   const awakeTimer = useRef<number | undefined>(undefined);
 
   const chapter = r.chapterOf(r.index);
@@ -68,8 +72,15 @@ export function Reader(p: Props) {
   // Save progress regularly and when leaving. Saves run one at a time so two can't race and lose stats,
   // and an idle reader doesn't re-stamp an old place (which would win over newer reading on another device).
   const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const [peekFrom, setPeekFrom] = useState(p.peekFrom);
+  const peekRef = useRef(peekFrom);
+  peekRef.current = peekFrom;
+  useEffect(() => {
+    if (r.playing) setPeekFrom(undefined);
+  }, [r.playing]);
   const save = useCallback(() => {
     const run = async () => {
+      if (peekRef.current !== undefined) return;
       const prev = await getProgress(book.id);
       const s = r.takeStats();
       if (prev && prev.index === r.index && s.words === 0 && s.ms < 500) return;
@@ -159,6 +170,7 @@ export function Reader(p: Props) {
       text,
       createdAt: Date.now(),
       page: tk.tokens[a].page,
+      at: a,
     });
     flash('Quote saved to your notebook');
   }, [tk, r.index, book, chapter]);
@@ -217,6 +229,7 @@ export function Reader(p: Props) {
       text,
       createdAt: Date.now(),
       page: tk.tokens[a].page,
+      at: a,
     });
     window.getSelection()?.removeAllRanges();
     setPicked(null);
@@ -459,6 +472,19 @@ export function Reader(p: Props) {
       <main className="sheet" style={{ ['--scale' as string]: settings.textScale }}>
         <h1 className="sr-only">{book.title}</h1>
         <p className="sheet__head">{chapters[r.interrupt?.kind === 'chapter-end' ? r.interrupt.chapter : chapter]?.title}</p>
+        {peekFrom !== undefined && (
+          <p className="peek-back">
+            <button
+              className="btn btn--sm"
+              onClick={() => {
+                r.seek(peekFrom);
+                setPeekFrom(undefined);
+              }}
+            >
+              <Icon name="back" size={16} /> Back to where you were
+            </button>
+          </p>
+        )}
 
         <div className="sheet__body" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
           {it ? (

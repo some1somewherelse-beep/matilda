@@ -30,6 +30,8 @@ import { Library } from './components/Library';
 import { Reader } from './components/Reader';
 import { SettingsPanel } from './components/SettingsPanel';
 import { PasteDialog } from './components/PasteDialog';
+import { FindAnything } from './components/FindAnything';
+import { quotePlace } from './lib/search';
 import { firstRealChapter } from './lib/study';
 import { download, makeBackup, restoreBackup } from './lib/export';
 import { useSync } from './hooks/useSync';
@@ -37,7 +39,10 @@ import { useSync } from './hooks/useSync';
 // The study page is opt-in, so it loads only when opened.
 const Study = lazy(() => import('./components/Study').then((m) => ({ default: m.Study })));
 
-type View = { kind: 'library' } | { kind: 'reader'; book: StoredBook; index: number } | { kind: 'study'; book: StoredBook; index: number; fromReader: boolean };
+type View =
+  | { kind: 'library' }
+  | { kind: 'reader'; book: StoredBook; index: number; peekFrom?: number }
+  | { kind: 'study'; book: StoredBook; index: number; fromReader: boolean };
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings);
@@ -64,6 +69,7 @@ export default function App() {
     return () => window.removeEventListener('matilda:open-settings', on);
   }, []);
   const [pasting, setPasting] = useState(false);
+  const [finding, setFinding] = useState(false);
   const [importing, setImporting] = useState<{
     name: string;
     pct: number;
@@ -234,15 +240,19 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const openBook = useCallback(async (id: string, chapter?: number) => {
+  const openBook = useCallback(async (id: string, chapter?: number, at?: number, peek?: boolean) => {
     const book = await loadBook(id);
     if (!book) return;
     const saved = await getProgress(id);
     let index = saved?.index ?? 0;
     // A book opened for the first time starts after the cover, copyright and contents pages.
-    if (!saved && chapter === undefined) chapter = firstRealChapter(book.chapters);
+    if (!saved && chapter === undefined && at === undefined) chapter = firstRealChapter(book.chapters);
     if (chapter !== undefined) index = tokenize(book.chapters.slice(0, chapter)).tokens.length;
-    await touchBook(id);
+    // A search result opens at the very word.
+    if (at !== undefined) index = at;
+    // A peek ("Read in context") leaves the saved place, and the shelf order, as they were.
+    const peekFrom = peek ? (saved?.index ?? tokenize(book.chapters.slice(0, firstRealChapter(book.chapters))).tokens.length) : undefined;
+    if (!peek) await touchBook(id);
     const cached: Record<number, string> = {};
     await Promise.all(
       book.chapters.map(async (_, i) => {
@@ -252,8 +262,31 @@ export default function App() {
     );
     setSummaries(cached);
     setSummaryError(null);
-    setView({ kind: 'reader', book, index });
+    setView({ kind: 'reader', book, index, peekFrom });
   }, []);
+
+  /** Open a saved quote's book paused at the quote, without moving the saved place. */
+  const readInContext = useCallback(
+    async (q: Quote) => {
+      const book = await loadBook(q.bookId);
+      if (!book) {
+        setNotice('That book is no longer on your shelf.');
+        return;
+      }
+      const place = quotePlace(
+        tokenize(book.chapters),
+        book.chapters.map((c) => c.title),
+        q,
+      );
+      if (!place) {
+        setNotice('Couldn’t find that quote in the book. It may have been changed since.');
+        return;
+      }
+      await openBook(q.bookId, undefined, place.index, true);
+      if (!place.exact) setNotice('Couldn’t find the exact words, so here’s the start of their chapter.');
+    },
+    [openBook],
+  );
 
   const openStudy = useCallback(async (id: string, index?: number, fromReader = false) => {
     const book = await loadBook(id);
@@ -309,6 +342,22 @@ export default function App() {
     window.setTimeout(() => void refresh(), 150);
   }, [refresh]);
 
+  // Find anything: / or Ctrl+K (Cmd+K on a Mac) in the library.
+  const libraryFree = view.kind === 'library' && !finding && !pasting && !settingsOpen;
+  useEffect(() => {
+    if (!libraryFree) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]') || document.querySelector('.modal')) return;
+      const k = e.key.toLowerCase();
+      if ((k === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) || (k === 'k' && (e.ctrlKey || e.metaKey) && !e.altKey)) {
+        e.preventDefault();
+        setFinding(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [libraryFree]);
+
   return (
     <>
       {view.kind === 'study' ? (
@@ -347,6 +396,7 @@ export default function App() {
           error={error}
           onImport={onImport}
           onPaste={() => setPasting(true)}
+          onFind={() => setFinding(true)}
           onSample={async () => {
             const b = await addBook(finalize(textBook(SAMPLE_TEXT, SAMPLE_TITLE), 'txt', settings));
             await refresh();
@@ -379,6 +429,7 @@ export default function App() {
               });
           }}
           onQuotesChanged={async () => setQuotes(await listQuotes())}
+          onReadQuote={(q) => void readInContext(q)}
           onOpenSettings={() => setSettingsOpen(true)}
           onStudy={settings.studyMode ? (id) => void openStudy(id) : undefined}
           onDismissError={() => setError('')}
@@ -399,6 +450,7 @@ export default function App() {
           key={view.book.id}
           book={view.book}
           initialIndex={view.index}
+          peekFrom={view.peekFrom}
           settings={settings}
           update={update}
           onExit={exitReader}
@@ -475,6 +527,23 @@ export default function App() {
             Undo
           </button>
         </div>
+      )}
+
+      {finding && view.kind === 'library' && (
+        <FindAnything
+          books={books}
+          progress={progress}
+          quotes={quotes}
+          onClose={() => setFinding(false)}
+          onOpen={(id, chapter, at) => {
+            setFinding(false);
+            void openBook(id, chapter, at);
+          }}
+          onQuote={(q) => {
+            setFinding(false);
+            void readInContext(q);
+          }}
+        />
       )}
 
       {pasting && (
