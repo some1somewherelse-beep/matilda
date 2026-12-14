@@ -17,7 +17,9 @@ import {
   setStamp,
   allProgress,
   getShelves,
+  getWords,
 } from './storage';
+import { mergeWords, sameWords, shareableWords, type WordList } from './words';
 import { NO_SHELVES, setOnShelf, type Shelves } from './shelves';
 import { del, update } from 'idb-keyval';
 
@@ -153,6 +155,11 @@ async function localItems(): Promise<{ items: Map<string, Local>; owner: Owner }
       const v = await rawGet<{ updatedAt: number }>(key);
       if (v) out.set(key, { stamp: v.updatedAt, value: async () => v });
     }
+    if (key === 'words') {
+      // Words looked up in books kept on this device only travel without their sentences.
+      const v = await rawGet<WordList>(key);
+      if (v) out.set(key, { stamp: v.updatedAt, value: async () => shareableWords(v, priv) });
+    }
   }
   for (const [key, t] of Object.entries(tombs)) {
     const cur = out.get(key);
@@ -186,7 +193,7 @@ async function applyRemote(key: string, value: unknown, stamp: number): Promise<
       const q = value as Quote;
       await update<Quote[]>('quotes', (l = []) => [...l.filter((x) => x.id !== id), q].sort((a, b) => b.createdAt - a.createdAt));
     }
-  } else if (['progress', 'summary', 'ai', 'bookmarks', 'journal', 'cover', 'shelves', 'essay', 'wantToRead'].includes(kind)) {
+  } else if (['progress', 'summary', 'ai', 'bookmarks', 'journal', 'cover', 'shelves', 'essay', 'wantToRead', 'words'].includes(kind)) {
     if (gone) {
       await del(key);
       await remember(key, stamp);
@@ -194,8 +201,10 @@ async function applyRemote(key: string, value: unknown, stamp: number): Promise<
     }
     if (kind === 'progress') await saveProgress(id, value as Progress);
     else if (kind === 'shelves') await rawSet(key, await keepPrivateShelves(value as Shelves));
+    else if (kind === 'words') await rawSet(key, await mergeRemoteWords(value as WordList, stamp));
     else await rawSet(key, value);
     if (kind === 'wantToRead' && typeof window !== 'undefined') window.dispatchEvent(new Event('matilda:want'));
+    if (kind === 'words' && typeof window !== 'undefined') window.dispatchEvent(new Event('matilda:words'));
     if (kind === 'summary' || kind === 'ai') await setStamp(key, stamp);
     await forgetTombstone(key);
   }
@@ -207,6 +216,17 @@ async function keepPrivateShelves(theirs: Shelves): Promise<Shelves> {
   let out: Shelves = { ...NO_SHELVES, ...theirs };
   for (const m of await listBooks()) if (m.confidential) for (const n of mine.books[m.id] ?? []) out = setOnShelf(out, m.id, n, true);
   return out;
+}
+
+/**
+ * Words from another device merged with this one's, so look-ups made on both are kept. If this device adds anything
+ * the other copy lacks, the result is stamped later so it goes back up on the next sync.
+ */
+async function mergeRemoteWords(theirs: WordList, stamp: number): Promise<WordList> {
+  const out = mergeWords(await getWords(), theirs);
+  const priv = new Set((await listBooks()).filter((m) => m.confidential).map((m) => m.id));
+  const differs = !sameWords(shareableWords(out, priv), mergeWords({ updatedAt: 0, items: [] }, theirs));
+  return { ...out, updatedAt: differs ? Math.max(Date.now(), stamp + 1) : stamp };
 }
 
 export interface SyncResult {

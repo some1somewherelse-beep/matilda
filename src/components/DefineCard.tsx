@@ -8,6 +8,7 @@ import type { Tracker } from '../lib/ai';
 import { getAi } from '../lib/storage';
 import { earlierMentions, isName, nameCore, neverLowerCase, placeLabel, trackerNotes } from '../lib/mentions';
 import { termAt, termsOf } from '../lib/terms';
+import { useKeepWord } from './MyWords';
 
 /** A dictionary entry for one word picked on the paused page, with what the book itself says about it. */
 export function DefineCard({
@@ -34,7 +35,7 @@ export function DefineCard({
   /** Open search with this word filled in. */
   onTrace?: (word: string) => void;
 }) {
-  const [st, setSt] = useState<{ def?: Definition | null; error?: string }>({});
+  const [st, setSt] = useState<{ def?: Definition | null; error?: string; of?: string }>({});
   const [ctx, setCtx] = useState<{
     busy?: boolean;
     text?: string;
@@ -107,19 +108,30 @@ export function DefineCard({
     const ac = new AbortController();
     setSt({});
     if (skipDictionary) {
-      setSt({ def: null });
+      setSt({ def: null, of: word });
       return;
     }
     define(word, ac.signal).then(
-      (def) => setSt({ def }),
+      (def) => setSt({ def, of: word }),
       (e: Error) =>
         e.name !== 'AbortError' &&
         setSt({
+          of: word,
           error: navigator.onLine ? e.message : 'You’re offline, so the dictionary can’t be reached.',
         }),
     );
     return () => ac.abort();
   }, [word, skipDictionary]);
+
+  // Kept in My words once the dictionary has answered (names and the document's own terms aren't).
+  const kept = useKeepWord(!!settings.keepWords && !name && !term && st.of === word && (st.def !== undefined || !!st.error), {
+    word,
+    sentence,
+    at,
+    book,
+    def: st.def,
+    explained: ctx.text,
+  });
 
   const here = at ?? -1;
   // The book's own answer comes first; the dictionary's "no entry" note is left out when there is one.
@@ -229,6 +241,7 @@ export function DefineCard({
         )
       )}
       <p className="hint define__more">
+        {kept && <span className="define__kept">Kept in My words</span>}
         {onTrace && (
           <button className="link" onClick={() => onTrace(term ? term.term : (name ?? w))}>
             Trace this word

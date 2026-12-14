@@ -37,6 +37,7 @@ import { PausedExtras } from './Sitting';
 import { OnDeviceLock } from './OnDevice';
 import { usePlay } from '../hooks/usePlay';
 import { PlayContextLine, SpeakerLine } from './Play';
+import { MyWords } from './MyWords';
 
 interface Props {
   book: StoredBook;
@@ -52,6 +53,8 @@ interface Props {
   summaryFor: (chapter: number) => string | undefined;
   summaryBusy: number | null;
   summaryError: { chapter: number; message: string } | null;
+  /** Open another book at a word (My words). */
+  onOpenBook?: (id: string, at: number) => void;
 }
 
 const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
@@ -71,6 +74,7 @@ export function Reader(p: Props) {
   const [help, setHelp] = useState(false);
   const [quiz, setQuiz] = useState<number | null>(null);
   const [ask, setAsk] = useState(false);
+  const [words, setWords] = useState(false);
   const [brief, setBrief] = useState(false);
   // Coming back after a couple of days away: offer a reminder of the story so far.
   const [recap, setRecap] = useState(
@@ -551,6 +555,9 @@ export function Reader(p: Props) {
         r.stop();
         setTabRequest((t) => ({ tab: 'search', n: (t?.n ?? 0) + 1 }));
         setDrawer(true);
+      } else if (k === 'w') {
+        r.stop();
+        setWords(true);
       } else if (k === 'a') {
         r.stop();
         setAsk(true);
@@ -715,6 +722,10 @@ export function Reader(p: Props) {
         onQuiz={(c) => {
           setDrawer(false);
           setQuiz(c);
+        }}
+        onWords={() => {
+          setDrawer(false);
+          setWords(true);
         }}
         onAsk={() => {
           setDrawer(false);
@@ -1056,6 +1067,17 @@ export function Reader(p: Props) {
       {toast && <Toast key={toastN}>{toast}</Toast>}
 
       {help && <Shortcuts onClose={() => setHelp(false)} />}
+      {words && (
+        <MyWords
+          current={book.id}
+          onClose={() => setWords(false)}
+          onOpen={(id, at) => {
+            setWords(false);
+            if (id === book.id) jumpTo(at);
+            else p.onOpenBook?.(id, at);
+          }}
+        />
+      )}
       {ask && <AskPanel book={book} tk={tk} settings={settings} onClose={() => setAsk(false)} onJumpTo={(i) => r.seek(i)} />}
       {brief && (
         <BriefPanel book={book} tk={tk} settings={settings} onClose={() => setBrief(false)} onSection={(c) => jumpTo(tk.chapterStart[c])} onQuote={jumpTo} />

@@ -46,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   chapterPreview: false,
   rareWordPause: true,
   blinkGap: false,
+  keepWords: true,
 };
 
 const KEY = 'matilda:settings';

@@ -185,4 +185,6 @@ export interface Settings {
   rareWordPause: boolean;
   /** A very short blank after each sentence, to blink in. */
   blinkGap: boolean;
+  /** Keep a list of the words looked up (My words). */
+  keepWords: boolean;
 }

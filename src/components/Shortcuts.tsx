@@ -18,6 +18,7 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
     ['Q', 'Save the current sentence as a quote'],
     ['1 2 3 4', 'Save the sentence with a quick tag (set them in Settings)'],
     ['D', 'Look up the current word'],
+    ['W', 'My words: the words you’ve looked up, and a review'],
     ['A', 'Ask a question about this document'],
     ['P', 'Say the current sentence plainly'],
     ['B', 'Bookmark this place, or remove the bookmark'],

@@ -30,6 +30,7 @@ import { chooseShelf, chosenShelf, filterBooks, filtering, findShelf } from '../
 import { FirstSteps, NotebookEmpty, ReadingLogEmpty } from './FirstSteps';
 import { EssayTools, openCompare, openEssayPlanner } from './EssayTools';
 import { WantToRead } from './WantToRead';
+import { MyWordsSection } from './MyWords';
 
 const QuoteCheck = lazy(() => import('./QuoteCheck').then((m) => ({ default: m.QuoteCheck })));
 const CompareVersions = lazy(() => import('./CompareVersions').then((m) => ({ default: m.CompareVersions })));
@@ -395,6 +396,7 @@ export function Library(p: Props) {
         onShare={p.onShareQuote}
         onCheckEssay={() => setChecking(true)}
       />
+      <MyWordsSection onOpen={(id, at) => p.onOpen(id, undefined, at, true)} />
       {checking && (
         <Suspense fallback={null}>
           <QuoteCheck books={p.books} quotes={p.quotes} onClose={() => setChecking(false)} onQuotesChanged={p.onQuotesChanged} />

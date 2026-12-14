@@ -199,6 +199,12 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
               checked={s.holdToRead}
               onChange={(holdToRead) => update({ holdToRead })}
             />
+            <Toggle
+              label="Keep a list of words I look up"
+              hint="Each word you look up goes into My words with its meaning and the sentence it was in, ready to review."
+              checked={s.keepWords}
+              onChange={(keepWords) => update({ keepWords })}
+            />
             <Choice
               label="Rest reminder"
               value={s.breakMinutes}

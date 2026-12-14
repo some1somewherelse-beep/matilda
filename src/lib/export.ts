@@ -2,6 +2,8 @@ import type { BookMeta, Edition, Progress, Quote, Settings, StoredBook } from '.
 import { divisions } from './lines';
 import { allProgress, bookOfKey, getShelves, listBooks, listQuotes, listStamps, loadBook, saveBook, saveProgress, saveShelves, setStamp } from './storage';
 import { getWantToRead, saveWantToRead } from './storage';
+import { getWords, saveWords } from './storage';
+import { mergeWords, type WordList } from './words';
 import { mergeShelves, type Shelves } from './shelves';
 import { mergeWants, type WantList } from './wantToRead';
 import { get, keys, set } from 'idb-keyval';
@@ -325,6 +327,8 @@ interface Backup {
   shelves?: Shelves;
   /** Books the reader wants to read. */
   wantToRead?: WantList;
+  /** Words the reader looked up. */
+  words?: WordList;
 }
 
 /** Keys, sync details and anything else secret never go in a backup, and a backup never replaces them. */
@@ -360,6 +364,7 @@ export async function makeBackup(settings: Settings): Promise<Blob> {
     stamps,
     shelves: await getShelves(),
     wantToRead: await getWantToRead(),
+    words: await getWords(),
   };
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
 }
@@ -421,6 +426,7 @@ export async function restoreBackup(file: File): Promise<{ books: number; quotes
   }
   if (data.shelves?.names?.length) await saveShelves(mergeShelves(await getShelves(), data.shelves));
   if (Array.isArray(data.wantToRead?.items) && data.wantToRead.items.length) await saveWantToRead(mergeWants(await getWantToRead(), data.wantToRead));
+  if (Array.isArray(data.words?.items) && data.words.items.length) await saveWords(mergeWords(await getWords(), data.words));
   const quotes = await listQuotes();
   const ids = new Set(quotes.map((q) => q.id));
   const newQuotes = (data.quotes ?? []).filter((q) => !ids.has(q.id));

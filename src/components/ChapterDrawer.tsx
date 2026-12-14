@@ -20,6 +20,7 @@ import { FiguresPanel } from './FiguresPanel';
 import { figuresOf } from '../lib/figures';
 import type { Speakers } from '../lib/drama';
 import { WhoSpeaks } from './Play';
+import { WordsLink } from './MyWords';
 
 interface Props {
   open: boolean;
@@ -46,6 +47,8 @@ interface Props {
   onAsk?: () => void;
   /** Open a briefing on this document. */
   onBrief?: () => void;
+  /** Open My words. */
+  onWords?: () => void;
   bookmarks: Bookmark[];
   onRemoveBookmark: (b: Bookmark) => void;
 }
@@ -189,6 +192,7 @@ export function ChapterDrawer(p: Props) {
             </button>
           </p>
         )}
+        {tab === 'chapters' && p.onWords && <WordsLink onOpen={p.onWords} />}
         {tab === 'chapters' && <RevisionPack book={p.book} />}
         {tab === 'chapters' && p.bookmarks.length > 0 && (
           <div className="marks">
