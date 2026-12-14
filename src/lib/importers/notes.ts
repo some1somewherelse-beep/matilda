@@ -213,6 +213,8 @@ function restText(el: Element, skip: Set<Element>): string {
 /** A note's text: its paragraphs on separate lines, without its back-links, page markers or leading number. */
 export function noteText(body: Element, label: string): string {
   let out = '';
+  // Whether the note opened with its back-link (the number), which may leave a "." or ":" behind it.
+  let leadLink = false;
   const walk = (n: Node) => {
     if (n.nodeType === 3) {
       out += (n.nodeValue ?? '').replace(/\s+/g, ' ');
@@ -223,7 +225,10 @@ export function noteText(body: Element, label: string): string {
     if (/^(SCRIPT|STYLE|IMG|SVG|MATH)$/.test(tag)) return;
     const type = typeOf(n);
     if (/pagebreak/.test(type) || /(^|\s)page-?(num|break)/i.test(attr(n, 'class'))) return;
-    if (tag === 'A' && isBackLink(n)) return;
+    if (tag === 'A' && isBackLink(n)) {
+      if (!out.trim()) leadLink = true;
+      return;
+    }
     if (tag === 'BR') {
       out += '\n';
       return;
@@ -242,6 +247,8 @@ export function noteText(body: Element, label: string): string {
   // "1. The goddess…", "[1] The goddess…", "1 The goddess…": the number is already on the marker.
   const esc = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   lines[0] = lines[0].replace(new RegExp(`^[[(]?${esc}[\\])]?[.:)]?\\s+`, 'i'), '');
+  // <a href="#r1">1</a>. The goddess…: the link is gone, its full stop isn't.
+  if (leadLink) lines[0] = lines[0].replace(/^[.:)\]]+\s*/, '');
   return lines.join('\n').slice(0, 6000).trim();
 }
 

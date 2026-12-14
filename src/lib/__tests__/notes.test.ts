@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOMParser } from '@xmldom/xmldom';
 import { walkHtml } from '../importers/html';
-import { buildNoteIndex, byId, NOTE_MARK, placeNotes } from '../importers/notes';
+import { buildNoteIndex, byId, NOTE_MARK, noteText, placeNotes } from '../importers/notes';
 import { finalize } from '../importers';
 import type { Para } from '../types';
 import { tokenize } from '../rsvp';
@@ -53,6 +53,17 @@ describe('edition notes', () => {
     expect(paras[0].notes).toEqual([{ at: 2, label: '1', text: 'A Homeric epithet.' }]);
     // Nothing is left of the notes file, not even its heading.
     expect(walk(notesDoc, index).map((p) => p.text)).toEqual([]);
+  });
+
+  it('drops the full stop after a linked note number (Calibre and Kindle style)', () => {
+    const d = parse(
+      XHTML(
+        '<p id="n1"><a href="ch1.html#r1">1</a>. A comprehensive account of world myth, never finished.</p><p id="n2"><a href="ch1.html#r2">[2]</a>: Unused.</p><p id="n3">3. Plain, with no link.</p>',
+      ),
+    );
+    expect(noteText(byId(d, 'n1')!, '1')).toBe('A comprehensive account of world myth, never finished.');
+    expect(noteText(byId(d, 'n2')!, '2')).toBe('Unused.');
+    expect(noteText(byId(d, 'n3')!, '3')).toBe('Plain, with no link.');
   });
 
   it('reads Gutenberg [1] footnotes and drops the FOOTNOTES block', () => {
