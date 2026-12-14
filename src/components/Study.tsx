@@ -26,8 +26,9 @@ import {
 } from '../lib/study';
 import { citation, download, quotesDocx, quotesMarkdown } from '../lib/export';
 import { Icon } from './Icon';
+import { Memorise } from './Memorise';
 
-type Tool = 'close' | 'glossary' | 'allusions' | 'metre' | 'seminar' | 'context' | 'compare' | 'quotes' | 'cards';
+type Tool = 'close' | 'glossary' | 'allusions' | 'metre' | 'seminar' | 'context' | 'compare' | 'quotes' | 'cards' | 'learn';
 
 const TOOLS: { id: Tool; label: string; group: string }[] = [
   { id: 'close', label: 'Close reading', group: 'This passage' },
@@ -39,6 +40,7 @@ const TOOLS: { id: Tool; label: string; group: string }[] = [
   { id: 'context', label: 'Critical context', group: 'This book' },
   { id: 'quotes', label: 'Themes', group: 'Your quotes' },
   { id: 'cards', label: 'Flashcards', group: 'Your quotes' },
+  { id: 'learn', label: 'Learn by heart', group: 'Your quotes' },
 ];
 
 interface Props {
@@ -185,7 +187,7 @@ export function Study(p: Props) {
         ))}
       </nav>
 
-      <main className={`study__desk ${tool === 'quotes' || tool === 'cards' || tool === 'context' ? 'study__desk--notes' : ''}`}>
+      <main className={`study__desk ${tool === 'quotes' || tool === 'cards' || tool === 'learn' || tool === 'context' ? 'study__desk--notes' : ''}`}>
         <h1 className="sr-only">Study: {book.title}</h1>
         <section className="study__page" aria-label="Passage">
           <div className="study__nav">
@@ -396,6 +398,7 @@ export function Study(p: Props) {
           {tool === 'context' && <ContextTool book={book} settings={settings} onOpenSettings={p.onOpenSettings} />}
           {tool === 'quotes' && <QuotesTool book={book} quotes={p.quotes} onChanged={p.onQuotesChanged} />}
           {tool === 'cards' && <Flashcards book={book} quotes={p.quotes} onChanged={p.onQuotesChanged} />}
+          {tool === 'learn' && <Memorise book={book} quotes={p.quotes} onChanged={p.onQuotesChanged} />}
         </section>
       </main>
     </div>

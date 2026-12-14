@@ -84,3 +84,95 @@
   text-align: left;
   min-height: 32px;
 }
+
+/* Learn by heart */
+.learn {
+  display: grid;
+  gap: 0.9rem;
+}
+.learn__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.4rem;
+}
+.learn__step {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  font: inherit;
+  font-size: var(--t-1, 0.9rem);
+  color: inherit;
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  cursor: pointer;
+}
+.learn__step.is-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.learn__n {
+  font-weight: 600;
+  margin-right: 0.2rem;
+}
+.learn__cue {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.learn__cut {
+  color: var(--accent);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.learn__type {
+  width: 100%;
+  font: inherit;
+  font-size: max(16px, 1rem);
+  line-height: 1.5;
+  resize: vertical;
+}
+.learn__result {
+  display: grid;
+  gap: 0.6rem;
+}
+.learn__result:focus {
+  outline: none;
+}
+.learn__score {
+  margin: 0;
+}
+.learn__marked {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.8;
+}
+.lm--missing {
+  color: #a3283a;
+  font-style: italic;
+}
+.lm--wrong s,
+.lm--extra s {
+  color: #a3283a;
+}
+.lm__want {
+  color: #2f7a4a;
+  font-weight: 600;
+}
+.learn__key {
+  margin: 0;
+  font-size: var(--t-1, 0.9rem);
+}
+
+/* Study page on a phone held sideways: the passage gets the whole height once scrolled to. */
+@media (max-height: 560px) {
+  .study__page {
+    max-height: calc(100dvh - 0.5rem);
+    min-height: min(18rem, calc(100dvh - 0.5rem));
+  }
+}
