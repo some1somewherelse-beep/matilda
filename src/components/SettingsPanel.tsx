@@ -8,6 +8,7 @@ import { FONTS, loadFont } from '../lib/fonts';
 import { SpeedSlider } from './SpeedSlider';
 import { AiSettings } from './AiSettings';
 import { Icon } from './Icon';
+import { useDialog } from '../hooks/useDialog';
 
 interface Props {
   open: boolean;
@@ -34,19 +35,17 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
     return () => speechSynthesis.removeEventListener('voiceschanged', load);
   }, []);
   const standalone = typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches;
-  const ios = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
+  // iPadOS reports itself as a Mac, but a Mac has no touch screen.
+  const ios = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
   // Load every font so each name can be shown in its own face.
   useEffect(() => {
     if (open) FONTS.forEach(loadFont);
   }, [open]);
 
-  // Don't leave keyboard focus inside the closed panel.
-  useEffect(() => {
-    if (!open && document.activeElement instanceof HTMLElement && document.activeElement.closest('.drawer--settings')) {
-      document.activeElement.blur();
-    }
-  }, [open]);
+  // Focus moves in when the panel opens, stays inside, and goes back to what opened it.
+  const sheet = useRef<HTMLElement>(null);
+  useDialog(sheet, open);
 
   useEffect(() => {
     if (!open || test) return;
@@ -58,7 +57,15 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
   return (
     <>
       <div className={`scrim ${open ? 'is-open' : ''}`} onClick={onClose} aria-hidden="true" />
-      <aside className={`drawer drawer--settings ${open ? 'is-open' : ''}`} aria-label="Settings" aria-hidden={!open} inert={!open}>
+      <aside
+        ref={sheet}
+        className={`drawer drawer--settings ${open ? 'is-open' : ''}`}
+        aria-label="Settings"
+        aria-hidden={!open}
+        inert={!open}
+        role={open ? 'dialog' : undefined}
+        aria-modal={open || undefined}
+      >
         <div className="drawer__head">
           <h2>Settings</h2>
           <button className="btn btn--ghost" onClick={onClose} aria-label="Close settings">
@@ -281,8 +288,8 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
           <section>
             <h3>Your library</h3>
             <p className="hint">
-              Books, progress and quotes are kept in this browser. Move them to another device with a backup file: download it here, then
-              restore it on the other device.
+              Books, progress, quotes, bookmarks, summaries and notes are kept in this browser. Move them to another device with a backup file: download it
+              here, then restore it on the other device. Your AI keys and sync details are never put in the file, and restoring never changes them.
             </p>
             <StorageUse open={open} />
             <div className="row">

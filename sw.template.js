@@ -9,15 +9,26 @@ self.addEventListener('install', (e) => {
     caches
       .open(APP)
       .then((c) => c.addAll(PRECACHE))
-      .then(() => self.skipWaiting()),
+      // The first install takes over at once. An update waits until the reader chooses Reload (or every tab closes),
+      // so pages still running the old version keep their files.
+      .then(() => (self.registration.active ? undefined : self.skipWaiting())),
   );
 });
 
+self.addEventListener('message', (e) => {
+  if (e.data === 'skip-waiting') self.skipWaiting();
+});
+
+// Keep the newest previous version too: a tab still open on it can load its lazy parts (PDF import, AI, Word export).
+const born = (k) => parseInt(k.slice('matilda-app-'.length), 36) || 0;
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('matilda-app-') && k !== APP).map((k) => caches.delete(k))))
+      .then((keys) => {
+        const old = keys.filter((k) => k.startsWith('matilda-app-') && k !== APP).sort((a, b) => born(b) - born(a));
+        return Promise.all(old.slice(1).map((k) => caches.delete(k)));
+      })
       .then(() => self.clients.claim()),
   );
 });
@@ -62,15 +73,25 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
 
   // Pages: try the network for the newest version, fall back to the saved app.
+  // Only a real copy of the app is saved as the app: never an error page, a redirect, a Wi-Fi sign-in page or another path.
   if (req.mode === 'navigate') {
+    const scope = new URL(self.registration.scope);
+    const isApp = url.pathname === scope.pathname || url.pathname === `${scope.pathname}index.html`;
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(APP).then((c) => c.put('./', copy));
+          const html = (res.headers.get('content-type') || '').includes('text/html');
+          if (isApp && res.ok && res.status === 200 && !res.redirected && res.type === 'basic' && html) {
+            const copy = res.clone();
+            caches.open(APP).then((c) => c.put('./', copy));
+          }
           return res;
         })
-        .catch(() => caches.match('./', { ignoreSearch: true, ignoreVary: true }).then((r) => r || caches.match('index.html'))),
+        .catch(async () => {
+          const opts = { ignoreSearch: true, ignoreVary: true };
+          const mine = await caches.open(APP);
+          return (await mine.match('./', opts)) || (await caches.match('./', opts)) || caches.match('index.html');
+        }),
     );
     return;
   }

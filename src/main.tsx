@@ -15,6 +15,7 @@ import './styles/ai.css';
 
 import './styles/access.css';
 import App from './App.tsx'
+import { isApplyingUpdate, watchForUpdates } from './lib/swUpdate'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -26,10 +27,10 @@ createRoot(document.getElementById('root')!).render(
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     const hadController = !!navigator.serviceWorker.controller
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
-    // A newer version took over: let the app offer a reload.
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).then(watchForUpdates).catch(() => {})
+    // A newer version took over (another tab chose Reload): let the app offer a reload.
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (hadController) window.dispatchEvent(new Event('matilda:updated'))
+      if (hadController && !isApplyingUpdate()) window.dispatchEvent(new Event('matilda:updated'))
     })
   })
 }
