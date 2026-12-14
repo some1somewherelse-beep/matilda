@@ -7,6 +7,8 @@ export interface Para {
   page?: string;
   /** For joined verse: the page each line is on. */
   linePages?: (string | undefined)[];
+  /** For verse: the printed line number of each line, when the edition numbers its lines. */
+  lineNos?: (number | undefined)[];
 }
 
 export interface Chapter {
@@ -14,10 +16,21 @@ export interface Chapter {
   paras: Para[];
 }
 
+/** Publication details used for references and works cited lists. */
+export interface Edition {
+  translator?: string;
+  editor?: string;
+  publisher?: string;
+  year?: string;
+  edition?: string;
+  place?: string;
+}
+
 export interface ParsedBook {
   title: string;
   author?: string;
   chapters: Chapter[];
+  edition?: Edition;
 }
 
 export interface BookMeta {
@@ -35,6 +48,9 @@ export interface BookMeta {
   deadline?: string;
   /** When the title, author or plan last changed (for sync). */
   updatedAt?: number;
+  edition?: Edition;
+  /** Keep on this device only: never synced, never sent to a cloud AI. */
+  confidential?: boolean;
 }
 
 export interface StoredBook extends BookMeta {
@@ -48,6 +64,12 @@ export interface Progress {
   secondsRead: number;
   /** Seconds read per day, keyed YYYY-MM-DD. */
   daily?: Record<string, number>;
+  /** Words read per day, keyed YYYY-MM-DD. */
+  dailyWords?: Record<string, number>;
+  /** When the reader reached the last word. */
+  finishedAt?: number;
+  /** This book's own reading speed, when it differs from the default. */
+  wpm?: number;
 }
 
 export interface Quote {
@@ -62,6 +84,10 @@ export interface Quote {
   tags?: string[];
   /** The reader's own note on why the quote matters. */
   note?: string;
+  /** Token index of the quote's first word, for "Read in context". */
+  at?: number;
+  /** Printed line numbers, for verse ("505–512"). */
+  lines?: string;
   /** Spaced repetition state for flashcards. */
   review?: { due: number; interval: number; ease: number };
   /** When tags or review state last changed (for sync). */
@@ -79,6 +105,8 @@ export interface Token {
   lineEnd: boolean; // end of a verse line
   sentenceStart: boolean;
   page?: string;
+  /** Printed line number of the verse line this word is on, when known. */
+  line?: number;
 }
 
 export interface Settings {
@@ -121,4 +149,19 @@ export interface Settings {
   studyMode: boolean;
   listen: boolean;
   voice: string;
+  // New in the December feature round (defaults in settings.ts).
+  /** With 2 or 3 words at a time, keep small words with the word they belong to. */
+  phraseChunks: boolean;
+  /** Each book remembers its own speed. */
+  bookSpeed: boolean;
+  /** 0 standard, 1 roomy, 2 extra roomy letter, word and line spacing. */
+  spacing: 0 | 1 | 2;
+  /** Line text up on the left instead of justifying it. */
+  ragged: boolean;
+  /** Switch to a high-contrast theme when the device asks for more contrast. */
+  followContrast: boolean;
+  /** Labels for the quick tags saved with keys 1 to 4. */
+  quickTags: string[];
+  /** Last chosen length of a timed sitting, in minutes. */
+  sittingMinutes: number;
 }

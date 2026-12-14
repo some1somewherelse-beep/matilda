@@ -1,6 +1,6 @@
 import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
-import { define, headword, type Definition } from '../lib/define';
+import { headword } from '../lib/define';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings, StoredBook } from '../lib/types';
 import { formatDuration, sentenceEndAfter, sentenceStartBefore, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
@@ -14,7 +14,11 @@ import { ChapterDrawer } from './ChapterDrawer';
 import { Quiz } from './Quiz';
 import { Recap } from './Recap';
 import { Icon } from './Icon';
-import { SPEED_PRESETS, aiKeys, hasAi } from '../lib/settings';
+import { Interruption } from './Interruption';
+import { Rail } from './Rail';
+import { Shortcuts } from './Shortcuts';
+import { DefineCard } from './DefineCard';
+import { SPEED_PRESETS, hasAi } from '../lib/settings';
 
 interface Props {
   book: StoredBook;
@@ -61,24 +65,36 @@ export function Reader(p: Props) {
   }, [book.id]);
   const plan = readingPlan(book, prog ? { ...prog, index: r.index } : undefined, settings.wpm);
 
-  // Save progress regularly and when leaving.
-  const save = useCallback(async () => {
-    const prev = await getProgress(book.id);
-    const s = r.takeStats();
-    const day = today();
-    const daily = { ...(prev?.daily ?? {}) };
-    daily[day] = (daily[day] ?? 0) + s.ms / 1000;
-    // Keep two months of history.
-    for (const k of Object.keys(daily).sort().slice(0, -60)) delete daily[k];
-    const next = {
-      index: r.index,
-      updatedAt: Date.now(),
-      wordsRead: (prev?.wordsRead ?? 0) + s.words,
-      secondsRead: (prev?.secondsRead ?? 0) + s.ms / 1000,
-      daily,
+  // Save progress regularly and when leaving. Saves run one at a time so two can't race and lose stats,
+  // and an idle reader doesn't re-stamp an old place (which would win over newer reading on another device).
+  const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const save = useCallback(() => {
+    const run = async () => {
+      const prev = await getProgress(book.id);
+      const s = r.takeStats();
+      if (prev && prev.index === r.index && s.words === 0 && s.ms < 500) return;
+      const day = today();
+      const daily = { ...(prev?.daily ?? {}) };
+      daily[day] = (daily[day] ?? 0) + s.ms / 1000;
+      const dailyWords = { ...(prev?.dailyWords ?? {}) };
+      dailyWords[day] = (dailyWords[day] ?? 0) + s.words;
+      // Keep a year and a bit of history.
+      for (const k of Object.keys(daily).sort().slice(0, -400)) delete daily[k];
+      for (const k of Object.keys(dailyWords).sort().slice(0, -400)) delete dailyWords[k];
+      const next: Progress = {
+        ...prev,
+        index: r.index,
+        updatedAt: Date.now(),
+        wordsRead: (prev?.wordsRead ?? 0) + s.words,
+        secondsRead: (prev?.secondsRead ?? 0) + s.ms / 1000,
+        daily,
+        dailyWords,
+      };
+      await saveProgress(book.id, next);
+      setProg(next);
     };
-    await saveProgress(book.id, next);
-    setProg(next);
+    saveChain.current = saveChain.current.then(run, run);
+    return saveChain.current;
   }, [book.id, r]);
   const saveRef = useRef(save);
   saveRef.current = save;
@@ -627,269 +643,5 @@ export function Reader(p: Props) {
         }
       />
     </div>
-  );
-}
-
-function Interruption({
-  it,
-  chapters,
-  onContinue,
-  onSummarise,
-  summary,
-  busy,
-  error,
-  onQuiz,
-}: {
-  it: NonNullable<ReturnType<typeof useReader>['interrupt']>;
-  chapters: string[];
-  onContinue: () => void;
-  onSummarise: (c: number) => void;
-  summary?: string;
-  busy: string | null;
-  error: string | null;
-  onQuiz: (c: number) => void;
-}) {
-  const stop = (e: React.PointerEvent) => e.stopPropagation();
-  if (it.kind === 'break') {
-    return (
-      <div className="pause-card" onPointerDown={stop} onPointerUp={stop}>
-        <h2>Rest your eyes</h2>
-        <p>Speed reading cuts down blinking. Look at something across the room for twenty seconds and blink a few times.</p>
-        <button className="btn btn--primary" onClick={onContinue} autoFocus>
-          Carry on reading
-        </button>
-      </div>
-    );
-  }
-  if (it.kind === 'finished') {
-    return (
-      <div className="pause-card" onPointerDown={stop} onPointerUp={stop}>
-        <h2>The end</h2>
-        <p>You’ve reached the last word. Your saved quotes are waiting in the notebook on your library page.</p>
-        <button className="btn" onClick={onContinue}>
-          Read again from the start
-        </button>
-      </div>
-    );
-  }
-  const next = chapters[it.chapter + 1];
-  return (
-    <div className="pause-card" onPointerDown={stop} onPointerUp={stop}>
-      <p className="pause-card__kicker">End of</p>
-      <h2>{chapters[it.chapter]}</h2>
-      {summary ? <p className="pause-card__summary">{summary}</p> : busy ? <p className="pause-card__summary muted">{busy}</p> : null}
-      {error && <p className="hint hint--error">{error}</p>}
-      <div className="pause-card__actions">
-        <button className="btn btn--primary" onClick={onContinue} autoFocus>
-          Continue to {next ?? 'next chapter'}
-        </button>
-        {!summary && !busy && (
-          <button className="btn" onClick={() => onSummarise(it.chapter)}>
-            Summarise this chapter
-          </button>
-        )}
-        <button className="btn" onClick={() => onQuiz(it.chapter)}>
-          Quiz me
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** Whole-book scrubber with chapter marks. Drag or tap to jump anywhere. */
-function Rail({
-  tk,
-  index,
-  pct,
-  titles,
-  onSeek,
-}: {
-  tk: ReturnType<typeof tokenize>;
-  index: number;
-  pct: number;
-  titles: string[];
-  onSeek: (i: number) => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [hover, setHover] = useState<{ x: number; i: number } | null>(null);
-  const total = tk.tokens.length;
-  const at = (clientX: number) => {
-    const box = ref.current!.getBoundingClientRect();
-    const f = Math.max(0, Math.min(1, (clientX - box.left) / box.width));
-    return { x: f * box.width, i: Math.round(f * (total - 1)) };
-  };
-  const hoverChapter = hover ? (tk.tokens[hover.i]?.chapter ?? 0) : 0;
-  return (
-    <div
-      ref={ref}
-      className="rail"
-      role="slider"
-      tabIndex={0}
-      aria-label="Position in book"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(pct)}
-      aria-valuetext={`${Math.round(pct)}% through the book`}
-      onPointerMove={(e) => e.pointerType === 'mouse' && setHover(at(e.clientX))}
-      onPointerLeave={() => setHover(null)}
-      onClick={(e) => {
-        const { i } = at(e.clientX);
-        const s = sentenceStartBefore(tk.tokens, i);
-        onSeek(s);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'PageDown') onSeek(Math.min(total - 1, index + Math.round(total / 50)));
-        if (e.key === 'PageUp') onSeek(Math.max(0, index - Math.round(total / 50)));
-      }}
-    >
-      <div className="rail__fill" style={{ width: `${pct}%` }} />
-      {tk.chapterStart.slice(1).map((s, c) => (
-        <span key={c} className="rail__mark" style={{ left: `${(s / total) * 100}%` }} />
-      ))}
-      {hover && (
-        <span className="rail__tip" style={{ left: hover.x }}>
-          {titles[hoverChapter]}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function Shortcuts({ onClose }: { onClose: () => void }) {
-  const rows: [string, string][] = [
-    ['Space', 'Read or pause'],
-    ['← →', 'Back or forward a sentence'],
-    ['Shift ← →', 'Back or forward a word'],
-    ['↑ ↓', 'Faster or slower'],
-    ['[ ]', 'Previous or next chapter'],
-    ['C', 'Chapters'],
-    ['F or /', 'Search the book, or go to a page'],
-    ['Q', 'Save the current sentence as a quote'],
-    ['D', 'Look up the current word'],
-    ['B', 'Bookmark this place, or remove the bookmark'],
-    ['L', 'Listen along on or off'],
-    ['S', 'Study this passage (when the study page is on)'],
-    ['Esc', 'Pause, close, or go back'],
-  ];
-  return (
-    <div className="modal" onClick={onClose}>
-      <div className="modal__card" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
-        <h2>Keyboard shortcuts</h2>
-        <dl className="keys">
-          {rows.map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="muted">On a phone: tap the page to read or pause, swipe right to go back a sentence, swipe left to skip one.</p>
-        <button className="btn" onClick={onClose}>
-          Close
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** A dictionary entry for one word picked on the paused page. */
-function DefineCard({
-  word,
-  sentence,
-  book,
-  settings,
-  onClose,
-}: {
-  word: string;
-  sentence: string;
-  book: StoredBook;
-  settings: Settings;
-  onClose: () => void;
-}) {
-  const [st, setSt] = useState<{ def?: Definition | null; error?: string }>({});
-  const [ctx, setCtx] = useState<{
-    busy?: boolean;
-    text?: string;
-    error?: string;
-  }>({});
-  const work = useAiWork(settings.aiProvider);
-  const w = headword(word);
-  useEffect(() => setCtx({}), [word, sentence]);
-  const explain = async () => {
-    setCtx({ busy: true });
-    try {
-      const { explainWord } = await import('../lib/ai');
-      setCtx({ text: await explainWord(aiKeys(settings), book, w, sentence) });
-    } catch (e) {
-      setCtx({ error: (e as Error).message });
-    }
-  };
-  const box = useRef<HTMLElement>(null);
-  useEffect(() => {
-    box.current?.scrollIntoView?.({
-      block: 'nearest',
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    });
-  }, [st]);
-  useEffect(() => {
-    const ac = new AbortController();
-    setSt({});
-    define(word, ac.signal).then(
-      (def) => setSt({ def }),
-      (e: Error) =>
-        e.name !== 'AbortError' &&
-        setSt({
-          error: navigator.onLine ? e.message : 'You’re offline, so the dictionary can’t be reached.',
-        }),
-    );
-    return () => ac.abort();
-  }, [word]);
-  return (
-    <aside className="define" aria-live="polite" ref={box}>
-      <header className="define__head">
-        <h2>
-          {st.def?.word ?? w} {st.def?.phonetic && <span className="define__ph">{st.def.phonetic}</span>}
-        </h2>
-        <button className="btn btn--ghost btn--sm" aria-label="Close the definition" onClick={onClose}>
-          ×
-        </button>
-      </header>
-      {st.error ? (
-        <p className="hint hint--error">{st.error}</p>
-      ) : st.def === undefined ? (
-        <p className="hint">Looking it up…</p>
-      ) : st.def === null ? (
-        <p className="hint">No entry in the everyday dictionary. Names and older words are often missing.</p>
-      ) : (
-        <ol className="define__senses">
-          {st.def.senses.map((x, i) => (
-            <li key={i}>
-              <em>{x.pos}</em> {x.text}
-              {x.example && <span className="define__ex"> “{x.example}”</span>}
-            </li>
-          ))}
-        </ol>
-      )}
-      {ctx.text ? (
-        <p className="define__ctx">
-          <em>In this sentence:</em> {ctx.text}
-        </p>
-      ) : ctx.error ? (
-        <p className="hint hint--error">{ctx.error}</p>
-      ) : (
-        hasAi(settings) && (
-          <p className="hint">
-            <button className="link" disabled={ctx.busy} onClick={() => void explain()}>
-              {ctx.busy ? (work ?? 'Thinking…') : 'Explain it in this sentence'}
-            </button>
-          </p>
-        )
-      )}
-      <p className="hint">
-        <a href={`https://en.wiktionary.org/wiki/${encodeURIComponent(w)}`} target="_blank" rel="noreferrer">
-          More on Wiktionary, including older senses
-        </a>
-      </p>
-    </aside>
   );
 }

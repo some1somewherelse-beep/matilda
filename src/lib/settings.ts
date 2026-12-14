@@ -34,6 +34,13 @@ export const DEFAULT_SETTINGS: Settings = {
   studyMode: false,
   listen: false,
   voice: '',
+  phraseChunks: true,
+  bookSpeed: true,
+  spacing: 0,
+  ragged: false,
+  followContrast: true,
+  quickTags: ['Action', 'Decision', 'Risk', 'Question'],
+  sittingMinutes: 10,
 };
 
 const KEY = 'matilda:settings';
