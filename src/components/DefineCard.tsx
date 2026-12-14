@@ -8,6 +8,7 @@ import type { Tracker } from '../lib/ai';
 import { getAi } from '../lib/storage';
 import { earlierMentions, isName, nameCore, neverLowerCase, placeLabel, trackerNotes } from '../lib/mentions';
 import { termAt, termsOf } from '../lib/terms';
+import { useKeepWord } from './MyWords';
 
 /** A dictionary entry for one word picked on the paused page, with what the book itself says about it. */
 export function DefineCard({
@@ -121,6 +122,16 @@ export function DefineCard({
     return () => ac.abort();
   }, [word, skipDictionary]);
 
+  // Kept in My words once the dictionary has answered (names and the document's own terms aren't).
+  const kept = useKeepWord(!!settings.keepWords && !name && !term && (st.def !== undefined || !!st.error), {
+    word,
+    sentence,
+    at,
+    book,
+    def: st.def,
+    explained: ctx.text,
+  });
+
   const here = at ?? -1;
   // The book's own answer comes first; the dictionary's "no entry" note is left out when there is one.
   const ownAnswer = !!term || !!name;
@@ -229,6 +240,7 @@ export function DefineCard({
         )
       )}
       <p className="hint define__more">
+        {kept && <span className="define__kept">Kept in My words</span>}
         {onTrace && (
           <button className="link" onClick={() => onTrace(term ? term.term : (name ?? w))}>
             Trace this word

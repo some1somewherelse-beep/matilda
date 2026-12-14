@@ -1,0 +1,193 @@
+/* My words: the list of looked-up words, its library section and the review cards. */
+
+.define__kept {
+  color: var(--soft);
+  font-style: italic;
+}
+.define__kept + * {
+  margin-left: 0.9rem;
+}
+
+.words-shelf {
+  max-width: 46rem;
+  display: grid;
+  gap: 0.7rem;
+}
+.words-shelf__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 1.2rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--rule);
+}
+.words-shelf h2 {
+  font-size: var(--t2);
+  font-style: italic;
+  font-weight: 400;
+}
+.words-shelf__head p {
+  margin: 0;
+}
+.words-shelf__actions {
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.words {
+  gap: 0.8rem;
+}
+.words__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.words__head h2 {
+  margin: 0;
+}
+.modal__card .words__close {
+  justify-self: end;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.words__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.words__count {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+}
+.words__by {
+  margin-top: 0;
+}
+.words__by button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.words__undo {
+  margin: 0;
+}
+.words__list {
+  display: grid;
+  gap: 1rem;
+}
+.words__group-h {
+  margin: 0 0 0.3rem;
+  font-size: var(--t0);
+  font-style: italic;
+  font-weight: 400;
+  color: var(--soft);
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+.words__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.word {
+  padding: 0.55rem 0;
+  border-bottom: 1px dotted var(--rule);
+}
+.word:last-child {
+  border-bottom: 0;
+}
+.word p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.word__w {
+  font-size: var(--t1);
+  font-weight: 600;
+}
+.word__pos {
+  color: var(--soft);
+}
+.word p.word__s {
+  margin-top: 0.25rem;
+  color: var(--soft);
+  font-style: italic;
+}
+.word__s b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.word p.word__meta {
+  margin-top: 0.3rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 1rem;
+}
+.words__export {
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin: 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--rule);
+}
+
+.review {
+  display: grid;
+  gap: 0.8rem;
+}
+.review p {
+  margin: 0;
+}
+.review__card {
+  display: grid;
+  gap: 0.8rem;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  min-height: 12rem;
+  padding: 1.5rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--paper) 70%, var(--desk));
+}
+.review__word {
+  font-size: var(--t3);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.review__back {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 34rem;
+}
+.review__def em {
+  color: var(--soft);
+}
+.review__s {
+  font-style: italic;
+}
+.review__answer {
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  align-items: center;
+}
+.review--done {
+  justify-items: start;
+}
+
+@media (max-width: 480px) {
+  .words.modal__card {
+    padding: 1.1rem;
+  }
+  .review__card {
+    min-height: 9rem;
+    padding: 1rem 0.6rem;
+  }
+  .review__word {
+    font-size: var(--t2);
+  }
+}

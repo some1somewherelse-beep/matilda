@@ -622,6 +622,7 @@ export default function App() {
           summaryFor={(c) => summaries[c]}
           summaryBusy={summaryBusy}
           summaryError={summaryError}
+          onOpenBook={(id, at) => void openBook(id, undefined, at, true)}
         />
       )}
 
