@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDialog } from '../hooks/useDialog';
 
-export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: (title: string, text: string) => void }) {
+const same = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
+
+/** `title` is what the reader typed (perhaps nothing); `html` is the formatting the text was pasted with, while the text is unchanged. */
+export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: (title: string, text: string, html?: string) => void }) {
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const words = text.split(/\s+/).filter(Boolean).length;
   const card = useRef<HTMLFormElement>(null);
+  // The formatted copy of the last paste, used only while the box still holds exactly what was pasted.
+  const pasted = useRef<{ html: string; text: string } | null>(null);
   useDialog(card, true, 'textarea');
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -23,7 +28,7 @@ export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: 
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
-          if (words) onSave(title.trim() || text.trim().split('\n')[0].slice(0, 60), text);
+          if (words) onSave(title.trim(), text, pasted.current && same(pasted.current.text, text) ? pasted.current.html : undefined);
         }}
       >
         <h2>Paste text</h2>
@@ -33,7 +38,17 @@ export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: 
         </label>
         <label>
           Text
-          <textarea className="field field--area" value={text} onChange={(e) => setText(e.target.value)} autoFocus placeholder="An article, an email thread, a chapter…" />
+          <textarea
+            className="field field--area"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onPaste={(e) => {
+              const html = e.clipboardData.getData('text/html');
+              pasted.current = html ? { html, text: e.clipboardData.getData('text/plain') } : null;
+            }}
+            autoFocus
+            placeholder="An article, an email thread, a chapter…"
+          />
         </label>
         <div className="row row--between">
           <span className="muted">{words.toLocaleString()} words</span>

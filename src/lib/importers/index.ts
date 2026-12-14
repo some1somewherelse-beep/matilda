@@ -3,6 +3,7 @@ import { cleanParas, hyphenWords, normalizeChars, pageNumberLines, type CleanOpt
 import { decodeText, rtfToText } from './decode';
 import { parseHtmlString, walkHtml } from './html';
 import { autoChapters, chaptersFromHeadings, looksLikeHeading, mergeVerseLines, parasFromText, prettyTitle, wordCount } from './structure';
+import { looksLikeMarkdown, pasteTitle } from '../paste';
 
 // Extensions plus MIME types: some phone file pickers (iOS in particular) grey out files matched only by extension.
 export const ACCEPT = [
@@ -220,6 +221,35 @@ export function textBook(text: string, title: string, keepTitle = false): Parsed
   // Project Gutenberg wraps lines between words, so a hyphen at a line end belongs to the word ("drawing-room").
   const hw = hyphenWords(body, start >= 0 || !!banner);
   return { title: gTitle || title, author, chapters: autoChapters(parasFromText(body, hw), gTitle || title) };
+}
+
+/**
+ * Text from the clipboard as a document. Formatted text (HTML) keeps its headings as sections; plain text
+ * is read like a text file, or as Markdown when it has Markdown headings. The title is the one the reader
+ * typed, else the first heading or line.
+ */
+export function pastedBook(text: string, html: string | undefined, o: CleanOptions, typedTitle = ''): ImportResult {
+  const typed = typedTitle.trim();
+  let book: ParsedBook | undefined;
+  if (html?.trim()) {
+    const doc = parseHtmlString(html);
+    const paras = walkHtml(doc.body ?? doc, o);
+    if (paras.some((p) => /[\p{L}\p{N}]/u.test(p.text))) {
+      const title = typed || pasteTitle(text, paras.slice(0, 3).find((p) => p.heading)?.text);
+      book = { title, chapters: pasteChapters(paras, title) };
+    }
+  }
+  if (!book && looksLikeMarkdown(text)) {
+    book = markdownBook(text, 'Pasted text');
+    book.title = typed || pasteTitle(text, text.match(/^#{1,3}[ \t]+(.+)$/m)?.[1]);
+  }
+  if (!book) book = textBook(text, typed || pasteTitle(text), !!typed);
+  return finalize(book, 'txt', o);
+}
+
+/** Pasted paragraphs in sections: every heading starts one; with no headings, the usual chapter finding. */
+export function pasteChapters(paras: Para[], title: string): Chapter[] {
+  return paras.some((p) => p.heading) ? chaptersFromHeadings(paras, title) : autoChapters(paras, title);
 }
 
 export function finalize(book: ParsedBook, format: string, o: CleanOptions): ImportResult {
