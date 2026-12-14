@@ -237,7 +237,7 @@ function ExamCard({
         {countdown(exam.name, s.daysLeft)}
       </h2>
       <p className="exam__date muted">
-        {s.past ? `It was on ${longDay(exam.date)}. I hope it went well.` : `${longDay(exam.date)}`}
+        {s.past ? `It was on ${longDay(exam.date)}. I hope it went well.` : `Exam on ${longDay(exam.date)}`}
         {!s.past && tt && tt.days.length > 0 && ` · ${Math.round(s.done * 100)}% of the timetable done`}
       </p>
       {!s.past && tt && (
@@ -249,7 +249,7 @@ function ExamCard({
       {!s.past && s.behind && (
         <div className="exam__note exam__note--behind">
           <p>
-            You’re behind:{' '}
+            You’re behind by{' '}
             {[s.behindMinutes >= 5 && `about ${hoursMinutes(s.behindMinutes * 60)} of reading`, s.missed > 0 && plural(s.missed, 'revision session')]
               .filter(Boolean)
               .join(' and ')}
@@ -320,7 +320,7 @@ function ExamCard({
       )}
       {all && tt && !s.past && <Timetable id={`${id}-all`} exam={exam} progress={progress} />}
 
-      <p className="exam__actions">
+      <div className="exam__actions">
         {!s.past && (
           <button className="link" onClick={onEdit}>
             Edit
@@ -347,7 +347,7 @@ function ExamCard({
             Remove
           </button>
         )}
-      </p>
+      </div>
     </article>
   );
 }

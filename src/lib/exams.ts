@@ -414,6 +414,13 @@ export function keepPrivateBooks(theirs: ExamList, mine: ExamList, priv: Set<str
 
 /* ---- Calendar ---- */
 
+const dayLabel = (tasks: ExamTask[], minutes: number) =>
+  tasks.every((t) => t.kind === 'read')
+    ? `read for ${minutes} min`
+    : tasks.some((t) => t.kind === 'read')
+      ? `${minutes} min of reading and revision`
+      : `${minutes} min of revision`;
+
 /** One calendar event for each day of the timetable still to come, at `time` (HH:MM). */
 export function examEvents(exam: Exam, time: string, url: string, today: string): IcsEvent[] {
   return (exam.timetable?.days ?? [])
@@ -425,7 +432,7 @@ export function examEvents(exam: Exam, time: string, url: string, today: string)
         date: d.date,
         time,
         minutes,
-        summary: `${exam.name}: ${d.tasks.length === 1 ? taskLabel(d.tasks[0]) : `${minutes} min of revision`}`,
+        summary: `${exam.name}: ${d.tasks.length === 1 ? taskLabel(d.tasks[0]) : dayLabel(d.tasks, minutes)}`,
         description: [...d.tasks.map((t) => taskLabel(t)), url].join('\n'),
         url,
         alarm: 0,
