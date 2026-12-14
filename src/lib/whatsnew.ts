@@ -3,6 +3,10 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
   {
     date: '14 December',
     items: [
+      'Books show their covers: EPUBs bring their own, and Change cover gives any book one of your choosing.',
+      'Make your own shelves, like “Victorian novel” or “Work”, and filter your library with a tap. A book can sit on several shelves.',
+      'Works with a screen reader: pausing tells you where you are, ← and → read a sentence at a time, and I says where you are in the book.',
+      'Presentation clickers, page-turner pedals and game controllers work in the reader: Page Down reads or pauses, Page Up goes back.',
       'Check an essay’s quotes: paste your essay and Matilda finds every quotation in your copy of the book, with chapter and page, and marks wording that differs from your edition. Then copy it with MLA or Harvard references added. Works offline.',
       'Your edition’s own footnotes and endnotes come with the book: pause and tap the little number after a word to read the note.',
       'Key figures: a Figures tab in the chapters panel lists every sum of money, percentage, date and count in a report, with its sentence and page, and copies them as a table for Excel.',

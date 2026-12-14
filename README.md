@@ -20,6 +20,8 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 - **References done properly.** Edition details (translator, publisher, year) feed a Works Cited, reference list or bibliography, and quotes can be shared as image cards.
 - **Essay help without AI.** Paste an essay to check every quotation against your copy of the book and add page references; your edition’s own footnotes are kept and shown on the page.
 - **Key figures.** Every sum of money, percentage, date and count in a report, listed with its sentence and page.
+- **Covers and shelves.** EPUB covers on the shelf and the book page, any picture as a cover, and shelves you name yourself.
+- **Accessible.** Screen readers hear where you are and can read sentence by sentence; clickers, pedals and game controllers drive the reader.
 - **Find my speed.** A one-minute reading test with three questions suggests a starting speed.
 - **Reading plan.** Set a finish date and Matilda gives you a daily target in minutes at your speed, with today's progress on the page.
 - **Listen along.** Your device's voice reads aloud while the words show, sentence by sentence.
@@ -41,6 +43,8 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 | A | Ask a question about the document |
 | P | Say the current sentence plainly |
 | 1 2 3 4 | Save the sentence with a quick tag |
+| I | Where am I (also read out by screen readers) |
+| Page Down / Page Up | Read or pause / back a sentence (clickers and pedals) |
 | ↑ ↓ | Faster or slower, by preset |
 | [ ] | Previous or next chapter |
 | F or / | Search the book, or go to a page |
