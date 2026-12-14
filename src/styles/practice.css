@@ -1,0 +1,473 @@
+/* Timed essay practice (components/Practice.tsx). */
+
+.pr {
+  align-content: start;
+}
+
+.modal__card.pr--writing {
+  width: min(62rem, 100%);
+  max-height: 94dvh;
+}
+
+.pr__top {
+  align-items: start;
+  gap: 0.6rem;
+}
+
+.pr__top h2 {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.pr__top h2:focus {
+  outline: none;
+}
+
+.pr__top h2:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.pr__book {
+  font-size: 0.95rem;
+  font-style: italic;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+.modal__card .pr__question,
+.modal__card .pr__area,
+.pr__slot .field,
+.pr__nb .field {
+  font-style: normal;
+}
+
+.pr__ideas {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.pr__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.pr__tabs .btn.is-on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.pr__frombook,
+.pr__suggest {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.pr__slots {
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: end;
+}
+
+.modal__card .pr__slot {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+.pr__slot select,
+.pr__slot input {
+  width: 100%;
+  min-width: 0;
+}
+
+.pr__picks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.pr__pick {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pr__pick:hover {
+  border-color: var(--soft);
+}
+
+.pr__pick.is-on {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.pr__times {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.pr__times legend {
+  padding: 0;
+  margin-bottom: 0.3rem;
+  font-style: italic;
+  color: var(--soft);
+}
+
+.pr__time-row {
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+}
+
+.modal__card .pr__time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  font-style: normal;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pr__history {
+  display: grid;
+  gap: 0.6rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 1rem;
+}
+
+.pr__history h3,
+.pr__check h3,
+.pr__feedback h3 {
+  font-size: var(--t1);
+  font-weight: normal;
+}
+
+.pr__past {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.pr__attempt {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+}
+
+.pr__attempt > div {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.pr__attempt p,
+.pr__pq {
+  margin: 0;
+}
+
+.pr__q {
+  margin: 0;
+  font-size: 1.05rem;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+/* Writing */
+
+.pr__write {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem 1rem;
+  min-width: 0;
+}
+
+/* Beside the answer on a wide screen; between the toolbar and the answer on a narrow one. */
+.pr__write.has-side {
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 20rem);
+  grid-template-areas:
+    'q q'
+    'bar bar'
+    'answer side'
+    'note side'
+    'actions side';
+}
+
+.pr__write.has-side > .pr__q {
+  grid-area: q;
+}
+.pr__write.has-side > .pr__bar {
+  grid-area: bar;
+}
+.pr__write.has-side > .pr__side {
+  grid-area: side;
+}
+.pr__write.has-side > .pr__answer {
+  grid-area: answer;
+}
+.pr__write.has-side > .pr__note {
+  grid-area: note;
+}
+.pr__write.has-side > .pr__actions {
+  grid-area: actions;
+  align-self: start;
+}
+
+.pr__actions {
+  flex-wrap: wrap;
+  gap: 0.5rem 0.8rem;
+  align-items: center;
+}
+
+.pr__bar {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+
+.pr__clock,
+.pr__words {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Time's up is said in words, never flashed. */
+.pr__clock.is-up {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.pr__tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.modal__card .pr__answer {
+  display: block;
+}
+
+.pr__area {
+  width: 100%;
+  min-height: min(26rem, 50dvh);
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.pr__note {
+  margin: 0;
+  min-height: 1.2em;
+}
+
+.pr__side {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  min-width: 0;
+  max-height: min(34rem, 70dvh);
+  overflow-y: auto;
+  padding: 0.7rem;
+  border: 1px dashed var(--rule);
+  border-radius: 6px;
+}
+
+.pr__side-h {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: normal;
+  font-style: italic;
+}
+
+.pr__nb,
+.pr__plan {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.pr__nb select {
+  width: 100%;
+  max-width: 100%;
+}
+
+.pr__quotes,
+.pr__plan-paras {
+  margin: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.pr__quotes {
+  list-style: none;
+  padding: 0;
+}
+
+.pr__plan-paras {
+  padding-left: 1.2rem;
+}
+
+.pr__plan p {
+  margin: 0;
+}
+
+.pr__label {
+  font-style: italic;
+  color: var(--soft);
+}
+
+.pr__quote {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+}
+
+.pr__quote p {
+  margin: 0;
+}
+
+.pr__qtext {
+  font-style: italic;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.pr__qtext::before {
+  content: '“';
+}
+
+.pr__qtext::after {
+  content: '”';
+}
+
+/* Review */
+
+.pr__essay summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.pr__essay-text {
+  max-height: 22rem;
+  overflow-y: auto;
+  padding: 0.2rem 0.8rem;
+  border-left: 2px solid var(--rule);
+}
+
+.pr__essay-text p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.pr__check,
+.pr__feedback {
+  display: grid;
+  gap: 0.5rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 1rem;
+}
+
+.pr__check p,
+.pr__fb p {
+  margin: 0;
+}
+
+.pr__issues {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.pr__fb {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.pr__fb h4 {
+  margin: 0.3rem 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.pr__fb ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.pr__band-name {
+  font-weight: 600;
+  margin-right: 0.3rem;
+}
+
+.pr__aos {
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.pr__aos dt {
+  font-weight: 600;
+}
+
+.pr__aos dt .muted {
+  font-weight: normal;
+}
+
+.pr__aos dd {
+  margin: 0.1rem 0 0;
+}
+
+.pr__export,
+.pr__end {
+  flex-wrap: wrap;
+  gap: 0.5rem 0.8rem;
+  align-items: center;
+}
+
+.exam__practice {
+  margin: 0.4rem 0 0;
+}
+
+@media (max-width: 720px) {
+  .pr__write.has-side {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'q' 'bar' 'side' 'answer' 'note' 'actions';
+  }
+
+  .pr__side {
+    max-height: 40dvh;
+  }
+
+  .pr__write.has-side .pr__area {
+    min-height: 30dvh;
+  }
+
+  .pr__tools {
+    margin-left: 0;
+  }
+}

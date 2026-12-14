@@ -6,6 +6,7 @@ import { deleteEssay, listEssays, saveEssay, uid } from '../lib/storage';
 import { download } from '../lib/export';
 import { aiKeys, hasAi } from '../lib/settings';
 import { openAiSettings } from '../lib/openAi';
+import { openPractice } from './PracticeTools';
 import type { ArgumentCheck } from '../lib/essayAi';
 import {
   addPara,
@@ -182,6 +183,8 @@ export function EssayPlanner({
     }
   };
   const feedback = check.planId === plan.id ? check : {};
+  // The book a timed practice answer from this plan is for.
+  const practiceBook = [plan.bookId, ...planQuotes(plan, quotes).map((q) => q.bookId)].find((id) => id && books.some((b) => b.id === id));
   const canCheck = !!plan.argument.trim() && plan.paras.some((x) => x.point.trim());
 
   return (
@@ -457,6 +460,20 @@ export function EssayPlanner({
             >
               Download text
             </button>
+            {practiceBook && (
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={isEmptyPlan(plan)}
+                onClick={() => {
+                  persist(plan);
+                  onClose();
+                  openPractice(practiceBook, plan.id);
+                }}
+              >
+                Write it as timed practice
+              </button>
+            )}
           </div>
           {hasAi(settings) ? (
             <div className="row">

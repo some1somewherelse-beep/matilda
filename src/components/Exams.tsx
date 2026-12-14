@@ -6,6 +6,7 @@ import { paceFor } from '../lib/pace';
 import { hoursMinutes, longDay, readingState } from '../lib/plan';
 import { WEEKDAYS, WEEKDAY_NAMES, buildIcs, icsFileName, type Weekday } from '../lib/ics';
 import { download } from '../lib/export';
+import { openPractice } from './PracticeTools';
 import {
   FREE_DAYS,
   NO_EXAMS,
@@ -319,6 +320,7 @@ function ExamCard({
         </button>
       )}
       {all && tt && !s.past && <Timetable id={`${id}-all`} exam={exam} progress={progress} />}
+      <ExamPractice exam={exam} books={books} />
 
       <div className="exam__actions">
         {!s.past && (
@@ -349,6 +351,25 @@ function ExamCard({
         )}
       </div>
     </article>
+  );
+}
+
+/** Practise an exam question on any of the exam's books that are in the library. */
+function ExamPractice({ exam, books }: { exam: Exam; books: BookMeta[] }) {
+  const mine = exam.books.map((b) => b.bookId && books.find((m) => m.id === b.bookId)).filter((m): m is BookMeta => !!m);
+  if (!mine.length) return null;
+  return (
+    <p className="exam__practice small">
+      Practise an exam question:{' '}
+      {mine.map((m, i) => (
+        <span key={m.id}>
+          {i > 0 && ' · '}
+          <button className="link" onClick={() => openPractice(m.id)}>
+            {m.title}
+          </button>
+        </span>
+      ))}
+    </p>
   );
 }
 
