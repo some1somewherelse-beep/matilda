@@ -6,14 +6,15 @@ import { autoChapters, chaptersFromHeadings, looksLikeHeading, mergeVerseLines, 
 import { docxEdition } from './edition';
 import { looksLikeMarkdown, pasteTitle } from '../paste';
 import { placeNotes, withoutMarks } from './notes';
+import { emlBook, splitThread, threadBook } from '../email';
 
 // Extensions plus MIME types: some phone file pickers (iOS in particular) grey out files matched only by extension.
 export const ACCEPT = [
-  '.pdf,.epub,.docx,.txt,.text,.md,.markdown,.html,.htm,.xhtml,.rtf,.odt,.fb2,.json',
+  '.pdf,.epub,.docx,.txt,.text,.md,.markdown,.html,.htm,.xhtml,.rtf,.odt,.fb2,.json,.eml',
   'application/pdf,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'text/plain,text/markdown,text/html,application/xhtml+xml,application/rtf,text/rtf,application/vnd.oasis.opendocument.text,application/json',
+  'text/plain,text/markdown,text/html,application/xhtml+xml,application/rtf,text/rtf,application/vnd.oasis.opendocument.text,application/json,message/rfc822',
 ].join(',');
-export const FORMATS_LABEL = 'PDF, EPUB, Word, text, Markdown, web pages, RTF, OpenDocument and FB2';
+export const FORMATS_LABEL = 'PDF, EPUB, Word, text, Markdown, web pages, RTF, OpenDocument, FB2 and saved emails (.eml)';
 
 const titleFromName = (name: string) =>
   name
@@ -193,6 +194,9 @@ export async function importFile(file: File, o: CleanOptions, onProgress?: (f: n
     case 'fb2':
       book = fb2Book(decodeText(await file.arrayBuffer()), file.name);
       break;
+    case 'eml':
+      book = emlBook(decodeText(await file.arrayBuffer()), titleFromName(file.name));
+      break;
     case 'mobi':
     case 'azw':
     case 'azw3':
@@ -204,7 +208,10 @@ export async function importFile(file: File, o: CleanOptions, onProgress?: (f: n
       throw new Error('Pages files can’t be read in the browser. In Pages, choose File, Export To, Word or EPUB, then import that file.');
     default: {
       const text = decodeText(await file.arrayBuffer());
+      const thread = splitThread(text);
       if (/^\s*<(!doctype html|html)/i.test(text)) book = htmlBook(text, file.name, o);
+      // An email thread saved as text: one section per message, oldest first.
+      else if (thread) book = threadBook(thread, titleFromName(file.name));
       else book = textBook(text, titleFromName(file.name));
     }
   }
@@ -236,10 +243,13 @@ export function textBook(text: string, title: string, keepTitle = false): Parsed
  * is read like a text file, or as Markdown when it has Markdown headings. The title is the one the reader
  * typed, else the first heading or line.
  */
-export function pastedBook(text: string, html: string | undefined, o: CleanOptions, typedTitle = ''): ImportResult {
+export function pastedBook(text: string, html: string | undefined, o: CleanOptions, typedTitle = '', tidyEmail = true): ImportResult {
   const typed = typedTitle.trim();
   let book: ParsedBook | undefined;
-  if (html?.trim()) {
+  // An email thread: one section per message, oldest first (unless the reader said not to).
+  const thread = tidyEmail ? splitThread(text) : null;
+  if (thread) book = { ...threadBook(thread), ...(typed ? { title: typed } : {}) };
+  if (!book && html?.trim()) {
     const doc = parseHtmlString(html);
     const paras = walkHtml(doc.body ?? doc, o);
     if (paras.some((p) => /[\p{L}\p{N}]/u.test(p.text))) {
