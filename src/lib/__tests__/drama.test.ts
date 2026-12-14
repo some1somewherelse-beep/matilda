@@ -254,6 +254,26 @@ describe('detectSpeakers', () => {
     expect(castList(s).map((c) => c.speeches)).toEqual([4, 4]);
     expect(s.names[s.who[tk.tokens.findIndex((t) => t.text === 'truant')]]).toBe('Hor');
   });
+  it('ends the speech at a two-sentence scene heading, and starts a new scene there (QA6 #1)', () => {
+    const text = MACBETH.replace(
+      'LADY MACBETH: Only look up clear;',
+      'SCENE V. Inverness. A Room in Macbeth’s Castle.\n\n Enter Lady Macbeth.\n\nLADY MACBETH: Only look up clear;',
+    );
+    const chapters = finalize(textBook(text, 'Test'), 'txt', o).chapters;
+    expect(chapters.map((c) => c.title)).toContain('SCENE V. Inverness. A Room in Macbeth’s Castle.');
+    const tk = tokenize(chapters);
+    const s = detectSpeakers(tk)!;
+    const inv = tk.tokens.findIndex((t) => t.text === 'Inverness.');
+    expect(s.who[inv]).toBe(-1);
+    const mac = castList(s).find((c) => c.name === 'Macbeth')!;
+    expect(mac.words).toBe(10 + 6 + 7);
+    // Even if the importer missed it, the scene line belongs to no one.
+    const flat: Chapter[] = [{ title: 'All', paras: chapters.flatMap((c) => c.paras.map((p) => ({ ...p, heading: false }))) }];
+    const tk2 = tokenize(flat);
+    const s2 = detectSpeakers(tk2)!;
+    expect(s2.who[tk2.tokens.findIndex((t) => t.text === 'Inverness.')]).toBe(-1);
+    expect(castList(s2).find((c) => c.name === 'Macbeth')!.words).toBe(10 + 6 + 7);
+  });
   it('does not take a novel for a play', () => {
     expect(detectSpeakers(fromText(NOVEL))).toBeNull();
   });

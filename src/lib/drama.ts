@@ -101,6 +101,12 @@ function isDirection(first: string): boolean {
   return /^[[(]/.test(first) || /^(enter|enters|exit|exits|exeunt|re-?enter|manet|manent|flourish|alarums?|sennet|thunder)\b/i.test(first.replace(/^_/, ''));
 }
 
+/** A paragraph that opens with "ACT II" or "SCENE V." (a heading the importer missed). */
+function isSceneHead(tokens: Token[], from: number, to: number): boolean {
+  if (to - from < 2 || !/^(act|scene)$/i.test(tokens[from].text.replace(/^_/, ''))) return false;
+  return /^(?:[IVXLC]+|\d{1,3})[.:]?$/i.test(tokens[from + 1].text);
+}
+
 /** Where each line of every paragraph starts, as token indices (one entry per line). */
 function lineStarts(tokens: Token[], from: number, to: number): number[] {
   const out = [from];
@@ -213,6 +219,12 @@ export function detectSpeakers(tk: Pick<Tokenized, 'tokens' | 'paraStart' | 'par
     }
     if (paras[p].heading) {
       // A heading (a new act or scene) ends the speech.
+      close(from);
+      current = -1;
+      continue;
+    }
+    if (!byAt.has(from) && isSceneHead(tokens, from, to)) {
+      // "SCENE V. Inverness…" not marked as a heading still ends the speech.
       close(from);
       current = -1;
       continue;
