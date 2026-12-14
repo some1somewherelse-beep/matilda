@@ -142,7 +142,7 @@ function PeopleList({ tk, place, whole, people, onOpen }: Common & { whole: bool
                 <span className="people__name">{x.name}</span>
                 <span className="people__count">
                   {plural(x.count, 'mention', 'mentions')}
-                  {people.people[personKey(x.name)] ? ' · your notes' : ''}
+                  {people.people[personKey(x.name)]?.note ? ' · your notes' : people.people[personKey(x.name)]?.ai ? ' · profile kept' : ''}
                 </span>
               </button>
             </li>
@@ -156,7 +156,7 @@ function PeopleList({ tk, place, whole, people, onOpen }: Common & { whole: bool
       )}
       {yours.length > 0 && (
         <p className="people__yours">
-          <span className="muted">Also in your notes: </span>
+          <span className="muted">You’ve also kept notes or a profile for </span>
           {yours.map((x, i) => (
             <span key={x.name}>
               {i > 0 && ', '}
@@ -165,6 +165,7 @@ function PeopleList({ tk, place, whole, people, onOpen }: Common & { whole: bool
               </button>
             </span>
           ))}
+          .
         </p>
       )}
       <form
