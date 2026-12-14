@@ -18,6 +18,8 @@ import { getJournal, getQuizScores, type Bookmark, type QuizScores } from '../li
 import { ChapterJournal } from './ChapterJournal';
 import { FiguresPanel } from './FiguresPanel';
 import { figuresOf } from '../lib/figures';
+import type { Speakers } from '../lib/drama';
+import { WhoSpeaks } from './Play';
 
 interface Props {
   open: boolean;
@@ -26,6 +28,8 @@ interface Props {
   onClose: () => void;
   book: StoredBook;
   tk: Tokenized;
+  /** Plays: who speaks, listed in the People and themes tab. */
+  speakers?: Speakers | null;
   prefix: Float64Array;
   current: number;
   settings: Settings;
@@ -151,7 +155,10 @@ export function ChapterDrawer(p: Props) {
           <p className="toc__recap">
             {p.summaryBusy !== null ? (
               <>
-                <span className="muted">Summarising chapter {p.summaryBusy + 1}{work ? `: ${work}` : '…'}</span>{' '}
+                <span className="muted">
+                  Summarising chapter {p.summaryBusy + 1}
+                  {work ? `: ${work}` : '…'}
+                </span>{' '}
                 <button className="link" onClick={() => p.onSummarise([])}>
                   Stop
                 </button>
@@ -272,6 +279,7 @@ export function ChapterDrawer(p: Props) {
           <FiguresPanel book={p.book} figs={figs} onJumpTo={p.onJumpTo} />
         ) : tab === 'tracker' ? (
           <div className="drawer__scroll">
+            {p.speakers && <WhoSpeaks speakers={p.speakers} tk={p.tk} titles={p.book.chapters.map((c) => c.title)} onJumpTo={p.onJumpTo} />}
             <ThemeFinder book={p.book} tk={p.tk} current={p.current} settings={p.settings} onJumpTo={p.onJumpTo} />
             <TrackerPanel book={p.book} current={p.current} settings={p.settings} onOpenSettings={p.onOpenSettings} />
           </div>

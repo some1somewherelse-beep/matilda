@@ -1,0 +1,162 @@
+/* Styles for the play work package: play mode (who is speaking). */
+
+/* The speaker above the word, in small capitals. Always the same height, so the word never jumps when the speaker changes. */
+.speaker {
+  height: 1.6em;
+  margin: 0;
+  overflow: hidden;
+  text-align: center;
+  font-size: calc(var(--t0) * var(--scale, 1));
+  line-height: 1.6em;
+  font-variant: small-caps;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.1em;
+  color: var(--soft);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* The moment a new speech begins (the label's beat), the name is marked. */
+.speaker.is-new {
+  color: var(--accent);
+}
+
+/* Where the paused page takes the room from the word, the speaker goes too (the page shows the label). */
+@media (max-height: 34em) and (orientation: portrait), (max-height: 560px) and (orientation: landscape) {
+  .reader:not(.is-playing) .speaker {
+    display: none;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .speaker {
+    height: 1.3em;
+    line-height: 1.3em;
+  }
+}
+
+.context__who {
+  font-variant: small-caps;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  margin-inline-end: 0.3em;
+}
+
+/* "Read as a play" on a book's page. */
+.playswitch {
+  margin-top: 1rem;
+}
+.playswitch .hint {
+  display: block;
+  margin-top: 0.3rem;
+}
+@media (pointer: coarse) {
+  .playswitch .toggle {
+    min-height: 44px;
+  }
+}
+
+/* Who speaks, in the People and themes tab. */
+.whospeaks {
+  padding: 0.8rem 1.2rem 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+.whospeaks h3 {
+  margin: 0 0 0.5rem;
+  font-size: var(--t0, 1rem);
+}
+.whospeaks__cast {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.whospeaks__cast > li + li {
+  border-top: 1px solid var(--rule);
+}
+.whospeaks__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.1rem 1rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.25rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.whospeaks__who:hover .whospeaks__name,
+.whospeaks__who.is-open .whospeaks__name {
+  color: var(--accent);
+}
+.whospeaks__who:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.whospeaks__name {
+  font-variant: small-caps;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.06em;
+  font-size: 1.1em;
+  overflow-wrap: anywhere;
+}
+.whospeaks__count {
+  font-size: var(--t-1);
+  color: var(--soft);
+  font-variant-numeric: oldstyle-nums;
+}
+.whospeaks__speeches {
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0 0 0 0.75rem;
+  border-left: 2px solid var(--rule);
+  max-height: 22rem;
+  overflow-y: auto;
+}
+.whospeaks__where {
+  display: block;
+  margin: 0.6rem 0 0.1rem;
+  font-size: var(--t-1);
+  color: var(--soft);
+  font-style: italic;
+}
+.whospeaks__jump {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 0.3rem 0.25rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.whospeaks__jump:hover {
+  color: var(--accent);
+}
+.whospeaks__jump:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (pointer: coarse) {
+  .whospeaks__jump {
+    min-height: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .speaker.is-new,
+  .whospeaks__who.is-open .whospeaks__name {
+    color: Highlight;
+  }
+}
+
+/* During a speaker label's beat the word space is empty: keep its height so nothing moves. */
+.speaker + .stage .stage__word {
+  min-height: 1.2em;
+}

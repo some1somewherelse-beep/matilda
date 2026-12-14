@@ -21,6 +21,8 @@ import { FindButton } from './FindAnything';
 import { CopyWorksCited, EditionFields } from './EditionDetails';
 import { tidyEdition } from '../lib/importers/edition';
 import { OnDeviceLock, OnDeviceSwitch } from './OnDevice';
+import { PlaySwitch } from './Play';
+import { usePlay } from '../hooks/usePlay';
 import { BookShelves, ShelfChips, useShelves } from './Shelves';
 import { CoverLinks, useCover } from './Cover';
 import { chooseShelf, chosenShelf, filterBooks, filtering, findShelf } from '../lib/shelves';
@@ -456,6 +458,7 @@ function OpenBook({
   const leftMs = tk && prefix ? spanMs(prefix, idx, tk.tokens.length, wpm) : ((meta.wordCount - idx) / wpm) * 60000 * 1.18;
   const currentChapter = tk ? Math.max(0, tk.chapterStart.filter((s) => s <= idx).length - 1) : 0;
   const cover = useCover(meta.id, meta);
+  const play = usePlay(meta.id, tk);
 
   return (
     <section className="spread" aria-label={meta.title}>
@@ -578,6 +581,7 @@ function OpenBook({
               />
             )}
             <OnDeviceSwitch meta={meta} onChanged={onProgressChanged} />
+            <PlaySwitch play={play} />
             <div className="spread__minor">
               {!progress?.finishedAt && (
                 <button className="link" onClick={() => void markFinished(Date.now())}>

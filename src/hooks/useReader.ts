@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Settings } from '../lib/types';
 import { frameDelay, frameEnd, glanceNext, phraseEnd, sentenceStartBefore, type Tokenized } from '../lib/rsvp';
+import { LABEL_BEAT_MS, labelEnd } from '../lib/drama';
 
 export type Interrupt =
   | null
@@ -15,7 +16,11 @@ export const SHORT_SECTION = 150;
 /** A pause this long counts as a rest, so the rest reminder starts again. */
 const REST_MS = 5 * 60000;
 
-export function useReader(book: Tokenized, settings: Settings, initialIndex: number) {
+/**
+ * `labels` (play mode): speaker labels, marked as in lib/drama.ts, pass as one short beat
+ * instead of being shown word by word. The tokens and their indices don't change.
+ */
+export function useReader(book: Tokenized, settings: Settings, initialIndex: number, labels?: Uint8Array | null) {
   const { tokens, chapterStart } = book;
   const [index, setIndex] = useState(() => Math.min(initialIndex, Math.max(0, tokens.length - 1)));
   const [playing, setPlaying] = useState(false);
@@ -44,11 +49,14 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
   const speech = useRef<{ utter: SpeechSynthesisUtterance; tick?: number } | null>(null);
 
   const chunkEnd = useCallback(
-    (i: number) => (s.current.phraseChunks && s.current.chunk > 1 ? phraseEnd : frameEnd)(tokens, i, s.current.chunk, (p) => !!book.paras[p]?.heading),
-    [tokens, book.paras],
+    (i: number) =>
+      labels?.[i]
+        ? labelEnd(labels, i)
+        : (s.current.phraseChunks && s.current.chunk > 1 ? phraseEnd : frameEnd)(tokens, i, s.current.chunk, (p) => !!book.paras[p]?.heading),
+    [tokens, book.paras, labels],
   );
   /** Where reading goes after a frame that ends at `end`: the next word, or further on when skimming. */
-  const after = useCallback((end: number) => (skimRef.current ? glanceNext(book, end) : end), [book]);
+  const after = useCallback((end: number) => (skimRef.current && !labels?.[end - 1] ? glanceNext(book, end) : end), [book, labels]);
   /** Count words that were actually shown, for the stats, the sitting and the rest reminder. */
   const count = useCallback((words: number, ms: number) => {
     stats.current.words += words;
@@ -195,8 +203,9 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
     const i = idx.current;
     const end = chunkEnd(i);
     const cfg = s.current;
-    let delay = frameDelay(tokens, i, end, cfg);
-    if (cfg.rampUp && ramp.current < 10) {
+    const beat = !!labels?.[i];
+    let delay = beat ? LABEL_BEAT_MS : frameDelay(tokens, i, end, cfg);
+    if (!beat && cfg.rampUp && ramp.current < 10) {
       delay /= 0.55 + 0.045 * ramp.current;
       ramp.current++;
     }
@@ -208,7 +217,7 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
       setIndex(next);
       tick();
     }, delay);
-  }, [chunkEnd, tokens, carryOn, count, after]);
+  }, [chunkEnd, tokens, carryOn, count, after, labels]);
 
   tickRef.current = tick;
   const run = useCallback(() => (listening() ? speakFrom(idx.current) : tick()), [speakFrom, tick]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -23,6 +23,7 @@ import './styles/shelf.css';
 import './styles/goals.css';
 import './styles/email.css';
 import './styles/onboard.css';
+import './styles/play.css';
 import App from './App.tsx'
 import { isApplyingUpdate, watchForUpdates } from './lib/swUpdate'
 
