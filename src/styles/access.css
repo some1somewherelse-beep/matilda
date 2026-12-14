@@ -181,3 +181,40 @@
     gap: 2px;
   }
 }
+
+/* ---- Keep on this device only: the switch, and the padlock on the spine and in the reader bar ---- */
+.ondevice {
+  margin-top: 1rem;
+}
+.ondevice__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+.ondevice__icon {
+  flex: none;
+  width: 0.95em;
+  height: 0.95em;
+}
+.ondevice-lock {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -0.1em;
+}
+.reader__title .ondevice-lock {
+  margin-inline-end: 0.35em;
+}
+.spine__lock {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.75rem;
+  opacity: 0.9;
+}
+.spine:has(.spine__lock) {
+  padding-bottom: 30px;
+}
+.modal__card .ondevice {
+  margin-top: 0.25rem;
+}

@@ -93,6 +93,7 @@ export async function setConfidential(id: string, on: boolean): Promise<void> {
     ...Object.fromEntries(mine.filter((k) => /^(summary|ai):/.test(k)).map((k) => [k, later])),
   }));
   await update<Quote[]>('quotes', (l = []) => l.map((q) => (q.bookId === id ? { ...q, updatedAt: later } : q)));
+  changed();
 }
 
 /** Mark a book finished (at a time) or not finished. */

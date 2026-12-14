@@ -39,6 +39,7 @@ import { useSync } from './hooks/useSync';
 import { applyUpdate } from './lib/swUpdate';
 import { Toast } from './components/Toast';
 import { applyComfort, mediaNow, pickTheme, watchMedia } from './lib/comfort';
+import { keepOnDevice } from './lib/onDevice';
 import { useBackLayer } from './hooks/useBackLayer';
 
 // The study page is opt-in, so it loads only when opened.
@@ -139,6 +140,9 @@ export default function App() {
     return () => mq?.removeEventListener('change', on);
   }, []);
 
+  // Cloud AI is refused while a book kept on this device only is open. Set while rendering, so it is in place before the reader's own effects run.
+  keepOnDevice(view.kind !== 'library' && !!view.book.confidential);
+
   // Windows contrast themes and "increase contrast" settings can switch Matilda to high contrast.
   const [deviceContrast, setDeviceContrast] = useState(() => mediaNow('(prefers-contrast: more)'));
   useEffect(() => watchMedia('(prefers-contrast: more)', setDeviceContrast), []);
@@ -165,7 +169,7 @@ export default function App() {
     void navigator.storage?.persist?.().catch(() => {});
   }, [refresh]);
 
-  const addBook = useCallback(async (parsed: Awaited<ReturnType<typeof importFile>>) => {
+  const addBook = useCallback(async (parsed: Awaited<ReturnType<typeof importFile>>, onDevice?: boolean) => {
     const book: StoredBook = {
       id: uid(),
       title: parsed.title,
@@ -176,6 +180,7 @@ export default function App() {
       chapterCount: parsed.chapters.length,
       hue: Math.floor(Math.random() * 6),
       chapters: parsed.chapters,
+      ...(onDevice ? { confidential: true } : {}),
     };
     await saveBook(book);
     keepData();
@@ -579,10 +584,10 @@ export default function App() {
       {pasting && (
         <PasteDialog
           onClose={() => setPasting(false)}
-          onSave={async (title, text) => {
+          onSave={async (title, text, onDevice) => {
             setPasting(false);
             try {
-              await addBook(finalize(textBook(text, title), 'txt', settings));
+              await addBook(finalize(textBook(text, title), 'txt', settings), onDevice);
             } catch (e) {
               setError((e as Error).message);
             }

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDialog } from '../hooks/useDialog';
+import { OnDeviceToggle } from './OnDevice';
 
-export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: (title: string, text: string) => void }) {
+export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: (title: string, text: string, onDevice?: boolean) => void }) {
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
+  const [onDevice, setOnDevice] = useState(false);
   const words = text.split(/\s+/).filter(Boolean).length;
   const card = useRef<HTMLFormElement>(null);
   useDialog(card, true, 'textarea');
@@ -23,7 +25,7 @@ export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: 
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
-          if (words) onSave(title.trim() || text.trim().split('\n')[0].slice(0, 60), text);
+          if (words) onSave(title.trim() || text.trim().split('\n')[0].slice(0, 60), text, onDevice);
         }}
       >
         <h2>Paste text</h2>
@@ -35,6 +37,7 @@ export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: 
           Text
           <textarea className="field field--area" value={text} onChange={(e) => setText(e.target.value)} autoFocus placeholder="An article, an email thread, a chapter…" />
         </label>
+        <OnDeviceToggle checked={onDevice} onChange={setOnDevice} />
         <div className="row row--between">
           <span className="muted">{words.toLocaleString()} words</span>
           <div className="row">

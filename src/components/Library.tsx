@@ -15,6 +15,7 @@ import { DailyQuote } from './DailyQuote';
 import { DateSlip } from './DateSlip';
 import { today } from '../lib/storage';
 import { FindButton } from './FindAnything';
+import { OnDeviceLock, OnDeviceSwitch } from './OnDevice';
 
 interface Props {
   books: BookMeta[];
@@ -217,9 +218,13 @@ export function Library(p: Props) {
                     onClick={() => setSelected(b.id)}
                     onDoubleClick={() => p.onOpen(b.id)}
                     aria-pressed={current?.id === b.id}
-                    aria-label={`${b.title}${b.author ? ` by ${b.author}` : ''}, ${done ? 'finished' : `${Math.round(pct * 100)}% read`}`}
+                    aria-label={
+                      `${b.title}${b.author ? ` by ${b.author}` : ''}, ${done ? 'finished' : `${Math.round(pct * 100)}% read`}` +
+                      (b.confidential ? ', kept on this device only' : '')
+                    }
                   >
                     <span className="spine__title">{b.title}</span>
+                    {b.confidential && <OnDeviceLock className="spine__lock" />}
                     {done ? (
                       <span className="spine__gilt" aria-hidden="true" />
                     ) : (
@@ -471,6 +476,7 @@ function OpenBook({
               onEditingShown={onPlanShown}
             />
             {book && <RevisionPack book={book} className="spread__pack" />}
+            <OnDeviceSwitch meta={meta} onChanged={onProgressChanged} />
             <div className="spread__minor">
               {!progress?.finishedAt && (
                 <button className="link" onClick={() => void markFinished(Date.now())}>
