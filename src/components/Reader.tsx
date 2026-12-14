@@ -169,6 +169,21 @@ export function Reader(p: Props) {
     pendingWpm.current = settings.wpm;
   }, [settings.wpm, settings.bookSpeed]);
 
+  // Reaching the last word marks the book finished (once), in turn with the other saves.
+  const finishedNow = r.interrupt?.kind === 'finished';
+  useEffect(() => {
+    if (!finishedNow) return;
+    void saveRef.current();
+    const mark = async () => {
+      const prev = await getProgress(book.id);
+      if (!prev || prev.finishedAt) return setProg(prev);
+      const next = { ...prev, finishedAt: Date.now(), updatedAt: Date.now() };
+      await saveProgress(book.id, next);
+      setProg(next);
+    };
+    saveChain.current = saveChain.current.then(mark, mark);
+  }, [finishedNow, book.id]);
+
   // Save the final position before leaving so the shelf shows it.
   const exit = useCallback(async () => {
     r.stop();
@@ -184,8 +199,12 @@ export function Reader(p: Props) {
   };
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
+  // Quick tag for the next saved quote (keys 1 to 4).
+  const quickTag = useRef<string | undefined>(undefined);
   const saveQuote = useCallback(async () => {
     if (pickedRef.current) return savePickedRef.current();
+    const tag = quickTag.current;
+    quickTag.current = undefined;
     // On a heading, quote the first sentence of the text after it.
     let i = r.index;
     while (i < tk.tokens.length - 1 && tk.paras[tk.tokens[i].para].heading) i++;
@@ -205,8 +224,9 @@ export function Reader(p: Props) {
       createdAt: Date.now(),
       page: tk.tokens[a].page,
       lines: lineSpan(tk.tokens, a, b),
+      ...(tag ? { tags: [tag] } : {}),
     });
-    flash('Quote saved to your notebook');
+    flash(tag ? `Saved as ${tag}` : 'Quote saved to your notebook');
   }, [tk, r.index, book, chapter]);
 
   // Words selected in the paused page view, as a token range.
@@ -269,6 +289,8 @@ export function Reader(p: Props) {
   }, []);
   const savePicked = useCallback(async () => {
     if (!picked) return;
+    const tag = quickTag.current;
+    quickTag.current = undefined;
     const [a, b] = picked;
     const text = tk.tokens
       .slice(a, b + 1)
@@ -284,10 +306,11 @@ export function Reader(p: Props) {
       createdAt: Date.now(),
       page: tk.tokens[a].page,
       lines: lineSpan(tk.tokens, a, b),
+      ...(tag ? { tags: [tag] } : {}),
     });
     window.getSelection()?.removeAllRanges();
     setPicked(null);
-    flash('Quote saved to your notebook');
+    flash(tag ? `Saved as ${tag}` : 'Quote saved to your notebook');
   }, [picked, tk, book]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Speed training: step the speed up while reading continuously.
@@ -499,7 +522,11 @@ export function Reader(p: Props) {
         const at = sentenceStartBefore(tk.tokens, r.index);
         setPlain((x) => (x === at ? null : at));
       } else if (k === 'q') void saveQuote();
-      else if (k === '?') setHelp((h) => !h);
+      // Quick tags: 1 to 4 save the sentence with that tag.
+      else if (/^Digit[1-4]$/.test(e.code) && !e.shiftKey && settings.quickTags[Number(e.code[5]) - 1]?.trim()) {
+        quickTag.current = settings.quickTags[Number(e.code[5]) - 1].trim();
+        void saveQuote();
+      } else if (k === '?') setHelp((h) => !h);
       else if (k === 'Escape') {
         if (drawer) setDrawer(false);
         else if (lookupRef.current) setLookup(null);
@@ -510,7 +537,7 @@ export function Reader(p: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [r, chapter, chStart, nudgeSpeed, saveQuote, drawer, help, exit, settings.listen, p, flash, tk, back15, toggleSkim, openTimeBox]);
+  }, [r, chapter, chStart, nudgeSpeed, saveQuote, drawer, help, exit, settings.listen, settings.quickTags, p, flash, tk, back15, toggleSkim, openTimeBox]);
 
   // While reading, the controls fade back until the pointer moves.
   const wake = useCallback(() => {
@@ -766,6 +793,9 @@ export function Reader(p: Props) {
               busy={it.kind === 'chapter-end' && p.summaryBusy === it.chapter ? (work ?? 'Summarising…') : null}
               error={it.kind === 'chapter-end' && p.summaryError?.chapter === it.chapter ? p.summaryError.message : null}
               onQuiz={(c) => setQuiz(c)}
+              book={{ id: book.id, title: book.title, wordCount: tk.tokens.length }}
+              progress={prog}
+              onLibrary={() => void exit()}
             />
           ) : r.playing && settings.pageMode ? (
             <div className="sheet__paused sheet__guided">

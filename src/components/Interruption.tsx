@@ -9,6 +9,9 @@ export function minutesInWords(n: number): string {
   const w = n <= 20 ? NUMBERS[n] : n < 70 ? TENS[Math.floor(n / 10)] + (n % 10 ? '-' + NUMBERS[n % 10] : '') : String(n);
   return w.charAt(0).toUpperCase() + w.slice(1);
 }
+import type { Progress } from '../lib/types';
+import { FinishedCard } from './FinishedCard';
+import { ChapterJournal } from './ChapterJournal';
 
 export function Interruption({
   it,
@@ -21,6 +24,9 @@ export function Interruption({
   onQuiz,
   chapterLeftMs,
   onSitting,
+  book,
+  progress,
+  onLibrary,
 }: {
   it: NonNullable<ReturnType<typeof useReader>['interrupt']>;
   chapters: string[];
@@ -33,6 +39,10 @@ export function Interruption({
   /** Time left in the chapter, for the end-of-sitting card. */
   chapterLeftMs?: number;
   onSitting?: (choice: 'stop' | 'more' | 'chapter') => void;
+  /** The book, for the last page and the chapter journal. */
+  book?: { id: string; title: string; wordCount: number };
+  progress?: Progress;
+  onLibrary?: () => void;
 }) {
   const stop = (e: React.PointerEvent) => e.stopPropagation();
   if (it.kind === 'break') {
@@ -43,6 +53,13 @@ export function Interruption({
         <button className="btn btn--primary" onClick={onContinue} autoFocus>
           Carry on reading
         </button>
+      </div>
+    );
+  }
+  if (it.kind === 'finished' && book && onLibrary) {
+    return (
+      <div onPointerDown={stop} onPointerUp={stop}>
+        <FinishedCard bookId={book.id} title={book.title} wordCount={book.wordCount} progress={progress} onLibrary={onLibrary} onAgain={onContinue} />
       </div>
     );
   }
@@ -104,6 +121,7 @@ export function Interruption({
           Quiz me
         </button>
       </div>
+      {book && <ChapterJournal key={`${book.id}:${it.chapter}`} bookId={book.id} chapter={it.chapter} />}
     </div>
   );
 }

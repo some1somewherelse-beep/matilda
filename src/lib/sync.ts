@@ -137,7 +137,7 @@ async function localItems(): Promise<{ items: Map<string, Local>; owner: Owner }
     const key = String(k);
     if (owner(key)) continue;
     if (key.startsWith('summary:') || key.startsWith('ai:')) out.set(key, { stamp: stamps[key] ?? 1, value: () => rawGet(key) });
-    if (key.startsWith('bookmarks:')) {
+    if (key.startsWith('bookmarks:') || key.startsWith('journal:')) {
       const v = await rawGet<{ updatedAt: number }>(key);
       if (v) out.set(key, { stamp: v.updatedAt, value: async () => v });
     }
@@ -174,7 +174,7 @@ async function applyRemote(key: string, value: unknown, stamp: number): Promise<
       const q = value as Quote;
       await update<Quote[]>('quotes', (l = []) => [...l.filter((x) => x.id !== id), q].sort((a, b) => b.createdAt - a.createdAt));
     }
-  } else if (kind === 'progress' || kind === 'summary' || kind === 'ai' || kind === 'bookmarks') {
+  } else if (kind === 'progress' || kind === 'summary' || kind === 'ai' || kind === 'bookmarks' || kind === 'journal') {
     if (gone) {
       await del(key);
       await remember(key, stamp);
