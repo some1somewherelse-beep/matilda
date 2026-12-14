@@ -6,7 +6,7 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
   useDialog(card);
   const rows: [string, string][] = [
     ['Space', 'Read or pause'],
-    ['← →', 'Back or forward a sentence'],
+    ['← →', 'Back or forward a sentence (when paused, screen readers say it)'],
     ['Shift ← →', 'Back or forward a word'],
     ['↑ ↓', 'Faster or slower'],
     ['R', 'Back 15 seconds (or hold the back button)'],
@@ -23,6 +23,9 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
     ['B', 'Bookmark this place, or remove the bookmark'],
     ['L', 'Listen along on or off'],
     ['S', 'Study this passage (when the study page is on)'],
+    ['I', 'Where am I: chapter, page, how far through and time left'],
+    ['Page Down', 'Read or pause (presentation clickers and page-turner pedals)'],
+    ['Page Up', 'Back a sentence'],
     ['Esc', 'Pause, close, or go back'],
   ];
   return (
@@ -40,6 +43,10 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
         <p className="muted">
           On a phone: tap the page to read or pause, swipe right to go back a sentence, swipe left to skip one. Hold the back button to go back 15 seconds, and
           drag along the line under the page to move through the book.
+        </p>
+        <p className="muted">
+          With a game controller: A reads or pauses, B or left goes back a sentence, right goes forward, up and down change the speed, X saves a quote and Y
+          bookmarks the place.
         </p>
         <button className="btn" onClick={onClose}>
           Close

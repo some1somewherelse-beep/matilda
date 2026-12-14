@@ -142,6 +142,7 @@ export function PageView({
           key={i}
           data-i={i}
           className={`pv__w ${i === index ? 'is-here' : i > index && i < (end ?? 0) ? 'is-here-too' : ''}`}
+          aria-current={i === index ? 'true' : undefined}
           onClick={() => !window.getSelection()?.toString() && onPick(i)}
         >
           {t.text}

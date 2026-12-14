@@ -1,0 +1,10 @@
+/* Styles for the sr work package: screen readers, clickers and game controllers. */
+
+/* A card's heading takes focus so screen readers start there; it isn't a control, so no ring for a pointer. */
+.sr-landing:focus {
+  outline: none;
+}
+.sr-landing:focus-visible {
+  outline: 2px dotted var(--soft);
+  outline-offset: 4px;
+}

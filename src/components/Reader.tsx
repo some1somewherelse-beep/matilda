@@ -17,6 +17,10 @@ import { Quiz } from './Quiz';
 import { Recap } from './Recap';
 import { Icon } from './Icon';
 import { Interruption } from './Interruption';
+import { useAnnouncements } from '../hooks/useAnnouncements';
+import { useGamepad } from '../hooks/useGamepad';
+import { PAD_KEYS } from '../lib/gamepad';
+import { whereText } from '../lib/announce';
 import { Rail } from './Rail';
 import { Shortcuts } from './Shortcuts';
 import { Toast } from './Toast';
@@ -55,6 +59,8 @@ export function Reader(p: Props) {
   const r = useReader(tk, settings, p.initialIndex);
   const [drawer, setDrawer] = useState(false);
   const [toast, setToast] = useState('');
+  // Bumped by each toast, so the same message twice is shown, and read out, twice.
+  const [toastN, setToastN] = useState(0);
   const [awake, setAwake] = useState(true);
   const [help, setHelp] = useState(false);
   const [quiz, setQuiz] = useState<number | null>(null);
@@ -209,6 +215,7 @@ export function Reader(p: Props) {
   const toastTimer = useRef<number | undefined>(undefined);
   const flash = (msg: string) => {
     setToast(msg);
+    setToastN((n) => n + 1);
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(''), 2200);
   };
@@ -499,6 +506,11 @@ export function Reader(p: Props) {
       else if (k === 'ArrowRight') e.shiftKey ? r.step(1) : r.nextSentence();
       else if (k === 'ArrowUp') nudgeSpeed(1);
       else if (k === 'ArrowDown') nudgeSpeed(-1);
+      // Presentation clickers and page-turner pedals.
+      else if (k === 'PageDown') r.toggle();
+      else if (k === 'PageUp') r.prevSentence();
+      // Where am I (r changes with every word, so the time left is current).
+      else if (k === 'i') flash(whereText(tk, r.index, leftInBook));
       else if (k === '[') r.goChapter(r.index > chStart + 30 ? chapter : Math.max(0, chapter - 1));
       else if (k === ']') r.goChapter(chapter + 1);
       else if (k === 'b') void toggleMarkRef.current();
@@ -558,6 +570,9 @@ export function Reader(p: Props) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [r, chapter, chStart, nudgeSpeed, saveQuote, drawer, help, exit, settings.listen, settings.quickTags, p, flash, tk, back15, toggleSkim, openTimeBox]);
+
+  // A game controller presses the same keys.
+  useGamepad((a) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: PAD_KEYS[a], bubbles: true, cancelable: true })));
 
   // The phone's Back button closes these first.
   useBackLayer(drawer && 'drawer', () => setDrawer(false));
@@ -619,6 +634,7 @@ export function Reader(p: Props) {
   const it = r.interrupt;
   const chapters = book.chapters;
   const titles = useMemo(() => book.chapters.map((c) => c.title), [book]);
+  useAnnouncements(tk, titles, r.index, r.playing, !!it);
 
   // A sheet over the page pauses reading: words read behind it are words missed.
   const openSettings = () => {
@@ -817,6 +833,7 @@ export function Reader(p: Props) {
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerCancel}
           onLostPointerCapture={onPointerCancel}
+          aria-hidden={r.playing && !it ? true : undefined}
         >
           {it ? (
             <Interruption
@@ -1018,7 +1035,7 @@ export function Reader(p: Props) {
         <SpeedSlider value={settings.wpm} onChange={(wpm) => p.update({ wpm })} compact />
       </div>
 
-      {toast && <Toast>{toast}</Toast>}
+      {toast && <Toast key={toastN}>{toast}</Toast>}
 
       {help && <Shortcuts onClose={() => setHelp(false)} />}
       {ask && <AskPanel book={book} tk={tk} settings={settings} onClose={() => setAsk(false)} onJumpTo={(i) => r.seek(i)} />}
