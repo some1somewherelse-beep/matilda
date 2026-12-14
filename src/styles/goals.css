@@ -1,0 +1,322 @@
+/* Styles for the goals work package: weekly goal, calendar reminders, year in reading. */
+
+/* ---- Weekly goal ---- */
+.goal {
+  margin: 1.2rem 0 0;
+}
+.goal__head {
+  margin: 0 0 0.6rem;
+  font-size: var(--t0);
+  font-weight: 400;
+  font-style: italic;
+  color: var(--soft);
+}
+.goal__week {
+  display: flex;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.goal__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+}
+.goal__dot {
+  display: block;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 50%;
+  border: 2px solid var(--rule);
+  background: transparent;
+  box-sizing: border-box;
+}
+.goal__day--some .goal__dot {
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 45%, transparent) 0 28%, transparent 30%);
+}
+.goal__day--met .goal__dot {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.goal__day.is-future .goal__dot {
+  border-style: dashed;
+}
+.goal__day.is-today .goal__dot {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.goal__letter {
+  font-size: var(--t-1);
+  color: var(--soft);
+}
+.goal__day.is-today .goal__letter {
+  color: var(--ink);
+  font-weight: 600;
+}
+.goal__count {
+  margin: 0.7rem 0 0;
+}
+.goal__count strong {
+  font-weight: 600;
+}
+.goal__run {
+  color: var(--soft);
+}
+.goal__mood {
+  margin: 0.2rem 0 0;
+  font-style: italic;
+}
+.goal.is-done .goal__mood {
+  color: var(--accent);
+}
+
+/* ---- Calendar reminders ---- */
+.remind {
+  margin: 0.5rem 0 0;
+  font-size: 0.92rem;
+}
+.remind--open {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 34rem;
+  margin-top: 0.8rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.plan__links {
+  margin: 0 0 0.4rem;
+}
+.plan__links .remind--plan {
+  margin-top: 0.6rem;
+}
+.remind__head {
+  margin: 0;
+  font-size: var(--t0);
+  font-weight: 600;
+}
+.remind__head:focus,
+.remind__lead:focus {
+  outline: none;
+}
+.remind__lead,
+.remind__note,
+.remind__done {
+  margin: 0;
+}
+.remind__done:empty {
+  display: none;
+}
+.remind__note {
+  font-size: 0.85rem;
+}
+.remind__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.remind__days button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.remind__days button.is-on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.remind__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.remind__time {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* ---- Year in reading ---- */
+.log__year {
+  margin: 1.2rem 0 0;
+}
+.year {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .year {
+    animation: year-in 0.35s var(--ease);
+  }
+  @keyframes year-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}
+.year__bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.5rem max(0.75rem, env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  border-bottom: 1px solid var(--gutter);
+}
+.year__page {
+  max-width: 54rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+.year__kicker {
+  margin: 0;
+  color: var(--soft);
+  font-style: italic;
+}
+.year__head h1 {
+  margin: 0.2rem 0 0;
+  font-family: var(--font);
+  font-size: clamp(2.2rem, 8vw, 4rem);
+  font-weight: 400;
+  line-height: 1.05;
+}
+.year__thin {
+  margin: 1rem 0 0;
+  font-size: var(--t2);
+  font-style: italic;
+  max-width: 36rem;
+}
+.year__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 2.2rem 2.5rem;
+  margin: 2.5rem 0 0;
+}
+.year__stat h2 {
+  margin: 0.35rem 0 0;
+  font-size: var(--t0);
+  font-weight: 400;
+  font-style: italic;
+  color: var(--soft);
+}
+.year__num {
+  margin: 0;
+  font-family: var(--font);
+  font-size: clamp(2.8rem, 10vw, 4.6rem);
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+  overflow-wrap: anywhere;
+}
+.year__num--title {
+  font-size: clamp(1.8rem, 6vw, 2.6rem);
+  font-style: italic;
+}
+.year__aside {
+  margin: 0.35rem 0 0;
+  font-size: 0.95rem;
+}
+.year__spines {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 3px;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.year__spines li {
+  width: 12px;
+  height: 52px;
+  border-radius: 2px 2px 1px 1px;
+  box-shadow: inset -2px 0 0 rgba(0, 0, 0, 0.18);
+}
+.year__spines li:nth-child(3n + 2) {
+  height: 46px;
+}
+.year__spines li:nth-child(4n + 3) {
+  height: 58px;
+}
+.year__months {
+  max-width: 30rem;
+  margin-top: 3rem;
+}
+.year h2 {
+  font-weight: 400;
+}
+.year__months h2,
+.year__line h2,
+.year__milestones h2 {
+  margin: 0 0 0.8rem;
+  font-size: var(--t1);
+  font-style: italic;
+}
+.year__mlabel {
+  fill: var(--soft);
+  font-size: 10px;
+}
+.year__line {
+  margin-top: 3rem;
+  max-width: 40rem;
+}
+.year__line blockquote {
+  margin: 0 0 1rem;
+  padding: 0 0 0 1.2rem;
+  border-left: 3px solid var(--accent);
+}
+.year__line blockquote p {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--t2);
+  line-height: 1.4;
+  font-style: italic;
+}
+.year__line footer {
+  margin-top: 0.6rem;
+  color: var(--soft);
+  font-size: 0.92rem;
+}
+.year__milestones {
+  margin-top: 3rem;
+}
+.year__milestones ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.year__milestones li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  max-width: 34rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.year__end {
+  margin-top: 3rem;
+}
+@media (max-width: 480px) {
+  .goal__week {
+    gap: 0.4rem;
+  }
+  .year__page {
+    padding-top: 1.25rem;
+  }
+  .year__grid {
+    gap: 1.8rem;
+  }
+}

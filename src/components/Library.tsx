@@ -11,6 +11,7 @@ import { RevisionPack } from './RevisionPack';
 import { BriefPanel } from './Brief';
 import { hasAi } from '../lib/settings';
 import { ReadingLog } from './ReadingLog';
+import { PlanCalendar } from './CalendarReminder';
 import { formatDeadline, longDay, minutes, readingPlan, readingState, type ReadingState } from '../lib/plan';
 import { TodayCard } from './TodayCard';
 import { DailyQuote } from './DailyQuote';
@@ -369,7 +370,7 @@ export function Library(p: Props) {
 
       <DailyQuote quotes={p.quotes} />
 
-      <ReadingLog progress={p.progress} />
+      <ReadingLog progress={p.progress} settings={p.settings} books={p.books} quotes={p.quotes} />
 
       <Notebook
         quotes={p.quotes}
@@ -908,14 +909,20 @@ function PlanBlock({
           </div>
         </>
       )}
-      <p className="plan__links">
+      <div className="plan__links">
         <button className="link" onClick={() => setEditing(true)}>
           Change date
         </button>{' '}
         <button className="link" onClick={() => onSet(undefined)}>
           Remove plan
         </button>
-      </p>
+        {!plan.finished && !finishedAt && !plan.overdue && plan.daysLeft > 0 && (
+          <>
+            {' '}
+            <PlanCalendar title={meta.title} minutes={plan.minutesPerDay} until={meta.deadline!} />
+          </>
+        )}
+      </div>
     </div>
   );
 }

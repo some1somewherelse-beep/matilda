@@ -179,6 +179,33 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
               onChange={(breakMinutes) => update({ breakMinutes })}
             />
             <QuickTagsEditor tags={s.quickTags} onChange={(quickTags) => update({ quickTags })} />
+            <Choice
+              label="Weekly goal"
+              hint="Read on this many days a week. A busy day doesn’t break anything."
+              value={s.goalDays}
+              options={[
+                [0, 'Off'],
+                [3, '3 days'],
+                [4, '4 days'],
+                [5, '5 days'],
+                [7, 'Every day'],
+              ]}
+              onChange={(goalDays) => update({ goalDays })}
+            />
+            {s.goalDays > 0 && (
+              <Choice
+                label="At least"
+                hint="A day counts towards the goal once you’ve read this long."
+                value={s.goalMinutes}
+                options={[
+                  [5, '5 minutes'],
+                  [10, '10 minutes'],
+                  [20, '20 minutes'],
+                  [30, '30 minutes'],
+                ]}
+                onChange={(goalMinutes) => update({ goalMinutes })}
+              />
+            )}
           </section>
 
           <section>

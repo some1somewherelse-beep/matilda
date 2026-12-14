@@ -1,7 +1,12 @@
-import { useState } from 'react';
-import type { Progress } from '../lib/types';
-import { readingLog, weeklyTrend } from '../lib/plan';
+import { Suspense, lazy, useState } from 'react';
+import type { BookMeta, Progress, Quote, Settings } from '../lib/types';
+import { readingLog, weeklyGoal, weeklyTrend } from '../lib/plan';
 import { WeeklyTrendView } from './WeeklyTrend';
+import { GoalWeek } from './GoalWeek';
+import { reviewYear } from '../lib/year';
+import { themeById } from '../lib/themes';
+
+const YearInReading = lazy(() => import('./YearInReading').then((m) => ({ default: m.YearInReading })));
 
 const fmt = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ''}`.trim() : `${m} min`);
 const dayName = (d: string) => {
@@ -10,13 +15,28 @@ const dayName = (d: string) => {
 };
 
 /** Minutes read per day over the last two weeks, with today, this week and the streak. */
-export function ReadingLog({ progress }: { progress: Record<string, Progress | undefined> }) {
+export function ReadingLog({
+  progress,
+  settings,
+  books,
+  quotes,
+}: {
+  progress: Record<string, Progress | undefined>;
+  /** For the weekly goal and the colours of the year's books. */
+  settings?: Pick<Settings, 'goalDays' | 'goalMinutes' | 'theme'>;
+  books?: BookMeta[];
+  quotes?: Quote[];
+}) {
   const log = readingLog(progress);
   const [hover, setHover] = useState<number | null>(null);
   const [table, setTable] = useState(false);
   const [view, setView] = useState<'days' | 'weeks'>('days');
+  const [yearOpen, setYearOpen] = useState(false);
   const trend = weeklyTrend(progress);
-  if (!log.days.some((d) => d.minutes > 0) && !trend.weeks.some((w) => w.minutes > 0)) return null;
+  const goal = settings ? weeklyGoal(progress, { days: settings.goalDays, minutes: settings.goalMinutes }) : null;
+  const review = reviewYear();
+  const readThisYear = Object.values(progress).some((p) => Object.keys(p?.daily ?? {}).some((d) => d.startsWith(`${review.year}-`)));
+  if (!log.days.some((d) => d.minutes > 0) && !trend.weeks.some((w) => w.minutes > 0) && !goal && !readThisYear) return null;
 
   const W = 14 * 22;
   const H = 72;
@@ -27,6 +47,7 @@ export function ReadingLog({ progress }: { progress: Record<string, Progress | u
   return (
     <section className="log" aria-label="Your reading">
       <h2>Your reading</h2>
+      {goal && settings && <GoalWeek goal={goal} goalDays={settings.goalDays} />}
       <dl className="facts">
         <div>
           <dt>Today</dt>
@@ -36,10 +57,12 @@ export function ReadingLog({ progress }: { progress: Record<string, Progress | u
           <dt>Last 7 days</dt>
           <dd>{fmt(log.week)}</dd>
         </div>
-        <div>
-          <dt>Streak</dt>
-          <dd>{log.streak === 1 ? '1 day' : `${log.streak} days`}</dd>
-        </div>
+        {!goal && (
+          <div>
+            <dt>Streak</dt>
+            <dd>{log.streak === 1 ? '1 day' : `${log.streak} days`}</dd>
+          </div>
+        )}
         {log.words > 0 && (
           <div>
             <dt>Words read</dt>
@@ -111,6 +134,24 @@ export function ReadingLog({ progress }: { progress: Record<string, Progress | u
             </table>
           )}
         </figure>
+      )}
+      {books && readThisYear && (
+        <p className="log__year">
+          <button className="btn" onClick={() => setYearOpen(true)}>
+            {review.title}
+          </button>
+        </p>
+      )}
+      {yearOpen && books && (
+        <Suspense fallback={null}>
+          <YearInReading
+            books={books}
+            progress={progress}
+            quotes={quotes ?? []}
+            spines={themeById(settings?.theme ?? '').spines}
+            onClose={() => setYearOpen(false)}
+          />
+        </Suspense>
       )}
     </section>
   );
