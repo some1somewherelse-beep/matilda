@@ -6,13 +6,13 @@ import { tidyEdition } from '../lib/importers/edition';
 /** The citation style chosen in the notebook. */
 export const savedCiteStyle = (): CiteStyle => (localStorage.getItem('matilda:citeStyle') as CiteStyle) || 'full';
 
-const FIELDS: [keyof Edition, string, string?][] = [
+const FIELDS: [keyof Edition, string][] = [
   ['translator', 'Translator'],
   ['editor', 'Editor'],
   ['publisher', 'Publisher'],
   ['place', 'Place of publication'],
-  ['year', 'Year', '2018'],
-  ['edition', 'Edition', '2 (leave empty for a first edition)'],
+  ['year', 'Year'],
+  ['edition', 'Edition, if not the first'],
 ];
 
 /**
@@ -21,22 +21,23 @@ const FIELDS: [keyof Edition, string, string?][] = [
  */
 export function EditionFields({ title, author, value, onChange }: { title: string; author: string; value: Edition; onChange: (e: Edition) => void }) {
   const style = savedCiteStyle();
+  // Unfolded when the book already has details; after that the reader decides (clearing every field doesn't fold it away).
+  const [startOpen] = useState(() => !!tidyEdition(value));
   const [before, t, after] = referenceParts({ title: title.trim() || 'Untitled', author: author.trim() || undefined, edition: tidyEdition(value) }, style);
   const styleName = style === 'full' ? 'MLA' : (CITE_STYLES.find(([id]) => id === style)?.[1] ?? '').replace(' footnote', '');
   return (
-    <details className="edition" open={!!tidyEdition(value)}>
+    <details className="edition" open={startOpen}>
       <summary>Edition details (for references)</summary>
       <p className="edition__hint">
         From the book’s title page or copyright page. Leave a field empty if you don’t know it: Matilda leaves it out rather than guess.
       </p>
       <div className="edition__fields">
-        {FIELDS.map(([key, label, placeholder]) => (
+        {FIELDS.map(([key, label]) => (
           <label key={key}>
             {label}
             <input
               className="field"
               value={value[key] ?? ''}
-              placeholder={placeholder}
               inputMode={key === 'year' ? 'numeric' : undefined}
               onChange={(e) => onChange({ ...value, [key]: e.target.value })}
             />
