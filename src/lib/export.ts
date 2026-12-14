@@ -320,7 +320,7 @@ interface Backup {
   progress: Record<string, Progress>;
   quotes: Quote[];
   settings: Partial<Settings>;
-  /** Bookmarks, chapter summaries, AI notes, quiz scores, journal entries and essay plans, by their stored key. */
+  /** Bookmarks, chapter summaries, AI notes, quiz scores, journal entries, timelines and essay plans, by their stored key. */
   extras?: Record<string, unknown>;
   /** When each summary and AI note was written. */
   stamps?: Record<string, number>;
@@ -342,7 +342,7 @@ export function withoutSecrets(s: Partial<Settings>): Partial<Settings> {
   return out;
 }
 
-const EXTRA = /^(bookmarks|summary|ai|quizscores|journal|cover):/;
+const EXTRA = /^(bookmarks|summary|ai|quizscores|journal|timeline|cover):/;
 
 export async function makeBackup(settings: Settings): Promise<Blob> {
   const metas = await listBooks();

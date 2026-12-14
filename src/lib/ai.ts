@@ -537,3 +537,19 @@ export function briefDocument(k: Keys, book: BookRef, sections: { n: number; tit
     schema: note({ bottomLine: str, points: list(item), actions: list({ who: str, what: str, when: str }), risks: list(item), read: list({ section: { type: 'integer' }, why: str }) }),
   });
 }
+
+// ---- Timeline of events ------------------------------------------------
+
+/**
+ * The key events of one chapter (or one part of a long chapter), in order, each with a short phrase
+ * copied from the text so it can be found in the book. Parsed and checked by lib/timeline.ts.
+ */
+export function timelineEvents(k: Keys, book: BookRef, chapter: string, text: string, count: number, signal?: AbortSignal) {
+  return askClaude<unknown>({
+    ...k,
+    signal,
+    system: `You build a timeline of key events for revision. ${READER}\n\nUse only the text you are given and never mention anything that happens later in the book. Each "phrase" must be copied exactly, word for word and character for character, from the text: five to twelve consecutive words from the sentence where the event happens. Never paraphrase or shorten inside a phrase.`,
+    prompt: `${framed(book, chapter, text)}\n\nList up to ${count} key event${count === 1 ? '' : 's'} in this text, in the order they happen. For non-fiction, list the key steps in the argument instead. "event" is one line of at most fifteen words, in the present tense, naming who does what (for example: "Odysseus reveals himself to Telemachus"). "phrase" is the exact words from the text where it happens.`,
+    schema: note({ events: list({ event: str, phrase: str }) }),
+  });
+}

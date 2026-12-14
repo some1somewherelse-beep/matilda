@@ -29,7 +29,7 @@ describe('backup', () => {
     expect(JSON.parse(text).settings.theme).toBe('library');
   });
 
-  it('carries bookmarks, summaries, AI notes, quiz scores and journal entries', async () => {
+  it('carries bookmarks, summaries, AI notes, quiz scores, journal entries and timelines', async () => {
     await clear();
     await saveBook(book);
     await setBookmarks('b1', [{ index: 1, label: 'Here', createdAt: 1 }]);
@@ -37,6 +37,8 @@ describe('backup', () => {
     await saveAi('tracker', 'b1', 0, { people: ['Telemachus'] });
     await saveQuizScore('b1', 0, 3, 3);
     await rawSet('journal:b1', [{ id: 'j1', text: 'A thought' }]);
+    const tl = { updatedAt: 5, built: [0], events: [{ id: 'e1', at: 1, chapter: 0, text: 'Odysseus is missed', source: 'mine' }] };
+    await rawSet('timeline:b1', tl);
     const file = new File([await makeBackup(secrets)], 'backup.json');
     await clear();
     await restoreBackup(file);
@@ -45,6 +47,7 @@ describe('backup', () => {
     expect(await getAi('tracker', 'b1', 0)).toEqual({ people: ['Telemachus'] });
     expect((await getQuizScores('b1'))[0].score).toBe(3);
     expect(await rawGet('journal:b1')).toEqual([{ id: 'j1', text: 'A thought' }]);
+    expect(await rawGet('timeline:b1')).toEqual(tl);
   });
 
   it('never replaces this device’s keys, even from an old backup that has them', async () => {

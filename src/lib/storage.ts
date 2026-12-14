@@ -5,6 +5,7 @@ import { tidyPlan, type EssayPlan } from './essay';
 import { NO_WANTS, matchWant, removeWant, type WantItem, type WantList } from './wantToRead';
 import { NO_WORDS, addLookUp, type LookUp, type WordList } from './words';
 import { NO_EXAMS, type ExamList } from './exams';
+import { tidyTimeline, type Timeline } from './timeline';
 
 const LIB = 'library';
 
@@ -45,9 +46,9 @@ export async function deleteBook(id: string): Promise<void> {
 }
 
 /** Kinds of record kept for one book, keyed `<kind>:<bookId>…`. AI results are `ai:<tool>:<bookId>:<scope>`. */
-const PER_BOOK = ['progress', 'summary', 'bookmarks', 'quizscores', 'journal', 'cover'];
+const PER_BOOK = ['progress', 'summary', 'bookmarks', 'quizscores', 'journal', 'cover', 'timeline'];
 /** Of those, the ones that travel through sync. */
-export const SYNCED_PER_BOOK = ['progress', 'summary', 'bookmarks', 'ai', 'journal', 'cover'];
+export const SYNCED_PER_BOOK = ['progress', 'summary', 'bookmarks', 'ai', 'journal', 'cover', 'timeline'];
 
 /** The book a stored key belongs to (not counting quotes), or undefined. */
 export function bookOfKey(key: string): string | undefined {
@@ -57,7 +58,7 @@ export function bookOfKey(key: string): string | undefined {
 }
 
 /**
- * Remove everything made from a book: progress, bookmarks, summaries, AI notes, quiz scores, journal.
+ * Remove everything made from a book: progress, bookmarks, summaries, AI notes, quiz scores, journal, timeline.
  * Synced kinds are remembered as deleted so other devices and the server drop them too.
  */
 export async function deleteDerived(id: string): Promise<void> {
@@ -95,6 +96,8 @@ export async function setConfidential(id: string, on: boolean): Promise<void> {
   if (bm) await set(`bookmarks:${id}`, { ...bm, updatedAt: later });
   const cover = await getCover(id);
   if (cover) await set(`cover:${id}`, { ...cover, updatedAt: later });
+  const tl = await get<Timeline>(`timeline:${id}`);
+  if (tl) await set(`timeline:${id}`, { ...tl, updatedAt: later });
   await update<Record<string, number>>(STAMPS, (s = {}) => ({
     ...s,
     ...Object.fromEntries(mine.filter((k) => /^(summary|ai):/.test(k)).map((k) => [k, later])),
@@ -206,6 +209,14 @@ export async function saveJournal(bookId: string, chapter: number, text: string)
   });
   changedSoon();
   return out;
+}
+
+/* ---- Timeline of events, kept under `timeline:<bookId>` ---- */
+
+export const getTimeline = async (bookId: string): Promise<Timeline> => tidyTimeline(await get(`timeline:${bookId}`));
+export async function saveTimeline(bookId: string, tl: Timeline): Promise<void> {
+  await set(`timeline:${bookId}`, tl);
+  changedSoon();
 }
 
 /* ---- Essay plans, kept under `essay:<id>` (not tied to one book) ---- */

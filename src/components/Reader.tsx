@@ -86,6 +86,9 @@ export function Reader(p: Props) {
   // being read is still the one that ended: next, previous and the footer work from that.
   const chapter = r.interrupt?.kind === 'chapter-end' ? r.interrupt.chapter : r.chapterOf(r.index);
   const chStart = tk.chapterStart[chapter];
+  // The place, for panels that only render when the drawer opens (the timeline).
+  const placeRef = useRef(r.index);
+  placeRef.current = r.index;
   const chEnd = tk.chapterStart[chapter + 1] ?? tk.tokens.length;
   const chPct = r.interrupt?.kind === 'finished' ? 100 : Math.round(((r.index - chStart) / Math.max(1, chEnd - chStart)) * 100);
   const bookPct = (r.index / Math.max(1, tk.tokens.length - 1)) * 100;
@@ -270,7 +273,7 @@ export function Reader(p: Props) {
     at?: number;
   } | null>(null);
   const [tabRequest, setTabRequest] = useState<{
-    tab: 'chapters' | 'search';
+    tab: 'chapters' | 'search' | 'timeline';
     n: number;
     q?: string;
   }>();
@@ -555,6 +558,11 @@ export function Reader(p: Props) {
         r.stop();
         setTabRequest((t) => ({ tab: 'search', n: (t?.n ?? 0) + 1 }));
         setDrawer(true);
+      } else if (k === 'e') {
+        // Add this place to the timeline.
+        r.stop();
+        setTabRequest((t) => ({ tab: 'timeline', n: (t?.n ?? 0) + 1 }));
+        setDrawer(true);
       } else if (k === 'w') {
         r.stop();
         setWords(true);
@@ -705,6 +713,7 @@ export function Reader(p: Props) {
         speakers={play.speakers}
         prefix={prefix}
         current={chapter}
+        getPlace={() => placeRef.current}
         settings={settings}
         onJump={(c) => {
           jumpTo(tk.chapterStart[Math.max(0, Math.min(tk.chapterStart.length - 1, c))]);

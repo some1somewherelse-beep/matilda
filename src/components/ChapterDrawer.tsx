@@ -8,6 +8,7 @@ import { Icon } from './Icon';
 import { useDialog } from '../hooks/useDialog';
 import { TrackerPanel } from './TrackerPanel';
 import { ThemeFinder } from './ThemeFinder';
+import { TimelinePanel } from './TimelinePanel';
 import { RevisionPack } from './RevisionPack';
 import { SearchPanel } from './SearchPanel';
 import { firstRealChapter } from '../lib/study';
@@ -25,7 +26,7 @@ import { WordsLink } from './MyWords';
 interface Props {
   open: boolean;
   /** Ask the drawer to show a tab (changes each time it's asked). */
-  tabRequest?: { tab: 'chapters' | 'search'; n: number; q?: string };
+  tabRequest?: { tab: 'chapters' | 'search' | 'timeline'; n: number; q?: string };
   onClose: () => void;
   book: StoredBook;
   tk: Tokenized;
@@ -33,6 +34,8 @@ interface Props {
   speakers?: Speakers | null;
   prefix: Float64Array;
   current: number;
+  /** The reader's place as a token index, read when the drawer renders. */
+  getPlace?: () => number;
   settings: Settings;
   onJump: (chapter: number) => void;
   onJumpTo: (index: number) => void;
@@ -70,7 +73,7 @@ export function ChapterDrawer(p: Props) {
     else setWriting(null);
   }, [p.open, p.book.id]);
   const journalFor = (c: number) => journal[c];
-  const [tab, setTab] = useState<'chapters' | 'search' | 'tracker' | 'figures'>('chapters');
+  const [tab, setTab] = useState<'chapters' | 'search' | 'tracker' | 'figures' | 'timeline'>('chapters');
   // Key figures (money, percentages, dates, counts), found the first time the drawer opens.
   const [figsOn, setFigsOn] = useState(false);
   useEffect(() => {
@@ -121,6 +124,9 @@ export function ChapterDrawer(p: Props) {
             </button>
             <button role="tab" aria-selected={tab === 'tracker'} className={tab === 'tracker' ? 'is-on' : ''} onClick={() => setTab('tracker')}>
               People and themes
+            </button>
+            <button role="tab" aria-selected={tab === 'timeline'} className={tab === 'timeline' ? 'is-on' : ''} onClick={() => setTab('timeline')}>
+              Timeline
             </button>
             {figs.length > 0 && (
               <button role="tab" aria-selected={tab === 'figures'} className={tab === 'figures' ? 'is-on' : ''} onClick={() => setTab('figures')}>
@@ -281,6 +287,18 @@ export function ChapterDrawer(p: Props) {
           </ol>
         ) : tab === 'figures' && figs.length > 0 ? (
           <FiguresPanel book={p.book} figs={figs} onJumpTo={p.onJumpTo} />
+        ) : tab === 'timeline' ? (
+          <div className="drawer__scroll">
+            <TimelinePanel
+              book={p.book}
+              tk={p.tk}
+              place={p.getPlace?.() ?? p.tk.chapterStart[p.current] ?? 0}
+              settings={p.settings}
+              onJumpTo={p.onJumpTo}
+              addRequest={p.tabRequest?.tab === 'timeline' ? p.tabRequest.n : undefined}
+              reload={p.open}
+            />
+          </div>
         ) : tab === 'tracker' ? (
           <div className="drawer__scroll">
             {p.speakers && <WhoSpeaks speakers={p.speakers} tk={p.tk} titles={p.book.chapters.map((c) => c.title)} onJumpTo={p.onJumpTo} />}
