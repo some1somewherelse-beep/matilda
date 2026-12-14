@@ -2,6 +2,11 @@
 
 /* ---- Essay planner ---- */
 
+.ep,
+.cmp {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .ep {
   gap: 0.9rem;
 }
@@ -36,6 +41,7 @@
 
 .ep__para {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.55rem;
   justify-items: stretch;
   padding: 0.7rem 0.9rem 0.9rem;
@@ -49,12 +55,13 @@
 }
 
 .ep__para-head {
-  flex-wrap: nowrap;
+  gap: 0.2rem 0.6rem;
 }
 
 .ep__para-title {
   margin: 0;
   font-size: 1rem;
+  white-space: nowrap;
 }
 
 .ep__moves {
@@ -67,6 +74,10 @@
   min-width: 2.75rem;
   min-height: 2.75rem;
   justify-content: center;
+}
+
+.ep__arrow {
+  font-size: 1.05rem;
 }
 
 .ep__quotes {
@@ -365,4 +376,18 @@
   .cmp {
     padding: 1.2rem 1rem;
   }
+
+  .ep__para {
+    padding: 0.6rem 0.6rem 0.8rem;
+  }
+
+  .ep__quote {
+    padding: 0.5rem;
+  }
+}
+
+.cmp__source select,
+.cmp__modes .tag,
+.ep select {
+  font-style: normal;
 }

@@ -186,55 +186,59 @@ export function EssayPlanner({
             Close
           </button>
         </div>
-        <div className="row ep__plans">
-          {listed.length > 1 && (
-            <select
-              className="field field--inline"
-              aria-label="Your essay plans"
-              value={plan.id}
-              onChange={(e) => {
-                const p = listed.find((x) => x.id === e.target.value);
-                if (p) switchTo(p);
-              }}
-            >
-              {listed.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.id === plan.id ? planTitle(plan, 60) : planTitle(p, 60)}
-                </option>
-              ))}
-            </select>
-          )}
-          <button type="button" className="link" onClick={() => switchTo(newPlan(uid(), bookId))} disabled={isEmptyPlan(plan)}>
-            Start a new plan
-          </button>
-          {!isEmptyPlan(plan) &&
-            (confirmDelete ? (
-              <span>
-                Delete this plan?{' '}
-                <button
-                  type="button"
-                  className="link link--danger"
-                  onClick={async () => {
-                    await deleteEssay(plan.id);
-                    const rest = saved.filter((p) => p.id !== plan.id);
-                    setPlans(rest);
-                    dirty.current = false;
-                    switchTo(rest[0] ?? newPlan(uid(), bookId));
-                    setNote('Plan deleted.');
-                  }}
-                >
-                  Delete
-                </button>{' '}
-                <button type="button" className="link" onClick={() => setConfirmDelete(false)}>
-                  Keep it
-                </button>
-              </span>
-            ) : (
-              <button type="button" className="link" onClick={() => setConfirmDelete(true)}>
-                Delete this plan
+        {(listed.length > 1 || !isEmptyPlan(plan)) && (
+          <div className="row ep__plans">
+            {listed.length > 1 && (
+              <select
+                className="field field--inline"
+                aria-label="Your essay plans"
+                value={plan.id}
+                onChange={(e) => {
+                  const p = listed.find((x) => x.id === e.target.value);
+                  if (p) switchTo(p);
+                }}
+              >
+                {listed.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.id === plan.id ? planTitle(plan, 60) : planTitle(p, 60)}
+                  </option>
+                ))}
+              </select>
+            )}
+            {!isEmptyPlan(plan) && (
+              <button type="button" className="link" onClick={() => switchTo(newPlan(uid(), bookId))}>
+                Start a new plan
               </button>
-            ))}
-        </div>
+            )}
+            {!isEmptyPlan(plan) &&
+              (confirmDelete ? (
+                <span>
+                  Delete this plan?{' '}
+                  <button
+                    type="button"
+                    className="link link--danger"
+                    onClick={async () => {
+                      await deleteEssay(plan.id);
+                      const rest = saved.filter((p) => p.id !== plan.id);
+                      setPlans(rest);
+                      dirty.current = false;
+                      switchTo(rest[0] ?? newPlan(uid(), bookId));
+                      setNote('Plan deleted.');
+                    }}
+                  >
+                    Delete
+                  </button>{' '}
+                  <button type="button" className="link" onClick={() => setConfirmDelete(false)}>
+                    Keep it
+                  </button>
+                </span>
+              ) : (
+                <button type="button" className="link" onClick={() => setConfirmDelete(true)}>
+                  Delete this plan
+                </button>
+              ))}
+          </div>
+        )}
 
         <label>
           The question
@@ -276,7 +280,7 @@ export function EssayPlanner({
                     <button
                       type="button"
                       id={`ep-up-${x.id}`}
-                      className="btn btn--ghost btn--sm"
+                      className="btn btn--ghost btn--sm ep__arrow"
                       aria-label={`Move paragraph ${n} up`}
                       disabled={i === 0}
                       onClick={() => {
@@ -289,7 +293,7 @@ export function EssayPlanner({
                     <button
                       type="button"
                       id={`ep-down-${x.id}`}
-                      className="btn btn--ghost btn--sm"
+                      className="btn btn--ghost btn--sm ep__arrow"
                       aria-label={`Move paragraph ${n} down`}
                       disabled={i === plan.paras.length - 1}
                       onClick={() => {
@@ -346,7 +350,7 @@ export function EssayPlanner({
                             <button
                               type="button"
                               id={`ep-qup-${x.id}-${id}`}
-                              className="btn btn--ghost btn--sm"
+                              className="btn btn--ghost btn--sm ep__arrow"
                               aria-label="Move quote up"
                               disabled={k === 0}
                               onClick={() => {
@@ -359,7 +363,7 @@ export function EssayPlanner({
                             <button
                               type="button"
                               id={`ep-qdown-${x.id}-${id}`}
-                              className="btn btn--ghost btn--sm"
+                              className="btn btn--ghost btn--sm ep__arrow"
                               aria-label="Move quote down"
                               disabled={k === x.quoteIds.length - 1}
                               onClick={() => {
