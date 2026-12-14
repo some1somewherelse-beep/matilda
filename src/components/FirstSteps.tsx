@@ -3,12 +3,7 @@ import type { BookMeta, Progress, Settings } from '../lib/types';
 import { hasAi } from '../lib/settings';
 import { readingState } from '../lib/plan';
 import { openAiSettings } from '../lib/openAi';
-import { FIRST_STEPS_HIDDEN_KEY, SPEED_FOUND_KEY, firstSteps, flag, latestBook, type StepId } from '../lib/firstSteps';
-
-/** Open Settings at the speed section with the "Find my speed" test running. */
-export function openSpeedTest() {
-  window.dispatchEvent(new CustomEvent('matilda:open-settings', { detail: 'settings-speed' }));
-}
+import { FIRST_STEPS_HIDDEN_KEY, SPEED_FOUND_KEY, firstSteps, flag, latestBook, openSpeedTest, type StepId } from '../lib/firstSteps';
 
 const Tick = () => (
   <svg className="steps__tick" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">

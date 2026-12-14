@@ -28,12 +28,18 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const restoreInput = useRef<HTMLInputElement>(null);
   const [test, setTest] = useState(false);
-  // "Find your speed" from First steps opens Settings with the test running.
+  // "Find your speed" from First steps opens Settings with the test running (once the panel is open, so the test sits on top).
+  const [testNext, setTestNext] = useState(false);
   useEffect(() => {
-    const on = (e: Event) => (e as CustomEvent<string>).detail === 'settings-speed' && setTest(true);
+    const on = (e: Event) => (e as CustomEvent<string>).detail === 'settings-speed' && setTestNext(true);
     window.addEventListener('matilda:open-settings', on);
     return () => window.removeEventListener('matilda:open-settings', on);
   }, []);
+  useEffect(() => {
+    if (!open || !testNext) return;
+    setTestNext(false);
+    setTest(true);
+  }, [open, testNext]);
 
   useEffect(() => {
     if (!('speechSynthesis' in window)) return;

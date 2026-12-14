@@ -13,6 +13,11 @@ export const SPEED_FOUND_KEY = 'matilda:speed-found';
 /** Set by Hide on the First steps card. */
 export const FIRST_STEPS_HIDDEN_KEY = 'matilda:first-steps-hidden';
 
+/** Open Settings at the speed section with the "Find my speed" test running. */
+export function openSpeedTest() {
+  window.dispatchEvent(new CustomEvent('matilda:open-settings', { detail: 'settings-speed' }));
+}
+
 /** Record that the reader used a speed-test result. */
 export function markSpeedFound() {
   try {

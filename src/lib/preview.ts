@@ -37,7 +37,7 @@ const NOT_NAMES = new Set(
 
 const capitalised = (w: string) => /^\p{Lu}\p{Ll}+$/u.test(w.replace(/['’-]/g, ''));
 // Speech and asides start with a capital after a quotation mark or a dash.
-const OPENS = /^[“"‘'«(\[—–-]/;
+const OPENS = /^[“"‘'«([—–-]/;
 
 interface BookCounts {
   /** Case-kept word core: uses anywhere in the book. */
