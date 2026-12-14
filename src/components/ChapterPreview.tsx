@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings, StoredBook } from '../lib/types';
 import type { Tokenized } from '../lib/rsvp';
 import { chapterPreview, type PreviewWord } from '../lib/preview';
@@ -36,6 +36,25 @@ function Sentence({ text, word }: { text: string; word: string }) {
 export function ChapterPreview({ tk, book, settings, ended }: { tk: Tokenized; book: StoredBook; settings: Settings; ended: number }) {
   const [open, setOpen] = useState(() => settings.chapterPreview && !window.matchMedia?.('(max-width: 600px)').matches);
   const [lookup, setLookup] = useState<PreviewWord | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const closeLookup = () => {
+    const word = lookup?.word;
+    setLookup(null);
+    if (word) list.current?.querySelector<HTMLButtonElement>(`button[data-word="${CSS.escape(word)}"]`)?.focus();
+  };
+  // Escape closes the definition only (not the card or the reader beneath), and focus goes back to its word.
+  useEffect(() => {
+    if (!lookup) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeLookup();
+    };
+    // Capture, so it runs before the reader's own Escape.
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [lookup]); // eslint-disable-line react-hooks/exhaustive-deps
   const chapter = useMemo(() => previewChapter(tk, ended), [tk, ended]);
   const { names, words } = useMemo(() => (chapter === null ? { names: [], words: [] } : chapterPreview(tk, chapter)), [tk, chapter]);
   if (chapter === null || (!names.length && !words.length)) return null;
@@ -65,13 +84,14 @@ export function ChapterPreview({ tk, book, settings, ended }: { tk: Tokenized; b
       {words.length > 0 && (
         <>
           <h3 className="preview__sub">Words rare in this book</h3>
-          <ul className="preview__words">
+          <ul className="preview__words" ref={list}>
             {words.map((w) => (
               <li key={w.word}>
                 <button
                   className="link preview__word"
                   aria-expanded={lookup?.word === w.word}
                   aria-label={`Define “${w.word}”`}
+                  data-word={w.word}
                   onClick={() => setLookup((l) => (l?.word === w.word ? null : w))}
                 >
                   {w.word}
@@ -80,7 +100,7 @@ export function ChapterPreview({ tk, book, settings, ended }: { tk: Tokenized; b
                   <Sentence text={w.sentence} word={w.word} />
                 </span>
                 {lookup?.word === w.word && (
-                  <DefineCard word={w.word} sentence={w.sentence} at={w.at} tk={tk} book={book} settings={settings} onClose={() => setLookup(null)} />
+                  <DefineCard word={w.word} sentence={w.sentence} at={w.at} tk={tk} book={book} settings={settings} onClose={closeLookup} />
                 )}
               </li>
             ))}
