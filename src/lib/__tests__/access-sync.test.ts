@@ -269,6 +269,39 @@ describe('timeline sync', () => {
   });
 });
 
+describe('timeline and character notes sync merge entry by entry', () => {
+  it('keeps events and notes added on both devices before they synced', async () => {
+    const { getTimeline, saveTimeline, getPeople, savePeople } = await import('../storage');
+    const ev = (id: string, text: string, t: number) => ({ id, at: t, chapter: 0, text, source: 'mine' as const, updatedAt: t });
+    await clear();
+    const { sb, rows } = fakeSupabase();
+    await saveBook(book);
+    const t0 = Date.now();
+    await saveTimeline('b1', { updatedAt: t0, built: [], events: [ev('a1', 'Made on A', t0)] });
+    await savePeople('b1', { updatedAt: t0, people: { athena: { name: 'Athena', note: 'On A', updatedAt: t0 } } });
+    await syncNow(sb);
+    // Device B: has its own copy, made before it ever synced, and newer.
+    await clear();
+    await saveBook(book);
+    await saveTimeline('b1', { updatedAt: t0 + 5, built: [], events: [ev('b1', 'Made on B', t0 + 5)] });
+    await savePeople('b1', { updatedAt: t0 + 5, people: { nestor: { name: 'Nestor', note: 'On B', updatedAt: t0 + 5 } } });
+    await syncNow(sb);
+    // B's newer copy went up whole; A's events must still be in it once A syncs and merges.
+    await clear();
+    await saveBook(book);
+    await saveTimeline('b1', { updatedAt: t0, built: [], events: [ev('a1', 'Made on A', t0), ev('a2', 'Also on A', t0 + 1)] });
+    await savePeople('b1', { updatedAt: t0, people: { athena: { name: 'Athena', note: 'On A', updatedAt: t0 } } });
+    await syncNow(sb);
+    expect((await getTimeline('b1')).events.map((e) => e.text)).toEqual(['Made on A', 'Also on A', 'Made on B']);
+    expect(Object.keys((await getPeople('b1')).people).sort()).toEqual(['athena', 'nestor']);
+    // The merged copy goes back up on the next sync.
+    await tick();
+    await syncNow(sb);
+    expect((rows.get('timeline:b1')!.value as { events: unknown[] }).events).toHaveLength(3);
+    expect(Object.keys((rows.get('people:b1')!.value as { people: object }).people).sort()).toEqual(['athena', 'nestor']);
+  });
+});
+
 describe('character notes sync', () => {
   it('sends notes and profiles to another device, and keeps a confidential book’s here', async () => {
     const { getPeople, savePeople } = await import('../storage');

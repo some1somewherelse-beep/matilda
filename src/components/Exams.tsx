@@ -3,12 +3,16 @@ import type { BookMeta, Progress, Settings, StoredBook } from '../lib/types';
 import { getExams, loadBook, saveExams, today } from '../lib/storage';
 import { estimateMs, tokenize } from '../lib/rsvp';
 import { paceFor } from '../lib/pace';
+import { LABEL_BEAT_MS, detectSpeakers } from '../lib/drama';
+import { playChoice } from '../hooks/usePlay';
 import { hoursMinutes, longDay, readingState } from '../lib/plan';
 import { WEEKDAYS, WEEKDAY_NAMES, buildIcs, icsFileName, type Weekday } from '../lib/ics';
 import { download } from '../lib/export';
 import {
   FREE_DAYS,
   NO_EXAMS,
+  REVISION,
+  addDays,
   addExam,
   buildTimetable,
   cleanExam,
@@ -41,6 +45,25 @@ export const openExamPlanner = () => window.dispatchEvent(new Event(EVENT));
 
 const TIME_KEY = 'matilda:remind-time';
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Put focus on the first of `targets` there is once the page has redrawn (tried a few times, since a timetable is
+ * saved before its card appears), so the keyboard isn't sent back to the top of the page.
+ */
+function focusSoon(...targets: (string | (() => HTMLElement | null | undefined))[]) {
+  let tries = 0;
+  const go = () => {
+    for (const t of targets) {
+      const el = typeof t === 'string' ? document.querySelector<HTMLElement>(t) : t();
+      if (el) return el.focus();
+    }
+    if (++tries < 10) window.setTimeout(go, 50);
+  };
+  window.setTimeout(go, 30);
+}
+const headOf = (id: string) => `[data-exam-head="${id}"]`;
+/** The library's "Plan for an exam" link, for when there's no exam card left to go to. */
+const planLink = () => [...document.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.trim() === 'Plan for an exam');
 
 /** The exams, reloaded when they change anywhere (a sync, a restored backup). */
 function useExams() {
@@ -80,7 +103,12 @@ async function bookWork(exam: Pick<Exam, 'books'>, progress: Record<string, Prog
     const p = progress[b.bookId];
     const wpm = (settings.bookSpeed && p?.wpm) || settings.wpm;
     const from = readingState(p, book.wordCount) === 'finished' ? end : Math.min(end, p?.index ?? 0);
-    const ms = from < end ? estimateMs(tk.tokens, from, end, { wpm, pauseStrength: settings.pauseStrength }, paceFor(tk, { ...settings, wpm })) : 0;
+    // A play's speaker labels pass as one short beat, as in the reader.
+    const choice = playChoice(b.bookId);
+    const auto = choice === false || from >= end ? null : detectSpeakers(tk);
+    const labels = (choice === true ? (auto ?? detectSpeakers(tk, { force: true })) : auto)?.label;
+    const pace = { ...paceFor(tk, { ...settings, wpm }), ...(labels ? { labels, labelUnits: (LABEL_BEAT_MS * wpm) / 60000 } : {}) };
+    const ms = from < end ? estimateMs(tk.tokens, from, end, { wpm, pauseStrength: settings.pauseStrength }, pace) : 0;
     out.push({ bookId: b.bookId, title: book.title, from, to: end, minutes: ms / 60000 });
   }
   return out;
@@ -139,6 +167,7 @@ export function Exams({
       const latest = await getExams();
       await save(putExam(latest, made));
       setSaid(`${verb} the timetable for ${exam.name}.`);
+      focusSoon(headOf(exam.id));
     } catch (e) {
       setSaid(`The timetable couldn’t be made: ${(e as Error).message}`);
     } finally {
@@ -168,6 +197,9 @@ export function Exams({
             onRemove={() => {
               void save(removeExam(list, e.id));
               setSaid(`Removed ${e.name}.`);
+              const i = exams.indexOf(e);
+              const next = exams[i + 1] ?? exams[i - 1];
+              focusSoon(...(next ? [headOf(next.id)] : []), planLink);
             }}
           />
         ),
@@ -177,7 +209,10 @@ export function Exams({
           initial={editing}
           books={books}
           busy={!!busy}
-          onCancel={() => setForm(null)}
+          onCancel={() => {
+            setForm(null);
+            focusSoon(...(editing ? [headOf(editing.id)] : []), planLink);
+          }}
           onSave={async (input) => {
             if (editing) {
               const next: Exam = { ...editing, ...cleanExam(input) };
@@ -230,10 +265,15 @@ function ExamCard({
   const added = exam.books.filter((b) => b.bookId && tt && !tt.books.includes(b.bookId)).map((b) => b.title);
   const waiting = exam.books.filter((b) => !b.bookId).map((b) => b.title);
   const todayMin = minutesOn(exam, progress, day);
+  // In the last days before the exam there's nothing left to plan: no advice to add days, no replanning.
+  const noTime = !s.past && s.daysLeft <= FREE_DAYS;
+  const confirmBtn = useRef<HTMLButtonElement>(null);
+  const removeBtn = useRef<HTMLButtonElement>(null);
+  const sessions = REVISION.length * (tt?.books.length ?? 0);
 
   return (
     <article className={`exam ${s.past ? 'is-past' : ''}`} aria-labelledby={`${id}-h`}>
-      <h2 className="exam__head" id={`${id}-h`}>
+      <h2 className="exam__head" id={`${id}-h`} tabIndex={-1} data-exam-head={exam.id}>
         {countdown(exam.name, s.daysLeft)}
       </h2>
       <p className="exam__date muted">
@@ -246,7 +286,7 @@ function ExamCard({
         </div>
       )}
 
-      {!s.past && s.behind && (
+      {!s.past && !noTime && s.behind && (
         <div className="exam__note exam__note--behind">
           <p>
             You’re behind by{' '}
@@ -260,7 +300,7 @@ function ExamCard({
           </button>
         </div>
       )}
-      {!s.past && !s.behind && added.length > 0 && (
+      {!s.past && !noTime && !s.behind && added.length > 0 && (
         <div className="exam__note">
           <p>
             {listTitles(added)} {added.length === 1 ? 'isn’t' : 'aren’t'} in the timetable yet.
@@ -275,10 +315,19 @@ function ExamCard({
           Not added yet: {listTitles(waiting)}. Add {waiting.length === 1 ? 'it' : 'them'} to your library, then replan to fit the reading in.
         </p>
       )}
-      {!s.past && tt && tt.short > 0 && (
+      {!s.past && !noTime && tt && tt.short > 0 && (
         <p className="exam__note small">
           The reading needs about {hoursMinutes(tt.short * 60)} more than your reading days allow before the last {FREE_DAYS} days. Add reading days or more
           minutes a day.{' '}
+          <button className="link" onClick={onEdit}>
+            Change the plan
+          </button>
+        </p>
+      )}
+      {!s.past && !noTime && tt && !tt.short && !!tt.revisionCut && (
+        <p className="exam__note small">
+          Only {sessions - tt.revisionCut} of the {sessions} revision sessions fit before the last {FREE_DAYS} days, so not every book gets a chapter journal,
+          revision pack and quotes session. Add reading days or more minutes a day.{' '}
           <button className="link" onClick={onEdit}>
             Change the plan
           </button>
@@ -307,9 +356,11 @@ function ExamCard({
       )}
       {!s.past && !s.next && tt && (
         <p className="exam__note small">
-          {s.daysLeft <= FREE_DAYS
-            ? 'These last days are yours: go over your revision packs and the quotes you’ve learnt. Good luck.'
-            : 'Nothing left in the timetable. Replan to add more revision sessions.'}
+          {!noTime
+            ? 'Nothing left in the timetable. Replan to add more revision sessions.'
+            : tt.days.length
+              ? 'These last days are yours: go over your revision packs and the quotes you’ve learnt. Good luck.'
+              : `There are no reading days left before the exam, since the last ${FREE_DAYS} days are kept free. Go over what you’ve read, your revision packs and the quotes you’ve learnt. Good luck.`}
         </p>
       )}
 
@@ -326,7 +377,7 @@ function ExamCard({
             Edit
           </button>
         )}
-        {!s.past && !s.behind && !added.length && tt && (
+        {!s.past && !noTime && !s.behind && !added.length && tt && (
           <button className="link" disabled={busy} onClick={onReplan}>
             {busy ? 'Replanning…' : 'Replan from today'}
           </button>
@@ -335,15 +386,29 @@ function ExamCard({
         {confirm ? (
           <span className="exam__confirm">
             Remove {exam.name} and its timetable?{' '}
-            <button className="link link--danger" onClick={onRemove}>
+            <button className="link link--danger" ref={confirmBtn} onClick={onRemove}>
               Remove
             </button>{' '}
-            <button className="link" onClick={() => setConfirm(false)}>
+            <button
+              className="link"
+              onClick={() => {
+                setConfirm(false);
+                window.setTimeout(() => removeBtn.current?.focus(), 30);
+              }}
+            >
               Keep
             </button>
           </span>
         ) : (
-          <button className="link" onClick={() => setConfirm(true)} aria-label={`Remove ${exam.name}`}>
+          <button
+            className="link"
+            ref={removeBtn}
+            onClick={() => {
+              setConfirm(true);
+              window.setTimeout(() => confirmBtn.current?.focus(), 30);
+            }}
+            aria-label={`Remove ${exam.name}`}
+          >
             Remove
           </button>
         )}
@@ -396,9 +461,13 @@ function Task({
         }
         return onStudy(task.bookId);
       }
+      // Show this book's quotes in the notebook, and take the keyboard there.
+      window.dispatchEvent(new CustomEvent('matilda:notebook-book', { detail: task.bookId }));
       const nb = document.querySelector<HTMLElement>('.notebook');
       nb?.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' });
-      nb?.querySelector<HTMLInputElement>('.notebook__find')?.focus({ preventScroll: true });
+      const to = nb?.querySelector<HTMLElement>('.notebook__find') ?? nb?.querySelector<HTMLElement>('h2');
+      if (to && !to.matches('input')) to.tabIndex = -1;
+      to?.focus({ preventScroll: true });
       return;
     }
     setLoading(true);
@@ -489,8 +558,8 @@ function ExamCalendar({ exam }: { exam: Exam }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (!time) return;
-        const events = examEvents(exam, time, new URL(import.meta.env.BASE_URL, location.origin).href, today());
-        if (!events.length) return;
+        const events = examEvents(exam, time, new URL(import.meta.env.BASE_URL, location.origin).href, today(), new Date());
+        if (!events.length) return setDone(`${time} has passed today, and today is the last day of the timetable. Choose a later time.`);
         localStorage.setItem(TIME_KEY, time);
         const name = icsFileName(exam.name);
         download(new Blob([buildIcs(events)], { type: 'text/calendar;charset=utf-8' }), name);
@@ -553,6 +622,7 @@ function ExamForm({
         const minutes = Number(cap);
         if (!name.trim()) return setError('Give the exam a name.');
         if (!isDate(date) || date <= day) return setError('Choose an exam date after today.');
+        if (!Number.isInteger(minutes)) return setError('Give the minutes a day as a whole number.');
         if (!chosen.length) return setError('Choose at least one book the exam covers.');
         if (!days.length) return setError('Choose at least one day you read on.');
         if (!(minutes >= 5)) return setError('Allow at least 5 minutes a day.');
@@ -581,7 +651,7 @@ function ExamForm({
         </label>
         <label>
           Date
-          <input className="field" type="date" min={day} value={date} onChange={(e) => setDate(e.target.value)} />
+          <input className="field" type="date" min={addDays(day, 1)} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
       </div>
       <fieldset className="exam__books">
@@ -634,7 +704,7 @@ function ExamForm({
           inputMode="numeric"
           min={5}
           max={600}
-          step={5}
+          step={1}
           value={cap}
           onChange={(e) => setCap(e.target.value)}
         />{' '}

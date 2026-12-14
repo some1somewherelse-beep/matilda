@@ -1,4 +1,4 @@
-import { WEEKDAYS, type IcsEvent, type Weekday } from './ics';
+import { WEEKDAYS, timePassed, type IcsEvent, type Weekday } from './ics';
 import { titleKey } from './wantToRead';
 
 /**
@@ -39,6 +39,8 @@ export interface Timetable {
   days: ExamDay[];
   /** Reading that didn't fit before the free days, in minutes. */
   short: number;
+  /** Revision sessions of the first round (one of each kind for each book) that didn't fit. */
+  revisionCut?: number;
   /** Minutes a word takes for each book, at the speed the timetable was made with. */
   rates: Record<string, number>;
   /** The books it was made for. */
@@ -173,12 +175,14 @@ export function buildTimetable(exam: Pick<Exam, 'date' | 'days' | 'cap'>, work: 
     }
   }
 
-  // Revision: whole rounds of journal, revision pack and quotes for each book, packed into the last days.
+  // Revision: rounds of journal, revision pack and quotes for each book, packed into the last days. Each round takes
+  // the books in turn and mixes the kinds, so when time is short every book and every kind still gets a session.
   const free = D - T;
+  const round = revisionRound(books);
+  const fit = books.length ? Math.min(Math.max(0, free) * perDay, PASSES * round.length) : 0;
+  const revisionCut = Math.max(0, round.length - fit);
   if (books.length && free > 0) {
-    const fit = Math.min(free * perDay, PASSES * REVISION.length * books.length);
-    const sessions: { kind: TaskKind; w: BookWork }[] = [];
-    for (let p = 0; sessions.length < fit; p++) for (const kind of REVISION) for (const w of books) if (sessions.length < fit) sessions.push({ kind, w });
+    const sessions = Array.from({ length: fit }, (_, i) => round[i % round.length]);
     const need = Math.ceil(sessions.length / perDay);
     for (let i = 0; i < sessions.length; i++) {
       const d = D - need + Math.floor(i / perDay);
@@ -186,7 +190,32 @@ export function buildTimetable(exam: Pick<Exam, 'date' | 'days' | 'cap'>, work: 
       days[d].tasks.push({ id: `${dates[d]}:${kind[0]}${i % perDay}`, kind, bookId: w.bookId, title: w.title, minutes: session });
     }
   }
-  return { madeOn: today, days: days.filter((d) => d.tasks.length), short, rates, books: work.map((w) => w.bookId) };
+  return {
+    madeOn: today,
+    days: days.filter((d) => d.tasks.length),
+    short,
+    ...(revisionCut ? { revisionCut } : {}),
+    rates,
+    books: work.map((w) => w.bookId),
+  };
+}
+
+/**
+ * One round of revision: each kind once for each book, taking the books in turn and giving each the kind
+ * used least so far, so the first few sessions cover every book and every kind.
+ */
+export function revisionRound<W>(books: W[]): { kind: TaskKind; w: W }[] {
+  const out: { kind: TaskKind; w: W }[] = [];
+  const used = new Map<TaskKind, number>(REVISION.map((k) => [k, 0]));
+  const left = books.map(() => [...REVISION]);
+  for (let r = 0; r < REVISION.length; r++)
+    books.forEach((w, b) => {
+      const kind = left[b].reduce((best, k) => (used.get(k)! < used.get(best)! ? k : best));
+      left[b] = left[b].filter((k) => k !== kind);
+      used.set(kind, used.get(kind)! + 1);
+      out.push({ kind, w });
+    });
+  return out;
 }
 
 /* ---- Following it ---- */
@@ -421,10 +450,14 @@ const dayLabel = (tasks: ExamTask[], minutes: number) =>
       ? `${minutes} min of reading and revision`
       : `${minutes} min of revision`;
 
-/** One calendar event for each day of the timetable still to come, at `time` (HH:MM). */
-export function examEvents(exam: Exam, time: string, url: string, today: string): IcsEvent[] {
+/**
+ * One calendar event for each day of the timetable still to come, at `time` (HH:MM). Given the time now, today
+ * only counts if that time is still to come (as with a book's reminders).
+ */
+export function examEvents(exam: Exam, time: string, url: string, today: string, now?: Date): IcsEvent[] {
+  const skipToday = !!now && timePassed(time, now);
   return (exam.timetable?.days ?? [])
-    .filter((d) => d.date >= today)
+    .filter((d) => d.date > today || (d.date === today && !skipToday))
     .map((d) => {
       const minutes = d.tasks.reduce((n, t) => n + t.minutes, 0);
       return {

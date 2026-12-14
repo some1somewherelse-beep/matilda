@@ -8,10 +8,13 @@ import {
   chaptersToBuild,
   editEvent,
   eventsWanted,
+  isApparatus,
+  mergeTimelines,
   mergeTimeline,
   parseTimelineReply,
   placeEvents,
   removeEvent,
+  sameTimeline,
   setChapterEvents,
   tidyTimeline,
   timelineMarkdown,
@@ -164,7 +167,108 @@ describe('timeline: editing', () => {
   });
 });
 
+describe('timeline: undo and merging copies', () => {
+  it('puts back only the removed event, keeping what was added and edited since', () => {
+    let tl = addEvent(NO_TIMELINE, ev({ id: 'a', at: 10, text: 'First' }), 1);
+    tl = addEvent(tl, ev({ id: 'b', at: 20, text: 'Middle' }), 2);
+    const gone = tl.events.find((e) => e.id === 'b')!;
+    tl = removeEvent(tl, 'b', 3);
+    expect(tl.removed).toEqual({ b: 3 });
+    tl = addEvent(tl, ev({ id: 'c', at: 30, text: 'Added after' }), 4);
+    tl = editEvent(tl, 'a', 'First, edited after', 5);
+    tl = addEvent(tl, gone, 6);
+    expect(tl.events.map((e) => [e.id, e.text])).toEqual([
+      ['a', 'First, edited after'],
+      ['b', 'Middle'],
+      ['c', 'Added after'],
+    ]);
+    expect(tl.removed).toBeUndefined();
+    // Adding an event that's already there doesn't make two.
+    expect(addEvent(tl, gone, 7).events.filter((e) => e.id === 'b')).toHaveLength(1);
+  });
+  it('keeps events added on both devices, the newer edit of each, and removals', () => {
+    const base = addEvent(addEvent(NO_TIMELINE, ev({ id: 'a', at: 10, text: 'On A' }), 1), ev({ id: 'gone', at: 15, text: 'Removed later' }), 1);
+    let a = addEvent(base, ev({ id: 'a2', at: 40, text: 'Second on A' }), 5);
+    a = editEvent(a, 'a', 'On A, edited on A', 6);
+    let b = addEvent(base, ev({ id: 'b1', at: 20, text: 'On B' }), 3);
+    b = removeEvent(b, 'gone', 4);
+    const m = mergeTimelines(b, a);
+    expect(m.events.map((e) => [e.id, e.text])).toEqual([
+      ['a', 'On A, edited on A'],
+      ['b1', 'On B'],
+      ['a2', 'Second on A'],
+    ]);
+    expect(m.removed).toEqual({ gone: 4 });
+    expect(m.updatedAt).toBe(6);
+    expect(sameTimeline(m, mergeTimelines(a, b))).toBe(true);
+    // An older copy merged in again doesn't bring the removed event back.
+    expect(mergeTimelines(m, base).events.map((e) => e.id)).toEqual(['a', 'b1', 'a2']);
+  });
+  it('lets an event put back (undo) win over the removal from another copy', () => {
+    const a = addEvent(NO_TIMELINE, ev({ id: 'x', at: 5 }), 1);
+    const removed = removeEvent(a, 'x', 2);
+    const back = addEvent(removed, a.events[0], 3);
+    expect(mergeTimelines(removed, back).events.map((e) => e.id)).toEqual(['x']);
+    expect(mergeTimelines(back, removed).events.map((e) => e.id)).toEqual(['x']);
+  });
+  it('keeps one AI event per place when both copies built the same chapter, an edited one first', () => {
+    const a = setChapterEvents(NO_TIMELINE, 1, [ev({ id: 'a1', at: 3, source: 'ai' }), ev({ id: 'a2', at: 6, source: 'ai' })], 1);
+    let b = setChapterEvents(NO_TIMELINE, 1, [ev({ id: 'b1', at: 3, source: 'ai' }), ev({ id: 'b2', at: 8, source: 'ai' })], 2);
+    b = editEvent(b, 'b1', 'Edited on B', 3);
+    const m = mergeTimelines(a, setChapterEvents(b, 2, [], 4));
+    expect(m.events.map((e) => e.id)).toEqual(['b1', 'a2', 'b2']);
+    expect(m.built).toEqual([1, 2]);
+  });
+  it('records a rebuilt chapter’s old AI events as removed, so an older copy doesn’t bring them back', () => {
+    const old = setChapterEvents(NO_TIMELINE, 1, [ev({ id: 'o1', at: 3, source: 'ai' })], 1);
+    const rebuilt = setChapterEvents(old, 1, [ev({ id: 'n1', at: 4, source: 'ai' })], 2);
+    expect(rebuilt.removed).toEqual({ o1: 2 });
+    expect(mergeTimelines(rebuilt, old).events.map((e) => e.id)).toEqual(['n1']);
+  });
+  it('treats events saved before they had their own time as older than any removal', () => {
+    const stored = tidyTimeline({ updatedAt: 1, built: [], events: [ev({ id: 'x', at: 1 }), ev({ id: 'y', at: 2 })] });
+    const m = mergeTimelines(stored, { updatedAt: 2, built: [], events: [ev({ id: 'x', at: 1 })], removed: { y: 2 } });
+    expect(m.events.map((e) => e.id)).toEqual(['x']);
+  });
+});
+
 describe('timeline: chapters and parts for the AI', () => {
+  it('skips an editor’s matter: introduction, notes, glossary and the like', () => {
+    for (const t of [
+      'Introduction',
+      'INTRODUCTION',
+      'Translator’s Note',
+      'A Note on the Translation',
+      'Notes',
+      'Explanatory Notes',
+      'Glossary',
+      'Acknowledgments',
+      'Acknowledgements',
+      'Appendix B',
+      'Further Reading',
+      'Maps',
+      'Introduction: Homer and his world',
+      'Index',
+    ])
+      expect(isApparatus(t), t).toBe(true);
+    for (const t of [
+      'Notes from Underground',
+      'Book 1: The Boy and the Goddess',
+      'Chapter 1',
+      'Prologue',
+      'Epilogue',
+      'Preface',
+      'The Introduction of Mr Collins',
+      'Glossary of a Life',
+    ])
+      expect(isApparatus(t), t).toBe(false);
+    const book: Chapter[] = [
+      { title: 'Introduction', paras: [{ text: 'word '.repeat(200) }] },
+      { title: 'Book 1', paras: [{ text: 'word '.repeat(200) }] },
+      { title: 'Notes', paras: [{ text: 'word '.repeat(200) }] },
+    ];
+    expect(chaptersToBuild(book, tokenize(book), 2, [])).toEqual([1]);
+  });
   it('builds real chapters up to the place, skipping short and built ones', () => {
     const long: Chapter[] = [chapters[0], ...[1, 2, 3].map((i) => ({ title: `Book ${i}`, paras: [{ text: 'word '.repeat(200) }] }))];
     const t = tokenize(long);

@@ -30,6 +30,15 @@ describe('chapterPreview names', () => {
     expect(names[0]).toEqual({ name: 'Harriet', count: 3, isNew: true });
   });
 
+  it('lists no names before an introduction or notes, only before the work itself', () => {
+    const intro = book([
+      { title: 'Introduction', paras: [{ text: 'The text follows the First Folio, as the Arden editors do. The First Folio and Arden agree.' }] },
+    ]);
+    expect(chapterPreview(intro, 0).names.length).toBeGreaterThan(0);
+    expect(chapterPreview(intro, 0, 'Introduction').names).toEqual([]);
+    expect(chapterPreview(tk, 1, 'Two').names.map((n) => n.name)).toEqual(['Harriet', 'Knightley']);
+  });
+
   it('marks names seen in earlier chapters as not new', () => {
     const { names } = chapterPreview(tk, 0);
     expect(names).toEqual([{ name: 'Emma', count: 2, isNew: true }]);

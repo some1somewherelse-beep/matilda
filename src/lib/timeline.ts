@@ -1,7 +1,9 @@
 import type { Chapter } from './types';
 import type { Tokenized } from './rsvp';
 import { matchQuote } from './locate';
-import { firstRealChapter } from './study';
+import { firstRealChapter, isApparatus } from './study';
+
+export { isApparatus };
 
 /**
  * A timeline of key events, chapter by chapter, kept per book under `timeline:<bookId>`.
@@ -24,6 +26,8 @@ export interface TimelineEvent {
   quote?: string;
   /** An AI event the reader has edited: kept if that chapter is built again. */
   edited?: boolean;
+  /** Last added or edited, so two copies can be merged event by event. */
+  updatedAt?: number;
 }
 
 export interface Timeline {
@@ -31,6 +35,8 @@ export interface Timeline {
   events: TimelineEvent[];
   /** Chapters the AI has been through. */
   built: number[];
+  /** Events removed, and when, so a removal travels between devices and backups. */
+  removed?: Record<string, number>;
 }
 
 export const NO_TIMELINE: Timeline = { updatedAt: 0, events: [], built: [] };
@@ -43,7 +49,14 @@ export function tidyTimeline(v: unknown): Timeline {
     (e): e is TimelineEvent => !!e && typeof e.id === 'string' && typeof e.at === 'number' && typeof e.text === 'string' && typeof e.chapter === 'number',
   );
   const built = (Array.isArray(t.built) ? t.built : []).filter((c): c is number => Number.isInteger(c));
-  return { updatedAt: typeof t.updatedAt === 'number' ? t.updatedAt : 0, events: sortEvents(events), built: [...new Set(built)].sort((a, b) => a - b) };
+  const removed =
+    t.removed && typeof t.removed === 'object' ? Object.fromEntries(Object.entries(t.removed).filter(([, v]) => typeof v === 'number')) : undefined;
+  return {
+    updatedAt: typeof t.updatedAt === 'number' ? t.updatedAt : 0,
+    events: sortEvents(events),
+    built: [...new Set(built)].sort((a, b) => a - b),
+    ...(removed && Object.keys(removed).length ? { removed } : {}),
+  };
 }
 
 const RANK: Record<TimelineItem['kind'], number> = { mine: 0, ai: 1, bookmark: 2, journal: 3 };
@@ -57,18 +70,46 @@ export function oneLine(s: string, max = 200): string {
 
 /* ---- Editing ---- */
 
+const REMOVED_CAP = 500;
+
+/** Removals, newest kept when there are too many. */
+function pruneRemoved(r: Record<string, number>): Record<string, number> | undefined {
+  const all = Object.entries(r);
+  if (!all.length) return undefined;
+  return all.length <= REMOVED_CAP ? r : Object.fromEntries(all.sort((a, b) => b[1] - a[1]).slice(0, REMOVED_CAP));
+}
+
+/** The timeline with `removed` set, or left out when there's nothing in it. */
+function withRemoved(tl: Omit<Timeline, 'removed'>, removed: Record<string, number> | undefined): Timeline {
+  const r = removed && pruneRemoved(removed);
+  return r ? { ...tl, removed: r } : tl;
+}
+
+/** Add an event (or put a removed one back): any earlier copy with the same id is replaced. */
 export function addEvent(tl: Timeline, e: TimelineEvent, now = Date.now()): Timeline {
-  return { ...tl, updatedAt: now, events: sortEvents([...tl.events, { ...e, text: oneLine(e.text) }]) };
+  const removed = { ...tl.removed };
+  delete removed[e.id];
+  const { removed: _r, ...rest } = tl;
+  void _r;
+  return withRemoved(
+    { ...rest, updatedAt: now, events: sortEvents([...tl.events.filter((x) => x.id !== e.id), { ...e, text: oneLine(e.text), updatedAt: now }]) },
+    removed,
+  );
 }
 
 export function editEvent(tl: Timeline, id: string, text: string, now = Date.now()): Timeline {
   const t = oneLine(text);
   if (!t) return removeEvent(tl, id, now);
-  return { ...tl, updatedAt: now, events: tl.events.map((e) => (e.id === id ? { ...e, text: t, ...(e.source === 'ai' ? { edited: true } : {}) } : e)) };
+  return {
+    ...tl,
+    updatedAt: now,
+    events: tl.events.map((e) => (e.id === id ? { ...e, text: t, updatedAt: now, ...(e.source === 'ai' ? { edited: true } : {}) } : e)),
+  };
 }
 
 export function removeEvent(tl: Timeline, id: string, now = Date.now()): Timeline {
-  return { ...tl, updatedAt: now, events: tl.events.filter((e) => e.id !== id) };
+  if (!tl.events.some((e) => e.id === id)) return tl;
+  return withRemoved({ ...tl, updatedAt: now, events: tl.events.filter((e) => e.id !== id) }, { ...tl.removed, [id]: now });
 }
 
 /**
@@ -77,13 +118,72 @@ export function removeEvent(tl: Timeline, id: string, now = Date.now()): Timelin
  */
 export function setChapterEvents(tl: Timeline, chapter: number, events: TimelineEvent[], now = Date.now()): Timeline {
   const kept = tl.events.filter((e) => e.chapter !== chapter || e.source !== 'ai' || e.edited);
-  const fresh = events.filter((e) => !kept.some((k) => k.source === 'ai' && k.at === e.at));
-  return {
-    updatedAt: now,
-    events: sortEvents([...kept, ...fresh]),
-    built: [...new Set([...tl.built, chapter])].sort((a, b) => a - b),
-  };
+  const fresh = events.filter((e) => !kept.some((k) => k.source === 'ai' && k.at === e.at)).map((e) => ({ ...e, updatedAt: now }));
+  // The AI events replaced are recorded as removed, so an older copy merged in later doesn't bring them back.
+  const removed = { ...tl.removed };
+  for (const e of tl.events) if (!kept.includes(e)) removed[e.id] = now;
+  return withRemoved(
+    {
+      updatedAt: now,
+      events: sortEvents([...kept, ...fresh]),
+      built: [...new Set([...tl.built, chapter])].sort((a, b) => a - b),
+    },
+    removed,
+  );
 }
+
+/* ---- Sync and backups ---- */
+
+/**
+ * Bring two copies of a book's timeline together, event by event: every event from both, the newer copy of
+ * each (by its own time) winning, removals honoured, and the chapters built on either side counted as built.
+ * When both sides built the same chapter, its AI events at the same place are kept once (an edited one first).
+ */
+export function mergeTimelines(mine: Timeline, theirs: Timeline): Timeline {
+  const a = tidyTimeline(mine);
+  const b = tidyTimeline(theirs);
+  const removed: Record<string, number> = { ...a.removed };
+  for (const [id, t] of Object.entries(b.removed ?? {})) if (t > (removed[id] ?? -1)) removed[id] = t;
+  const byId = new Map<string, TimelineEvent>();
+  for (const e of [...a.events, ...b.events]) {
+    const had = byId.get(e.id);
+    if (!had || (e.updatedAt ?? 0) > (had.updatedAt ?? 0)) byId.set(e.id, e);
+  }
+  const live = [...byId.values()].filter((e) => (removed[e.id] ?? -1) < (e.updatedAt ?? 0));
+  // The same chapter built on two devices: one AI event per place.
+  const ai = new Map<string, TimelineEvent>();
+  const out: TimelineEvent[] = [];
+  for (const e of live) {
+    if (e.source !== 'ai') {
+      out.push(e);
+      continue;
+    }
+    const k = `${e.chapter}:${e.at}`;
+    const had = ai.get(k);
+    const better =
+      !had ||
+      Number(!!e.edited) - Number(!!had.edited) > 0 ||
+      (!!e.edited === !!had.edited && ((e.updatedAt ?? 0) > (had.updatedAt ?? 0) || ((e.updatedAt ?? 0) === (had.updatedAt ?? 0) && e.id < had.id)));
+    if (better) ai.set(k, e);
+  }
+  out.push(...ai.values());
+  return withRemoved(
+    {
+      updatedAt: Math.max(a.updatedAt, b.updatedAt),
+      events: out.sort((x, y) => x.at - y.at || RANK[x.source] - RANK[y.source] || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)),
+      built: [...new Set([...a.built, ...b.built])].sort((x, y) => x - y),
+    },
+    removed,
+  );
+}
+
+/** Whether two copies hold the same events, chapters built and removals (ignoring the timeline's own time). */
+export const sameTimeline = (a: Timeline, b: Timeline) => {
+  const x = tidyTimeline(a);
+  const y = tidyTimeline(b);
+  const key = (t: Timeline) => JSON.stringify([[...t.events].sort((p, q) => (p.id < q.id ? -1 : 1)), t.built, Object.entries(t.removed ?? {}).sort()]);
+  return key(x) === key(y);
+};
 
 /* ---- Merging the layers ---- */
 
@@ -224,7 +324,7 @@ export function placeEvents(
 
 /**
  * Chapters for the AI to go through: from the first real chapter (not the contents or title page)
- * up to `upTo`, skipping near-empty ones and any already built.
+ * up to `upTo`, skipping near-empty ones, any already built, and an editor's matter (introduction, notes, glossary).
  */
 export function chaptersToBuild(
   chapters: Chapter[],
@@ -236,7 +336,7 @@ export function chaptersToBuild(
   const done = new Set(built);
   for (let c = firstRealChapter(chapters); c <= Math.min(upTo, chapters.length - 1); c++) {
     const words = (tk.chapterStart[c + 1] ?? tk.tokens.length) - tk.chapterStart[c];
-    if (words >= 150 && !done.has(c)) out.push(c);
+    if (words >= 150 && !done.has(c) && !isApparatus(chapters[c].title)) out.push(c);
   }
   return out;
 }

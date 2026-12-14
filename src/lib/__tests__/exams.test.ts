@@ -15,6 +15,7 @@ import {
   planDays,
   putExam,
   removeExam,
+  revisionRound,
   sortExams,
   taskDone,
   tickTask,
@@ -130,6 +131,30 @@ describe('making the timetable', () => {
     expect(t.days.flatMap((d) => d.tasks)).toHaveLength(9);
   });
 
+  it('mixes the kinds of revision across books, so a short spell still has quotes and a pack for each book (QA7 7)', () => {
+    expect(revisionRound(['a']).map((x) => x.kind)).toEqual(['journal', 'pack', 'quotes']);
+    const two = revisionRound(['odyssey', 'village']).map((x) => `${x.kind}:${x.w}`);
+    expect(two.slice(0, 3)).toEqual(['journal:odyssey', 'pack:village', 'quotes:odyssey']);
+    expect(new Set(two).size).toBe(6);
+    const three = revisionRound(['a', 'b', 'c']);
+    for (const b of ['a', 'b', 'c'])
+      expect(
+        three
+          .filter((x) => x.w === b)
+          .map((x) => x.kind)
+          .sort(),
+      ).toEqual(['journal', 'pack', 'quotes']);
+    // 20 days, weekdays, 45 min: 11 reading days and 3 sessions of revision for two books.
+    const e = exam({ date: '2027-01-03', days: ['MO', 'TU', 'WE', 'TH', 'FR'], cap: 45 });
+    const t = buildTimetable(e, [work('odyssey', 480), work('village', 5)], TODAY);
+    const revision = t.days.flatMap((d) => d.tasks.filter((x) => x.kind !== 'read'));
+    expect(new Set(revision.map((x) => x.kind))).toEqual(new Set(['journal', 'pack', 'quotes']));
+    expect(new Set(revision.map((x) => x.bookId))).toEqual(new Set(['odyssey', 'village']));
+    // The card can say what didn't fit.
+    expect(t.revisionCut).toBe(6 - revision.length);
+    expect(buildTimetable(exam(), [work('emma', 300)], TODAY).revisionCut).toBeUndefined();
+  });
+
   it('makes an empty timetable for an exam that has passed', () => {
     const e = exam({ date: '2026-12-01' });
     const t = buildTimetable(e, [work('emma', 300)], TODAY);
@@ -203,6 +228,16 @@ describe('following the timetable', () => {
     const linked = linkAddedBooks(e2, [{ id: 'b9', title: 'Odyssey' }]);
     expect(linked.books).toEqual([{ bookId: 'b9', title: 'Odyssey', author: 'Homer' }]);
     expect(linkAddedBooks(e2, [{ id: 'b9', title: 'Emma' }])).toBe(e2);
+  });
+
+  it('starts the calendar tomorrow once today’s time has passed (QA7 6)', () => {
+    const t = buildTimetable(exam({ date: '2026-12-24' }), [work('emma', 60)], TODAY);
+    const ex = exam({ date: '2026-12-24', timetable: t });
+    expect(t.days[0].date).toBe(TODAY);
+    const evening = new Date(2026, 11, 14, 21, 27);
+    expect(examEvents(ex, '07:30', 'u', TODAY, evening)[0].date).toBe('2026-12-15');
+    expect(examEvents(ex, '22:00', 'u', TODAY, evening)[0].date).toBe(TODAY);
+    expect(examEvents(ex, '07:30', 'u', TODAY)[0].date).toBe(TODAY);
   });
 
   it('makes a calendar event for each day still to come', () => {

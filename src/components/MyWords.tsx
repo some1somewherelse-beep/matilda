@@ -17,6 +17,7 @@ import {
   removeWord,
   restoreWord,
   reviewWord,
+  showWord,
   wordsCsv,
   wordsText,
   type WordEntry,
@@ -193,18 +194,39 @@ export function MyWords({
   const groups = useMemo(() => groupWords(shown.slice(0, limit), by, titleOf, dayLabel, current), [shown, limit, by, titleOf, current]);
   const due = dueWords(list).length;
 
+  /** Put focus on a control once the list has redrawn (it reloads from storage), so the keyboard isn't sent back to the page. */
+  const focusSoon = (selector: string) => {
+    let tries = 0;
+    const go = () => {
+      const el = card.current?.querySelector<HTMLElement>(selector);
+      if (el) return el.focus();
+      if (++tries < 10) window.setTimeout(go, 50);
+      else card.current?.querySelector<HTMLElement>('input[type=search], .words__close')?.focus();
+    };
+    window.setTimeout(go, 30);
+  };
   const remove = (e: WordEntry) => {
     setGone(e);
-    setSaid(`Removed “${e.word}”.`);
+    setSaid(`Removed “${showWord(e.word)}”.`);
     void updateWords((l) => removeWord(l, e.id));
+    focusSoon('.words__undo button');
   };
   const undo = () => {
     if (!gone) return;
     const e = gone;
     setGone(null);
-    setSaid(`Put “${e.word}” back.`);
+    setSaid(`Put “${showWord(e.word)}” back.`);
     void updateWords((l) => restoreWord(l, e));
+    focusSoon(`[data-word-remove="${e.id}"]`);
   };
+  const undoLine = gone && (
+    <p className="small words__undo">
+      Removed “{showWord(gone.word)}”.{' '}
+      <button className="link" onClick={undo}>
+        Undo
+      </button>
+    </p>
+  );
   const fileName = (ext: string) => `My words ${new Date().toISOString().slice(0, 10)}.${ext}`;
 
   return (
@@ -226,7 +248,10 @@ export function MyWords({
         {reviewing ? (
           <Review list={list} titleOf={titleOf} onDone={() => setReviewing(false)} />
         ) : !list.items.length ? (
-          <p className="muted">No words yet. Look a word up while you read (select it, or press D) and it’s kept here with the sentence it was in.</p>
+          <>
+            {undoLine}
+            <p className="muted">No words yet. Look a word up while you read (select it, or press D) and it’s kept here with the sentence it was in.</p>
+          </>
         ) : (
           <>
             <div className="words__bar">
@@ -261,14 +286,7 @@ export function MyWords({
             <p className="sr-only" role="status" aria-live="polite">
               {said}
             </p>
-            {gone && (
-              <p className="small words__undo">
-                Removed “{gone.word}”.{' '}
-                <button className="link" onClick={undo}>
-                  Undo
-                </button>
-              </p>
-            )}
+            {undoLine}
             {!shown.length && <p className="muted">No words match “{q.trim()}”.</p>}
             <div className="words__list">
               {groups.map((g) => (
@@ -281,7 +299,7 @@ export function MyWords({
                     {g.items.map((e) => (
                       <li key={e.id} className="word">
                         <p className="word__head">
-                          <strong className="word__w">{e.word}</strong>
+                          <strong className="word__w">{showWord(e.word)}</strong>
                           {e.pos && <em className="word__pos"> {e.pos}</em>}
                           {e.definition ? <span className="word__def"> {e.definition}</span> : <span className="muted small"> No definition saved.</span>}
                         </p>
@@ -294,11 +312,11 @@ export function MyWords({
                             {e.sentences.length > 1 ? ` · looked up ${e.sentences.length} times` : ''}
                           </span>
                           {canOpen(e) && (
-                            <button className="link" onClick={() => onOpen(e.bookId!, e.at!)} aria-label={`Open “${e.word}” in the book`}>
+                            <button className="link" onClick={() => onOpen(e.bookId!, e.at!)} aria-label={`Open “${showWord(e.word)}” in the book`}>
                               Open in the book
                             </button>
                           )}
-                          <button className="link" onClick={() => remove(e)} aria-label={`Remove “${e.word}”`}>
+                          <button className="link" onClick={() => remove(e)} aria-label={`Remove “${showWord(e.word)}”`} data-word-remove={e.id}>
                             Remove
                           </button>
                         </p>
@@ -313,15 +331,17 @@ export function MyWords({
                 Show {Math.min(PAGE, shown.length - limit)} more
               </button>
             )}
-            <p className="row words__export small">
-              <button className="link" onClick={() => download(new Blob([wordsCsv(shown, titleOf)], { type: 'text/csv' }), fileName('csv'))}>
-                Download for Anki (CSV)
-              </button>
-              <button className="link" onClick={() => download(new Blob([wordsText(shown, titleOf)], { type: 'text/plain' }), fileName('txt'))}>
-                Download as text
-              </button>
-              {q.trim() && <span className="muted">The {plural(shown.length, 'word')} shown.</span>}
-            </p>
+            {shown.length > 0 && (
+              <p className="row words__export small">
+                <button className="link" onClick={() => download(new Blob([wordsCsv(shown, titleOf)], { type: 'text/csv' }), fileName('csv'))}>
+                  Download for Anki (CSV)
+                </button>
+                <button className="link" onClick={() => download(new Blob([wordsText(shown, titleOf)], { type: 'text/plain' }), fileName('txt'))}>
+                  Download as text
+                </button>
+                {q.trim() && <span className="muted">The {plural(shown.length, 'word')} shown.</span>}
+              </p>
+            )}
           </>
         )}
       </div>
@@ -374,7 +394,7 @@ function Review({ list, titleOf, onDone }: { list: WordList; titleOf: (e: WordEn
       </p>
       <div className={`review__card ${shown ? 'is-shown' : ''}`}>
         <p className="review__word" lang="en">
-          {card.word}
+          {showWord(card.word)}
         </p>
         {shown ? (
           <div className="review__back" aria-live="polite">

@@ -687,6 +687,12 @@ function Notebook({
   const [tag, setTag] = useState('');
   const [flash, setFlash] = useState('');
   const [style, setStyle] = useState<CiteStyle>(() => (localStorage.getItem('matilda:citeStyle') as CiteStyle) || 'full');
+  // An exam's quotes session: show that book's quotes.
+  useEffect(() => {
+    const on = (e: Event) => (setBook((e as CustomEvent<string>).detail), setFind(''), setTag(''));
+    window.addEventListener('matilda:notebook-book', on);
+    return () => window.removeEventListener('matilda:notebook-book', on);
+  }, []);
   // "Open in notebook" from the quote of the day: clear the filters, then scroll to the quote and mark it briefly.
   useEffect(() => {
     const on = (e: Event) => {

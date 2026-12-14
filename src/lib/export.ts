@@ -7,6 +7,8 @@ import { mergeWords, type WordList } from './words';
 import { mergeShelves, type Shelves } from './shelves';
 import { mergeWants, type WantList } from './wantToRead';
 import { mergeExams, type ExamList } from './exams';
+import { mergeTimelines, sameTimeline, type Timeline } from './timeline';
+import { mergePeople, samePeople, type People } from './people';
 import { get, keys, set } from 'idb-keyval';
 
 /** "Homer, The Odyssey, Book 1: The Boy and the Goddess, p. 102" */
@@ -399,6 +401,11 @@ async function mergeExtra(key: string, theirs: unknown, theirStamp: number | und
       await set(key, theirs);
       await setStamp(key, theirStamp!);
     }
+  } else if (kind === 'timeline' || kind === 'people') {
+    // Merged entry by entry, so what was added on this device since isn't lost.
+    const merged = kind === 'timeline' ? mergeTimelines(mine as Timeline, theirs as Timeline) : mergePeople(mine as People, theirs as People);
+    const same = kind === 'timeline' ? sameTimeline(merged as Timeline, mine as Timeline) : samePeople(merged as People, mine as People);
+    if (!same) await set(key, { ...merged, updatedAt: Math.max(Date.now(), merged.updatedAt) });
   } else if (newer(theirs, mine)) await set(key, theirs);
 }
 
@@ -470,7 +477,10 @@ export async function summariesDocx(
   const { Document, Packer, Paragraph, TextRun, HeadingLevel } = await import('docx');
   const anyAi = book.chapters.some((_, i) => summaryFor(i));
   const children = [
-    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: book.title, italics: true }), new TextRun(book.author ? `, ${book.author}` : '')] }),
+    new Paragraph({
+      heading: HeadingLevel.TITLE,
+      children: [new TextRun({ text: book.title, italics: true }), new TextRun(book.author ? `, ${book.author}` : '')],
+    }),
     new Paragraph({ children: [new TextRun({ text: anyAi ? 'Chapter summaries' : 'Chapter notes', size: 28 })] }),
   ];
   book.chapters.forEach((c, i) => {
@@ -493,7 +503,9 @@ export async function summariesDocx(
   if (anyAi)
     children.push(
       new Paragraph({
-        children: [new TextRun({ text: 'Summaries written by AI from the text. Check anything you quote or rely on.', italics: true, size: 18, color: '777777' })],
+        children: [
+          new TextRun({ text: 'Summaries written by AI from the text. Check anything you quote or rely on.', italics: true, size: 18, color: '777777' }),
+        ],
       }),
     );
   const doc = new Document({ styles: { default: { document: { run: { font: 'Calisto MT', size: 24 } } } }, sections: [{ children }] });

@@ -1,5 +1,6 @@
 import type { Tokenized } from './rsvp';
 import { nameCore, sentenceAround } from './mentions';
+import { isApparatus } from './study';
 
 export interface PreviewName {
   name: string;
@@ -121,7 +122,9 @@ function lineStart(tk: Tokenized, i: number): boolean {
  * mentions in the chapter, marked new when not seen before) and the words rare in this book
  * (lower case, six letters or more, used at most twice in the whole book), each with its sentence.
  */
-export function chapterPreview(tk: Tokenized, chapter: number): ChapterPreview {
+export function chapterPreview(tk: Tokenized, chapter: number, title?: string): ChapterPreview {
+  // An introduction or notes names critics, editions and places in the play ("First Folio", "Arden"), not people to meet.
+  const noNames = !!title && isApparatus(title);
   const start = tk.chapterStart[chapter];
   if (start === undefined) return { names: [], words: [] };
   const end = tk.chapterStart[chapter + 1] ?? tk.tokens.length;
@@ -157,7 +160,7 @@ export function chapterPreview(tk: Tokenized, chapter: number): ChapterPreview {
   const names: (PreviewName & { first: number })[] = [];
   for (const c of midSentence) {
     const here = inChapter.get(c)!;
-    if (here.count < 2 || NOT_NAMES.has(c) || PRONOUN_I.test(c)) continue;
+    if (noNames || here.count < 2 || NOT_NAMES.has(c) || PRONOUN_I.test(c)) continue;
     // A word mostly written in lower case elsewhere is an ordinary word at a line start or in a title.
     const exact = book.exact.get(c) ?? 0;
     const low = (book.lower.get(c.toLowerCase()) ?? 0) - exact;

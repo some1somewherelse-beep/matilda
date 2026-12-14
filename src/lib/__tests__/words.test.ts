@@ -61,7 +61,7 @@ describe('keeping looked-up words', () => {
     const id = l.items[1].id;
     l = reviewWord(l, id, true, T + 2);
     l = reviewWord(l, id, true, T + 3);
-    expect(l.items.find((x) => x.id === id)!.box).toBe(2);
+    expect(l.items.find((x) => x.id === id)!.box).toBe(3);
     l = addLookUp(l, { word: 'wroth', bookId: 'b1' }, T + 4);
     expect(l.items[0]).toMatchObject({ id, box: 1, due: dayStart(T + 4, 1) });
   });
@@ -108,15 +108,18 @@ describe('the review schedule', () => {
       boxes.push([e.box, Math.round((e.due - dayStart(now)) / DAY)]);
       now = e.due;
     }
+    // A new word known at once goes straight to the second box, so "Knew it" and "Not yet" differ from the start.
     expect(boxes).toEqual([
-      [1, 1],
       [2, 3],
       [3, 7],
       [4, 14],
       [5, 30],
       [5, 30],
       [5, 30],
+      [5, 30],
     ]);
+    const fresh = addLookUp(NO_WORDS, { word: 'ire' }, T);
+    expect(reviewWord(fresh, fresh.items[0].id, false, T).items[0]).toMatchObject({ box: 1, due: dayStart(T, 1) });
     l = reviewWord(l, id, false, now);
     expect(l.items[0]).toMatchObject({ box: 1, due: dayStart(now, 1) });
     expect(dueWords(l, now)).toHaveLength(0);
@@ -127,9 +130,9 @@ describe('the review schedule', () => {
     let l = addLookUp(NO_WORDS, { word: 'a' }, T);
     l = addLookUp(l, { word: 'b' }, T + 1);
     l = addLookUp(l, { word: 'c' }, T + 2);
-    l = reviewWord(l, l.items[2].id, true, T + 3); // 'a' due tomorrow
+    l = reviewWord(l, l.items[2].id, true, T + 3); // 'a' due in three days
     expect(dueWords(l, T + 5).map((x) => x.word)).toEqual(['b', 'c']);
-    expect(dueWords(l, T + 2 * DAY).map((x) => x.word)).toEqual(['b', 'c', 'a']);
+    expect(dueWords(l, T + 4 * DAY).map((x) => x.word)).toEqual(['b', 'c', 'a']);
   });
 });
 
@@ -141,7 +144,7 @@ describe('merging two copies', () => {
     theirs = reviewWord(theirs, theirs.items[0].id, true, T + 4);
     const out = mergeWords(mine, theirs);
     expect(out.items.map((x) => x.word)).toEqual(['ire', 'wroth']);
-    expect(out.items[1]).toMatchObject({ sentences: ['Two.', 'One.'], box: 1 });
+    expect(out.items[1]).toMatchObject({ sentences: ['Two.', 'One.'], box: 2 });
   });
 
   it('makes one entry of a word looked up on both devices', () => {
@@ -202,6 +205,11 @@ describe('showing and exporting', () => {
       '#separator:comma\r\n#html:false\r\n#columns:Word,Definition,Sentence,Book\r\nwroth,"Angry, very ""cross"".","He was wroth, truly.",The Odyssey\r\n',
     );
     expect(wordsText(l.items)).toBe('wroth (adjective): Angry, very "cross".\n  “He was wroth, truly.”\n  The Odyssey\n');
+    // The word keeps the book's curly apostrophe when shown and exported.
+    const dont = addLookUp(NO_WORDS, { word: 'don’t', sentence: 'I don’t know.' }, T);
+    expect(dont.items[0].word).toBe("don't");
+    expect(wordsCsv(dont.items).split('\r\n')[3]).toBe('don’t,,I don’t know.,');
+    expect(wordsText(dont.items)).toMatch(/^don’t\n/);
   });
 
   it('searches and groups', () => {
