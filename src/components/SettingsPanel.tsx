@@ -8,6 +8,7 @@ import { FONTS, loadFont } from '../lib/fonts';
 import { SpeedSlider } from './SpeedSlider';
 import { AiSettings } from './AiSettings';
 import { Icon } from './Icon';
+import { QuickTagsEditor } from './QuickTagsEditor';
 
 interface Props {
   open: boolean;
@@ -156,6 +157,7 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
               ]}
               onChange={(breakMinutes) => update({ breakMinutes })}
             />
+            <QuickTagsEditor tags={s.quickTags} onChange={(quickTags) => update({ quickTags })} />
           </section>
 
           <section>

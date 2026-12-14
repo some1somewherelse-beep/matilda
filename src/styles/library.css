@@ -316,24 +316,43 @@
   color: var(--soft);
 }
 .toc__journal {
-  margin: 0.3rem 0 0;
-  font-size: 0.92rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 1rem;
+  padding: 0 0 0.6rem 2.6em;
+  font-size: var(--t-1);
+}
+.toc__journal .journal {
+  flex-basis: 100%;
 }
 .toc__journal .journal {
   margin: 0.2rem 0 0;
 }
 .toc__journal-text {
-  margin: 0 0 0.2rem;
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
   white-space: pre-wrap;
   font-style: italic;
 }
 
 /* Quick tags editor in Settings */
 .quicktags {
-  margin: 0.6rem 0 1rem;
+  border: 0;
+  padding: 0;
+  margin: 1rem 0 0.6rem;
 }
 .quicktags__head {
-  margin: 0 0 0.4rem;
+  padding: 0;
+  margin: 0 0 0.3rem;
+}
+.quicktags p {
+  margin: 0 0 0.5rem;
+}
+.quicktags .link {
+  margin-top: 0.5rem;
 }
 .quicktags__grid {
   display: grid;

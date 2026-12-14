@@ -11,7 +11,8 @@ import { firstRealChapter } from '../lib/study';
 import { download, summariesDocx, summariesMarkdown } from '../lib/export';
 
 const fileBase = (t: string) => t.replace(/[^\w ]+/g, '').trim() || 'Book';
-import { getQuizScores, type Bookmark, type QuizScores } from '../lib/storage';
+import { getJournal, getQuizScores, type Bookmark, type QuizScores } from '../lib/storage';
+import { ChapterJournal } from './ChapterJournal';
 
 interface Props {
   open: boolean;
@@ -45,6 +46,14 @@ export function ChapterDrawer(p: Props) {
     window.addEventListener('matilda:quiz-scored', load);
     return () => window.removeEventListener('matilda:quiz-scored', load);
   }, [p.book.id]);
+  // The reader's own thoughts on each chapter, reloaded whenever the drawer opens.
+  const [journal, setJournal] = useState<Record<number, string>>({});
+  const [writing, setWriting] = useState<number | null>(null);
+  useEffect(() => {
+    if (p.open) void getJournal(p.book.id).then((j) => setJournal(j.entries));
+    else setWriting(null);
+  }, [p.open, p.book.id]);
+  const journalFor = (c: number) => journal[c];
   const [tab, setTab] = useState<'chapters' | 'search' | 'tracker'>('chapters');
   const [q, setQ] = useState('');
   useEffect(() => {
@@ -142,13 +151,21 @@ export function ChapterDrawer(p: Props) {
             )}
           </p>
         )}
-        {tab === 'chapters' && p.book.chapters.some((_, i) => p.summaryFor(i)) && (
+        {tab === 'chapters' && p.book.chapters.some((_, i) => p.summaryFor(i) || journal[i]) && (
           <p className="toc__recap">
-            Summaries as revision notes:{' '}
-            <button className="link" onClick={async () => download(await summariesDocx(p.book, p.summaryFor), `${fileBase(p.book.title)} summaries.docx`)}>
+            {p.book.chapters.some((_, i) => p.summaryFor(i)) ? 'Summaries' : 'Your chapter notes'} as revision notes:{' '}
+            <button
+              className="link"
+              onClick={async () => download(await summariesDocx(p.book, p.summaryFor, journalFor), `${fileBase(p.book.title)} summaries.docx`)}
+            >
               Word
             </button>{' '}
-            <button className="link" onClick={() => download(new Blob([summariesMarkdown(p.book, p.summaryFor)], { type: 'text/markdown' }), `${fileBase(p.book.title)} summaries.md`)}>
+            <button
+              className="link"
+              onClick={() =>
+                download(new Blob([summariesMarkdown(p.book, p.summaryFor, journalFor)], { type: 'text/markdown' }), `${fileBase(p.book.title)} summaries.md`)
+              }
+            >
               Markdown
             </button>
           </p>
@@ -185,6 +202,32 @@ export function ChapterDrawer(p: Props) {
                     <span className="toc__time">{formatDuration(durations[i].ms)}</span>
                   </button>
                   {summary && <p className="toc__summary">{summary}</p>}
+                  {(journal[i] || writing === i || i <= p.current) && (
+                    <div className="toc__journal">
+                      {writing === i ? (
+                        <>
+                          <ChapterJournal bookId={p.book.id} chapter={i} initial={journal[i] ?? ''} onSaved={(t) => setJournal((j) => ({ ...j, [i]: t }))} />
+                          <button className="link" onClick={() => setWriting(null)}>
+                            Done
+                          </button>
+                        </>
+                      ) : journal[i] ? (
+                        <>
+                          <p className="toc__journal-text">
+                            <span className="muted">Your thoughts: </span>
+                            {journal[i]}
+                          </p>
+                          <button className="link" onClick={() => setWriting(i)}>
+                            Edit your thoughts
+                          </button>
+                        </>
+                      ) : (
+                        <button className="link" onClick={() => setWriting(i)}>
+                          Add your thoughts
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {(hasAi(p.settings) || i === p.current) && (
                     <div className="toc__actions">
                       {busy ? (
