@@ -33,6 +33,7 @@ import { PasteDialog } from './components/PasteDialog';
 import { firstRealChapter } from './lib/study';
 import { download, makeBackup, restoreBackup } from './lib/export';
 import { useSync } from './hooks/useSync';
+import { applyUpdate } from './lib/swUpdate';
 
 // The study page is opt-in, so it loads only when opened.
 const Study = lazy(() => import('./components/Study').then((m) => ({ default: m.Study })));
@@ -278,11 +279,11 @@ export default function App() {
       abort.current = ac;
       setSummaryBusy(null);
       setSummaryError(null);
-      const { summarize } = await import('./lib/ai');
       for (const chapter of Array.isArray(which) ? which : [which]) {
         if (ac.signal.aborted) return;
         setSummaryBusy(chapter);
         try {
+          const { summarize } = await import('./lib/ai');
           const c = book.chapters[chapter];
           const text = await summarize(aiKeys(settings), book, c.title, c.paras.map((p) => p.text).join('\n\n'), ac.signal);
           await saveSummary(book.id, chapter, text);
@@ -444,10 +445,7 @@ export default function App() {
           <span>A new version of Matilda is ready.</span>
           <button
             className="btn btn--sm"
-            onClick={() => {
-              sessionStorage.setItem('matilda:updated', '1');
-              location.reload();
-            }}
+            onClick={applyUpdate}
           >
             Reload
           </button>
