@@ -3,6 +3,8 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
   {
     date: '14 December',
     items: [
+      'Practise an exam question against the clock: pick a question about your book, write, then see which quotations don’t match the text. Get feedback against AO1, AO2 and AO3 with two strengths and two next steps. Your answers are kept for each book.',
+      'Timelines and character notes from two devices, or from a backup, are now merged so nothing is lost; timeline Undo puts back just the event you removed; the revision pack stays spoiler-free; exam timetables fit every kind of revision when time is short.',
       'Character profiles: choose anyone in People and themes to see where they first appear, how often they come up chapter by chapter, who they’re with, your notes and your quotes. AI can write a profile, quoting the book for every point, only up to your place unless you say otherwise.',
       'A timeline of events for each book: add your own with E, or let AI build it chapter by chapter, with every event tied to the book’s own words. It stays spoiler-free until you ask for the whole book, and it’s in your revision pack too.',
       'Fixes: two-sentence scene headings in plays, Escape on a previewed word, play time estimates, essay plans switched straight after typing, names in the chapter preview, titles like ‘Stand by Me’ in Want to read, and Keep both versions now names the older copy.',
