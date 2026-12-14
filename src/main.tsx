@@ -18,6 +18,7 @@ import './styles/access.css';
 import './styles/essay.css';
 import './styles/figures.css';
 import './styles/notes.css';
+import './styles/shelf.css';
 import App from './App.tsx'
 import { isApplyingUpdate, watchForUpdates } from './lib/swUpdate'
 

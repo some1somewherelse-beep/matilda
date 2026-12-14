@@ -20,6 +20,9 @@ import { FindButton } from './FindAnything';
 import { CopyWorksCited, EditionFields } from './EditionDetails';
 import { tidyEdition } from '../lib/importers/edition';
 import { OnDeviceLock, OnDeviceSwitch } from './OnDevice';
+import { BookShelves, ShelfChips, useShelves } from './Shelves';
+import { CoverLinks, useCover } from './Cover';
+import { chooseShelf, chosenShelf, filterBooks, filtering, findShelf } from '../lib/shelves';
 
 const QuoteCheck = lazy(() => import('./QuoteCheck').then((m) => ({ default: m.QuoteCheck })));
 
@@ -64,6 +67,14 @@ export function Library(p: Props) {
   );
   const [show, setShow] = useState<'all' | ReadingState>(() => (localStorage.getItem('matilda:shelf-show') as 'all') || 'all');
   const [find, setFind] = useState('');
+  const [shelf, setShelf] = useState(chosenShelf);
+  const shelves = useShelves(p.books);
+  // A shelf renamed or removed on another device: back to all books.
+  const activeShelf = (shelves.loaded && findShelf(shelves.shelves, shelf)) || '';
+  useEffect(() => {
+    if (shelves.loaded && shelf && !activeShelf) setShelf('');
+  }, [shelves.loaded, shelf, activeShelf]);
+  useEffect(() => chooseShelf(activeShelf || (shelves.loaded ? '' : shelf)), [activeShelf, shelf, shelves.loaded]);
   // Ask the open book to show its finish-date form (from "Choose a new date").
   const [planFor, setPlanFor] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -83,14 +94,18 @@ export function Library(p: Props) {
     due: (a, b) => dueKey(a).localeCompare(dueKey(b)) || byOrder.recent(a, b),
   };
   const dueKey = (b: BookMeta) => (b.deadline && stateOf(b) !== 'finished' ? b.deadline : '\uffff');
-  const q = find.trim().toLowerCase();
-  const sorted = [...p.books]
-    .filter((b) => !q || `${b.title} ${b.author ?? ''}`.toLowerCase().includes(q))
-    .filter((b) => show === 'all' || stateOf(b) === show)
-    .sort(byOrder[order]);
+  const filters = { find, show, shelf: activeShelf };
+  const sorted = filterBooks(p.books, filters, shelves.shelves, stateOf).sort(byOrder[order]);
   const current = sorted.find((b) => b.id === selected) ?? sorted[0];
+  const filtered = filtering(filters);
   // Keep the tools on screen while a filter is on, so it can always be cleared.
-  const tools = p.books.length > 4 || !!q || show !== 'all';
+  const tools = p.books.length > 4 || filtered;
+  const clearFilters = () => {
+    setFind('');
+    setShow('all');
+    setShelf('');
+  };
+  const cover = useCover(current?.id, p.books);
 
   useEffect(() => {
     if (selected && !p.books.some((b) => b.id === selected)) setSelected(null);
@@ -210,8 +225,7 @@ export function Library(p: Props) {
             wpm={p.settings.wpm}
             onRead={(id) => p.onOpen(id)}
             onNewDate={(id) => {
-              setFind('');
-              setShow('all');
+              clearFilters();
               setSelected(id);
               setPlanFor(id);
               window.setTimeout(
@@ -224,6 +238,7 @@ export function Library(p: Props) {
             }}
           />
           <section className="shelf-wrap" aria-label="Your books">
+            <ShelfChips books={p.books} shelves={shelves.shelves} chosen={activeShelf} onChoose={setShelf} onSave={shelves.save} />
             <div className="shelf">
               {sorted.map((b) => {
                 const done = stateOf(b) === 'finished';
@@ -231,11 +246,18 @@ export function Library(p: Props) {
                 const height = 150 + Math.min(110, Math.log10(Math.max(1000, b.wordCount)) * 30 - 80);
                 const width = 30 + Math.min(30, b.wordCount / 6000);
                 const spine = theme.spines[b.hue % theme.spines.length];
+                // The open book stands face out when it has a cover.
+                const face = current?.id === b.id && cover;
                 return (
                   <button
                     key={b.id}
-                    className={`spine ${current?.id === b.id ? 'is-selected' : ''} ${done ? 'is-finished' : ''}`}
-                    style={{ height, width, background: spine, color: isLight(spine) ? '#1d1b16' : '#f4efe0' }}
+                    className={`spine ${current?.id === b.id ? 'is-selected' : ''} ${done ? 'is-finished' : ''} ${face ? 'spine--face' : ''}`}
+                    style={{
+                      height,
+                      width: face ? Math.round(height * 0.68) : width,
+                      background: face ? `${spine} url(${cover}) center / cover no-repeat` : spine,
+                      color: isLight(spine) ? '#1d1b16' : '#f4efe0',
+                    }}
                     onClick={() => setSelected(b.id)}
                     onDoubleClick={() => p.onOpen(b.id)}
                     aria-pressed={current?.id === b.id}
@@ -289,21 +311,17 @@ export function Library(p: Props) {
                     <option value="finished">Finished</option>
                   </select>
                 </label>
-                {(q || show !== 'all') && sorted.length === 0 && (
-                  <span className="muted">
-                    No books match.{' '}
-                    <button
-                      className="link"
-                      onClick={() => {
-                        setFind('');
-                        setShow('all');
-                      }}
-                    >
-                      Show all books
-                    </button>
-                  </span>
-                )}
               </div>
+            )}
+            {filtered && sorted.length === 0 && (
+              <p className="shelf-empty muted" role="status">
+                {activeShelf && !find.trim() && show === 'all'
+                  ? `No books on ${activeShelf} yet. Books you add now go onto it, or open one under All books and choose Add to a shelf.`
+                  : 'No books match.'}{' '}
+                <button className="link" onClick={clearFilters}>
+                  Clear filters
+                </button>
+              </p>
             )}
             <div className="shelf__actions">
               <button className="link" onClick={() => fileInput.current?.click()}>
@@ -430,6 +448,7 @@ function OpenBook({
   const wpm = (settings.bookSpeed && progress?.wpm) || settings.wpm;
   const leftMs = tk && prefix ? spanMs(prefix, idx, tk.tokens.length, wpm) : ((meta.wordCount - idx) / wpm) * 60000 * 1.18;
   const currentChapter = tk ? Math.max(0, tk.chapterStart.filter((s) => s <= idx).length - 1) : 0;
+  const cover = useCover(meta.id, meta);
 
   return (
     <section className="spread" aria-label={meta.title}>
@@ -476,8 +495,14 @@ function OpenBook({
           </form>
         ) : (
           <>
-            <h2 className="spread__title">{meta.title}</h2>
-            {meta.author && <p className="spread__author">{meta.author}</p>}
+            <div className={`spread__head ${cover ? 'has-cover' : ''}`}>
+              {cover && <img className="spread__cover" src={cover} alt="" />}
+              <div>
+                <h2 className="spread__title">{meta.title}</h2>
+                {meta.author && <p className="spread__author">{meta.author}</p>}
+                <BookShelves bookId={meta.id} />
+              </div>
+            </div>
             <dl className="facts">
               <div>
                 <dt>Read</dt>
@@ -555,6 +580,7 @@ function OpenBook({
               <button className="link" onClick={() => setEditing(true)}>
                 Edit title and details
               </button>
+              <CoverLinks bookId={meta.id} has={!!cover} />
               {confirm ? (
                 <span>
                   Remove this book and its progress?{' '}

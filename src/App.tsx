@@ -20,6 +20,7 @@ import {
   saveBook,
   saveSummary,
   setDeadline,
+  shelveNewBook,
   setEdition,
   touchBook,
   uid,
@@ -43,6 +44,7 @@ import { Toast } from './components/Toast';
 import { applyComfort, mediaNow, pickTheme, watchMedia } from './lib/comfort';
 import { keepOnDevice } from './lib/onDevice';
 import { useBackLayer } from './hooks/useBackLayer';
+import { keepFileCover } from './lib/cover';
 
 // The study page is opt-in, so it loads only when opened.
 const Study = lazy(() => import('./components/Study').then((m) => ({ default: m.Study })));
@@ -189,6 +191,9 @@ export default function App() {
       ...(onDevice ? { confidential: true } : {}),
     };
     await saveBook(book);
+    await keepFileCover(book.id, parsed.coverImages);
+    const shelf = await shelveNewBook(book.id);
+    if (shelf) setNotice(`Added to ${shelf}`);
     keepData();
     return book;
   }, []);
@@ -234,6 +239,7 @@ export default function App() {
               edition: twin.edition ?? parsed.edition,
               updatedAt: Date.now(),
             });
+            await keepFileCover(twin.id, parsed.coverImages);
             setNotice(`${twin.title} was already on your shelf, so it has been refreshed`);
             continue;
           }

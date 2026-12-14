@@ -2,6 +2,7 @@
  * Book covers: finding an EPUB's cover image, and making the small thumbnail Matilda keeps.
  * The finding is plain logic on what the EPUB's package file says; the thumbnail needs a browser.
  */
+import { getCover, saveCover } from './storage';
 
 export interface ManifestItem {
   id: string;
@@ -153,4 +154,19 @@ export async function firstThumb(blobs: Blob[] | undefined): Promise<string | nu
     if (t) return t;
   }
   return null;
+}
+
+/** Tell open views that a book's cover changed. */
+export const coverChanged = (bookId: string) => window.dispatchEvent(new CustomEvent('matilda:cover', { detail: bookId }));
+
+/**
+ * Keep the cover found in a book file as the book's cover, unless the reader chose their own.
+ * Adding the same EPUB again refreshes it.
+ */
+export async function keepFileCover(bookId: string, images: Blob[] | undefined): Promise<void> {
+  if (!images?.length || (await getCover(bookId))?.own) return;
+  const data = await firstThumb(images).catch(() => null);
+  if (!data) return;
+  await saveCover(bookId, data);
+  coverChanged(bookId);
 }
