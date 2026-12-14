@@ -3,7 +3,7 @@ import { useAiWork } from '../hooks/useAiWork';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { aiKeys, hasAi } from '../lib/settings';
 import type { BookMeta, Quote, Settings, StoredBook } from '../lib/types';
-import type { Allusion, CloseReading, ContextCard, Gloss, SeminarBrief } from '../lib/ai';
+import type { Allusion, CloseReading, ContextCard, Gloss, LensReading, SeminarBrief } from '../lib/ai';
 import { useAi } from '../hooks/useAi';
 import { addQuote, loadBook, uid, updateQuote } from '../lib/storage';
 import { chapterText, tokenize } from '../lib/rsvp';
@@ -27,6 +27,7 @@ import {
 import { citation, download, quotesDocx, quotesMarkdown } from '../lib/export';
 import { Icon } from './Icon';
 import { Memorise } from './Memorise';
+import { LensPicker, LensView } from './Lens';
 
 type Tool = 'close' | 'glossary' | 'allusions' | 'metre' | 'seminar' | 'context' | 'compare' | 'quotes' | 'cards' | 'learn';
 
@@ -83,6 +84,13 @@ export function Study(p: Props) {
     (await import('../lib/ai')).scanMetre(keys, ref, chapterTitle, passageLines(chapters, passage), signal),
   );
 
+  // The close reading tool can read through a critical lens instead.
+  const [lens, setLens] = useState(() => localStorage.getItem('matilda:study-lens') ?? '');
+  useEffect(() => localStorage.setItem('matilda:study-lens', lens), [lens]);
+  const lensAi = useAi<LensReading>('lens', book.id, `${scope}:${lens.toLowerCase()}`, async (signal) =>
+    (await import('../lib/ai')).lensReading(keys, ref, chapterTitle, text, lens, signal),
+  );
+
   // Highlights in the passage for the tool in view.
   const [activeTerm, setActiveTerm] = useState<string | null>(null);
   useEffect(() => setActiveTerm(null), [scope, tool]);
@@ -91,9 +99,11 @@ export function Study(p: Props) {
       ? (gloss.data ?? []).map((g) => ({ text: g.term, kind: 'gloss', note: g.meaning }))
       : tool === 'allusions'
         ? (allu.data ?? []).map((a) => ({ text: a.quote, kind: 'allusion', note: `${a.source}. ${a.explanation}` }))
-        : tool === 'close'
-          ? (close.data?.notes ?? []).map((n) => ({ text: n.quote, kind: 'device', note: `${n.device}. ${n.comment}` }))
-          : [];
+        : tool === 'close' && lens
+          ? (lensAi.data?.observations ?? []).map((n) => ({ text: n.quote, kind: 'device', note: n.comment }))
+          : tool === 'close'
+            ? (close.data?.notes ?? []).map((n) => ({ text: n.quote, kind: 'device', note: `${n.device}. ${n.comment}` }))
+            : [];
 
   // Save a selection from the passage as a quote.
   const passageRef = useRef<HTMLDivElement>(null);
@@ -233,36 +243,62 @@ export function Study(p: Props) {
 
         <section className="study__notes" aria-label="Notes">
           {tool === 'close' && (
-            <AiBlock
-              ai={close}
-              settings={settings}
-              onOpenSettings={p.onOpenSettings}
-              intro="Notes on imagery, sound, syntax, rhetorical devices and rhythm in this passage."
-              action="Read this passage closely"
-            >
-              {close.data && (
-                <>
-                  <p className="study__lede">{close.data.overview}</p>
-                  <dl className="notes">
-                    {close.data.notes.map((n, i) => (
-                      <div
-                        key={i}
-                        className={activeTerm === n.quote ? 'is-active' : ''}
-                        onMouseEnter={() => setActiveTerm(n.quote)}
-                        onMouseLeave={() => setActiveTerm(null)}
-                      >
-                        <dt>{n.device}</dt>
-                        <dd>
-                          <q>{n.quote}</q> {n.comment}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <h4>Rhythm</h4>
-                  <p>{close.data.metre}</p>
-                </>
+            <>
+              <LensPicker lens={lens} onChange={setLens} />
+              {lens ? (
+                <AiBlock
+                  ai={lensAi}
+                  settings={settings}
+                  onOpenSettings={p.onOpenSettings}
+                  intro={`This passage through a lens (${lens.toLowerCase()}): a short reading, observations tied to its exact words, a counter-reading, and the terms used.`}
+                  action="Read it through this lens"
+                >
+                  {lensAi.data && (
+                    <LensView
+                      data={lensAi.data}
+                      lens={lens}
+                      book={book}
+                      tk={tk}
+                      chapter={passage.chapter}
+                      active={activeTerm}
+                      onActive={setActiveTerm}
+                      onSaved={p.onQuotesChanged}
+                    />
+                  )}
+                </AiBlock>
+              ) : (
+                <AiBlock
+                  ai={close}
+                  settings={settings}
+                  onOpenSettings={p.onOpenSettings}
+                  intro="Notes on imagery, sound, syntax, rhetorical devices and rhythm in this passage."
+                  action="Read this passage closely"
+                >
+                  {close.data && (
+                    <>
+                      <p className="study__lede">{close.data.overview}</p>
+                      <dl className="notes">
+                        {close.data.notes.map((n, i) => (
+                          <div
+                            key={i}
+                            className={activeTerm === n.quote ? 'is-active' : ''}
+                            onMouseEnter={() => setActiveTerm(n.quote)}
+                            onMouseLeave={() => setActiveTerm(null)}
+                          >
+                            <dt>{n.device}</dt>
+                            <dd>
+                              <q>{n.quote}</q> {n.comment}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <h4>Rhythm</h4>
+                      <p>{close.data.metre}</p>
+                    </>
+                  )}
+                </AiBlock>
               )}
-            </AiBlock>
+            </>
           )}
 
           {tool === 'glossary' && (

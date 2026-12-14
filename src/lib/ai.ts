@@ -1,4 +1,3 @@
-
 export class AiError extends Error {
   name = 'AiError';
 }
@@ -100,13 +99,15 @@ async function askGemini<T>(a: Ask, attempt = 0): Promise<T> {
         return askGemini<T>(a, attempt + 1);
       }
     }
-    if (res.status === 429) throw new AiError('You’ve reached the free Gemini limit for now. Wait a minute (or until tomorrow for the daily limit), or switch model in Settings.');
+    if (res.status === 429)
+      throw new AiError('You’ve reached the free Gemini limit for now. Wait a minute (or until tomorrow for the daily limit), or switch model in Settings.');
     throw new AiError(`The Gemini API returned an error: ${msg}`);
   }
   if (data?.promptFeedback?.blockReason) throw new AiError('Gemini declined this passage. Try Claude in Settings.');
   const cand = data?.candidates?.[0];
   if (cand?.finishReason === 'MAX_TOKENS') throw new AiError('The answer was too long and got cut off. Try a shorter passage.');
-  if (cand?.finishReason && !['STOP', 'MAX_TOKENS'].includes(cand.finishReason) && !cand?.content) throw new AiError('Gemini declined this passage. Try Claude in Settings.');
+  if (cand?.finishReason && !['STOP', 'MAX_TOKENS'].includes(cand.finishReason) && !cand?.content)
+    throw new AiError('Gemini declined this passage. Try Claude in Settings.');
   const text = ((cand?.content?.parts ?? []) as { text?: string; thought?: boolean }[])
     .filter((p) => !p.thought)
     .map((p) => p.text ?? '')
@@ -217,8 +218,24 @@ export function trackChapter(k: Keys, book: BookRef, chapter: string, text: stri
     schema: {
       type: 'object',
       properties: {
-        characters: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, note: { type: 'string' } }, required: ['name', 'note'], additionalProperties: false } },
-        motifs: { type: 'array', items: { type: 'object', properties: { motif: { type: 'string' }, note: { type: 'string' } }, required: ['motif', 'note'], additionalProperties: false } },
+        characters: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { name: { type: 'string' }, note: { type: 'string' } },
+            required: ['name', 'note'],
+            additionalProperties: false,
+          },
+        },
+        motifs: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { motif: { type: 'string' }, note: { type: 'string' } },
+            required: ['motif', 'note'],
+            additionalProperties: false,
+          },
+        },
       },
       required: ['characters', 'motifs'],
       additionalProperties: false,
@@ -419,7 +436,12 @@ export async function findPassages(k: Keys, book: BookRef, theme: string, chapte
       properties: {
         passages: {
           type: 'array',
-          items: { type: 'object', properties: { chapter: { type: 'string' }, quote: { type: 'string' }, why: { type: 'string' } }, required: ['chapter', 'quote', 'why'], additionalProperties: false },
+          items: {
+            type: 'object',
+            properties: { chapter: { type: 'string' }, quote: { type: 'string' }, why: { type: 'string' } },
+            required: ['chapter', 'quote', 'why'],
+            additionalProperties: false,
+          },
         },
       },
       required: ['passages'],
@@ -438,8 +460,16 @@ export interface DocAnswer {
 }
 
 /** Answer a question from passages of the document only, citing each point by excerpt id and exact words. */
-export async function askDocument(k: Keys, book: BookRef, question: string, excerpts: { id: string; chapter: string; page?: string; text: string }[], signal?: AbortSignal) {
-  const body = excerpts.map((x) => `<excerpt id="${x.id}" chapter="${esc(x.chapter)}"${x.page ? ` page="${esc(x.page)}"` : ''}>\n${x.text}\n</excerpt>`).join('\n');
+export async function askDocument(
+  k: Keys,
+  book: BookRef,
+  question: string,
+  excerpts: { id: string; chapter: string; page?: string; text: string }[],
+  signal?: AbortSignal,
+) {
+  const body = excerpts
+    .map((x) => `<excerpt id="${x.id}" chapter="${esc(x.chapter)}"${x.page ? ` page="${esc(x.page)}"` : ''}>\n${x.text}\n</excerpt>`)
+    .join('\n');
   const r = await askClaude<DocAnswer>({
     ...k,
     signal,
@@ -450,11 +480,35 @@ export async function askDocument(k: Keys, book: BookRef, question: string, exce
       properties: {
         answer: { type: 'string' },
         found: { type: 'boolean' },
-        cites: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, quote: { type: 'string' } }, required: ['id', 'quote'], additionalProperties: false } },
+        cites: {
+          type: 'array',
+          items: { type: 'object', properties: { id: { type: 'string' }, quote: { type: 'string' } }, required: ['id', 'quote'], additionalProperties: false },
+        },
       },
       required: ['answer', 'found', 'cites'],
       additionalProperties: false,
     },
   });
   return { answer: r.answer ?? '', found: r.found !== false, cites: Array.isArray(r.cites) ? r.cites.filter((c) => c && typeof c.quote === 'string') : [] };
+}
+
+// ---- Critical lens -----------------------------------------------------
+
+export interface LensReading {
+  reading: string;
+  observations: { quote: string; comment: string }[];
+  counter: string;
+  terms: { term: string; meaning: string }[];
+}
+
+/** A passage read through one critical approach, with observations tied to its exact words. */
+export function lensReading(k: Keys, book: BookRef, chapter: string, passage: string, lens: string, signal?: AbortSignal) {
+  return askClaude<LensReading>({
+    ...k,
+    signal,
+    effort: 'high',
+    system: `You are a literature tutor showing a student how one critical approach reads a passage. ${READER} Be specific to this passage, not general about the approach, and don't overclaim: say "invites", "can be read as" where a reading is arguable.`,
+    prompt: `${framed(book, chapter, passage)}\n\nRead this passage through this critical lens: ${lens}.\n"reading" is a short reading in three or four sentences. "observations" are three or four points, each with "quote": a few exact words from the passage (copied character for character, a phrase up to one sentence) and "comment": one or two sentences on what the lens sees in those words. "counter" is a counter-reading in two or three sentences: how another approach, or a sceptical reader, would push back. "terms" are the critical terms you used, each with a one-sentence plain definition.`,
+    schema: note({ reading: str, observations: list({ quote: str, comment: str }), counter: str, terms: list({ term: str, meaning: str }) }),
+  });
 }
