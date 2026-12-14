@@ -593,7 +593,8 @@ export function Reader(p: Props) {
                       </p>
                     ) : (
                       <p className="sheet__hint">
-                        Tap any word to start from there. Select a word to look it up, or several to save as a quote.{' '}
+                        <span className="sheet__hint-long">Tap any word to start from there. Select a word to look it up, or several to save as a quote.</span>
+                        <span className="sheet__hint-short">Tap a word to start there, or select it to look it up.</span>{' '}
                         <button className="link" onClick={() => void toggleMark()}>
                           {marked ? 'Remove bookmark' : 'Bookmark this place'}
                         </button>

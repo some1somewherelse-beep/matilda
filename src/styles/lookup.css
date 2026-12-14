@@ -8,6 +8,18 @@
 .sheet__actions .sheet__hint {
   margin-top: 0.4rem;
 }
+.sheet__hint-short {
+  display: none;
+}
+/* Short phones: keep the page in view with a shorter hint. */
+@media (max-height: 700px) {
+  .sheet__hint-long {
+    display: none;
+  }
+  .sheet__hint-short {
+    display: inline;
+  }
+}
 .backchip {
   display: flex;
   justify-content: center;
