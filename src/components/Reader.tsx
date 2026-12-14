@@ -479,7 +479,7 @@ export function Reader(p: Props) {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       // The speed slider keeps its arrow keys; everything else still reaches the reader.
-      if (el.matches('input[type=range]') && /^(Arrow|Home|End|Page)/.test(e.key)) return;
+      if (el.matches('input[type=range]') && /^(Arrow|Home|End)/.test(e.key)) return;
       if (el.closest('input:not([type=range]), textarea, select, [contenteditable]')) {
         // Esc in the chapter search box closes the panel.
         if (e.key === 'Escape' && el.closest('.drawer') && !el.closest('.drawer--settings')) {

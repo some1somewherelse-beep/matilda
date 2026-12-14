@@ -3,6 +3,10 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
   {
     date: '14 December',
     items: [
+      'Set a kind weekly goal (say 4 days a week, 10 minutes a day): one busy day doesn’t break anything, and Matilda can add reminders to your calendar.',
+      'Add a book’s reading plan to your calendar: a daily reminder until your finish date.',
+      'Your year in reading: books finished, words, hours, your longest run, a line you kept and the milestones you passed.',
+      'Paste an email thread and Matilda tidies it: one section per message, oldest first, without repeated quotes, signatures and disclaimers. Saved emails (.eml) open too.',
       'Books show their covers: EPUBs bring their own, and Change cover gives any book one of your choosing.',
       'Make your own shelves, like “Victorian novel” or “Work”, and filter your library with a tap. A book can sit on several shelves.',
       'Works with a screen reader: pausing tells you where you are, ← and → read a sentence at a time, and I says where you are in the book.',

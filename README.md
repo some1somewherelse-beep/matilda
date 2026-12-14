@@ -22,6 +22,8 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 - **Key figures.** Every sum of money, percentage, date and count in a report, listed with its sentence and page.
 - **Covers and shelves.** EPUB covers on the shelf and the book page, any picture as a cover, and shelves you name yourself.
 - **Accessible.** Screen readers hear where you are and can read sentence by sentence; clickers, pedals and game controllers drive the reader.
+- **Goals and a year in reading.** A kind weekly goal with calendar reminders, reading plans in your calendar, and a year-in-reading page.
+- **Email threads.** Pasted threads and .eml files are tidied into one section per message, oldest first.
 - **Find my speed.** A one-minute reading test with three questions suggests a starting speed.
 - **Reading plan.** Set a finish date and Matilda gives you a daily target in minutes at your speed, with today's progress on the page.
 - **Listen along.** Your device's voice reads aloud while the words show, sentence by sentence.

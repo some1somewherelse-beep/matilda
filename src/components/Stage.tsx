@@ -46,10 +46,10 @@ export const Stage = memo(function Stage({ book, index, end, pivot, guides }: Pr
   return (
     <div className={`stage ${guides ? 'stage--guides' : ''}`} aria-live="off">
       {guides && <span className="stage__tick stage__tick--top" aria-hidden="true" />}
-      <div className={`stage__word ${size}`} ref={wordRef}>
-        <span className="stage__left">{left}</span>
-        <span className={pivot ? 'stage__pivot' : 'stage__mid'}>{mid}</span>
-        <span className="stage__right">{right}</span>
+      <div className={`stage__word ${size}`} ref={wordRef} role="text" aria-label={left + mid + right}>
+        <span className="stage__left" aria-hidden="true">{left}</span>
+        <span className={pivot ? 'stage__pivot' : 'stage__mid'} aria-hidden="true">{mid}</span>
+        <span className="stage__right" aria-hidden="true">{right}</span>
       </div>
       {guides && <span className="stage__tick stage__tick--bottom" aria-hidden="true" />}
     </div>

@@ -252,3 +252,11 @@
     width: 96px;
   }
 }
+
+/* Long shelf names are shortened rather than widening the chip past the screen. */
+.shelf-chip {
+  max-width: min(18em, 70vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

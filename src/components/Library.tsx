@@ -594,7 +594,7 @@ function OpenBook({
                 </span>
               ) : (
                 <button className="link" onClick={() => setConfirm(true)}>
-                  Remove from shelf
+                  Remove from library
                 </button>
               )}
             </div>
