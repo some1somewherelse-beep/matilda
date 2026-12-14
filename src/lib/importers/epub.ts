@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import type { Chapter, ParsedBook, Para } from '../types';
 import { walkHtml, type WalkOptions } from './html';
 import { chaptersFromHeadings, chaptersFromText, evenSections, pickStructure, wordCount } from './structure';
+import { epubAuthor, epubEdition } from './edition';
 
 interface TocEntry {
   title: string;
@@ -84,7 +85,8 @@ export async function parseEpub(data: ArrayBuffer, o: WalkOptions): Promise<Pars
 
   const meta = (tag: string) => opf.getElementsByTagNameNS('http://purl.org/dc/elements/1.1/', tag)[0]?.textContent?.trim();
   const title = meta('title') || 'Untitled';
-  const author = meta('creator');
+  const author = epubAuthor(opf);
+  const edition = epubEdition(opf);
 
   const manifest = new Map<string, { href: string; type: string }>();
   for (const i of Array.from(opf.getElementsByTagName('item'))) {
@@ -172,7 +174,7 @@ export async function parseEpub(data: ArrayBuffer, o: WalkOptions): Promise<Pars
     options.push(files, chaptersFromHeadings(allParas, 'Opening pages'));
   }
   const chapters = pickStructure(options);
-  return { title, author, chapters: chapters.length >= 2 || wordCount(allParas) <= 3500 ? chapters : evenSections(allParas, title) };
+  return { title, author, edition, chapters: chapters.length >= 2 || wordCount(allParas) <= 3500 ? chapters : evenSections(allParas, title) };
 }
 
 /** A chapter title from a file's first heading, else its number. */
