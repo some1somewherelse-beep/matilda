@@ -324,6 +324,7 @@ export default function App() {
       const again = recentPaste(loadPasteLog(), key, Date.now(), (id) => shelf.some((b) => b.id === id));
       if (again) {
         await openBook(again);
+        setUndo(null);
         setNotice('You pasted this earlier, so here it is again.');
         return;
       }
@@ -370,6 +371,7 @@ export default function App() {
     if (!text && html) text = new DOMParser().parseFromString(html, 'text/html').body?.textContent ?? '';
     if (text.trim()) return void addPasted(text, html, '', true);
     setPasting(true);
+    setUndo(null);
     setNotice('Matilda couldn’t read any text on the clipboard. Paste it into the box instead.');
   }, [addPasted]);
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !!navigator.clipboard;
