@@ -252,3 +252,29 @@
     mask-image: linear-gradient(to bottom, transparent, #000 0.5rem, #000 calc(100% - 0.5rem), transparent);
   }
 }
+@media (pointer: coarse) {
+  .ondevice .toggle {
+    min-height: 44px;
+  }
+}
+@media (forced-colors: active) {
+  /* The lines between choices are the row's own colour showing through, so keep it. */
+  .choice__opts:not(.choice__opts--wrap) {
+    forced-color-adjust: none;
+    background: CanvasText;
+    border-color: CanvasText;
+  }
+  .choice__opts:not(.choice__opts--wrap) button {
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .choice__opts:not(.choice__opts--wrap) button.is-on {
+    background: Highlight;
+    color: HighlightText;
+  }
+  .choice__opts:not(.choice__opts--wrap) button:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
+  }
+}

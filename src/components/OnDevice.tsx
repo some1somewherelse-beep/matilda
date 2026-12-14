@@ -13,7 +13,14 @@ export function OnDeviceToggle({ checked, onChange, busy }: { checked: boolean; 
         <span>
           <LockIcon /> Keep on this device only
         </span>
-        <input type="checkbox" role="switch" checked={checked} disabled={busy} aria-describedby={hint} onChange={(e) => onChange(e.target.checked)} />
+        <input
+          type="checkbox"
+          role="switch"
+          checked={checked}
+          aria-busy={busy || undefined}
+          aria-describedby={hint}
+          onChange={(e) => onChange(e.target.checked)}
+        />
         <span className="toggle__ui" aria-hidden="true" />
       </label>
       <small className="hint" id={hint}>
@@ -31,6 +38,8 @@ export function OnDeviceSwitch({ meta, onChanged }: { meta: BookMeta; onChanged?
       checked={!!meta.confidential}
       busy={busy}
       onChange={async (on) => {
+        // Not disabled while saving, so keyboard focus stays on the switch.
+        if (busy) return;
         setBusy(true);
         try {
           await setConfidential(meta.id, on);
