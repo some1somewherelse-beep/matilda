@@ -7,6 +7,7 @@ import { formatDuration, spanMs, type Tokenized } from '../lib/rsvp';
 import { Icon } from './Icon';
 import { TrackerPanel } from './TrackerPanel';
 import { ThemeFinder } from './ThemeFinder';
+import { RevisionPack } from './RevisionPack';
 import { firstRealChapter } from '../lib/study';
 import { download, summariesDocx, summariesMarkdown } from '../lib/export';
 
@@ -162,6 +163,7 @@ export function ChapterDrawer(p: Props) {
             </button>
           </p>
         )}
+        {tab === 'chapters' && <RevisionPack book={p.book} />}
         {tab === 'chapters' && p.bookmarks.length > 0 && (
           <div className="marks">
             <h3>Bookmarks</h3>

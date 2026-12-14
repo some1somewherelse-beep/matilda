@@ -7,6 +7,7 @@ import { formatDuration, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
 import { CITE_STYLES, citeAs, download, quotesDocx, quotesMarkdown, type CiteStyle } from '../lib/export';
 import { Icon } from './Icon';
 import { Wordmark } from './Wordmark';
+import { RevisionPack } from './RevisionPack';
 import { ReadingLog } from './ReadingLog';
 import { formatDeadline, readingPlan } from '../lib/plan';
 import { today } from '../lib/storage';
@@ -337,6 +338,7 @@ function OpenBook({
               )}
             </div>
             <PlanBlock meta={meta} progress={progress} wpm={settings.wpm} onSet={(d) => onSetDeadline(meta.id, d)} />
+            {book && <RevisionPack book={book} className="spread__pack" />}
             <div className="spread__minor">
               <button className="link" onClick={() => setEditing(true)}>
                 Edit title
