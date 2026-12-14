@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Settings, StoredBook } from '../lib/types';
-import { chapterText, formatDuration, spanMs, weightPrefix, type Tokenized } from '../lib/rsvp';
+import { chapterText, formatDuration, spanMs, type Tokenized } from '../lib/rsvp';
+import { useWeightPrefix } from '../hooks/usePace';
 import { aiKeys, hasAi } from '../lib/settings';
 import { briefSections } from '../lib/retrieve';
 import { briefText, checkBrief, whereOf, type BriefPoint, type Briefing } from '../lib/brief';
@@ -74,7 +75,7 @@ export function BriefPanel({
   }, [onClose]);
 
   // Reading time for a section at the reader's speed, with the same pauses as the reader.
-  const prefix = useMemo(() => weightPrefix(tk.tokens, settings.pauseStrength), [tk, settings.pauseStrength]);
+  const prefix = useWeightPrefix(tk, settings);
   const timeOf = (c: number) => formatDuration(spanMs(prefix, tk.chapterStart[c], tk.chapterStart[c + 1] ?? tk.tokens.length, settings.wpm));
 
   const b = ai.data;

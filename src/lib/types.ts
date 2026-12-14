@@ -181,4 +181,8 @@ export interface Settings {
   goalMinutes: number;
   /** Stop at each chapter end with the names and rare words of the chapter ahead, unfolded. */
   chapterPreview: boolean;
+  /** Give words rare in this book a little longer on their first appearances. */
+  rareWordPause: boolean;
+  /** A very short blank after each sentence, to blink in. */
+  blinkGap: boolean;
 }

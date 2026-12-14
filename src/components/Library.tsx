@@ -3,7 +3,8 @@ import type { BookMeta, Edition, Progress, Quote, Settings, StoredBook } from '.
 import { themeById } from '../lib/themes';
 import { ACCEPT, FORMATS_LABEL } from '../lib/importers';
 import { loadBook, setFinished, updateQuote } from '../lib/storage';
-import { formatDuration, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
+import { formatDuration, spanMs, tokenize } from '../lib/rsvp';
+import { useWeightPrefix } from '../hooks/usePace';
 import { CITE_STYLES, citeAs, download, quotesDocx, quotesMarkdown, surname, type CiteStyle } from '../lib/export';
 import { Icon } from './Icon';
 import { Wordmark } from './Wordmark';
@@ -452,9 +453,9 @@ function OpenBook({
   };
   // Same estimate as the reader: words left with their natural pauses.
   const tk = useMemo(() => (book ? tokenize(book.chapters) : null), [book]);
-  const prefix = useMemo(() => (tk ? weightPrefix(tk.tokens, settings.pauseStrength) : null), [tk, settings.pauseStrength]);
   // A book that remembers its own speed is timed at that speed.
   const wpm = (settings.bookSpeed && progress?.wpm) || settings.wpm;
+  const prefix = useWeightPrefix(tk, { ...settings, wpm });
   const leftMs = tk && prefix ? spanMs(prefix, idx, tk.tokens.length, wpm) : ((meta.wordCount - idx) / wpm) * 60000 * 1.18;
   const currentChapter = tk ? Math.max(0, tk.chapterStart.filter((s) => s <= idx).length - 1) : 0;
   const cover = useCover(meta.id, meta);
