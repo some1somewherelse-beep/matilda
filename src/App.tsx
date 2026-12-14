@@ -40,6 +40,8 @@ import { download, makeBackup, restoreBackup } from './lib/export';
 import { useSync } from './hooks/useSync';
 import { applyUpdate } from './lib/swUpdate';
 import { Toast } from './components/Toast';
+import { applyComfort, mediaNow, pickTheme, watchMedia } from './lib/comfort';
+import { keepOnDevice } from './lib/onDevice';
 import { useBackLayer } from './hooks/useBackLayer';
 
 // The study page is opt-in, so it loads only when opened.
@@ -143,11 +145,19 @@ export default function App() {
     return () => mq?.removeEventListener('change', on);
   }, []);
 
+  // Cloud AI is refused while a book kept on this device only is open. Set while rendering, so it is in place before the reader's own effects run.
+  keepOnDevice(view.kind !== 'library' && !!view.book.confidential);
+
+  // Windows contrast themes and "increase contrast" settings can switch Matilda to high contrast.
+  const [deviceContrast, setDeviceContrast] = useState(() => mediaNow('(prefers-contrast: more)'));
+  useEffect(() => watchMedia('(prefers-contrast: more)', setDeviceContrast), []);
+
   useEffect(() => {
     saveSettings(settings);
-    applyTheme(themeById(settings.darkTheme && deviceDark ? settings.darkTheme : settings.theme));
+    applyTheme(themeById(pickTheme(settings, { dark: deviceDark, contrast: deviceContrast })));
     applyFont(fontById(settings.font));
-  }, [settings, deviceDark]);
+    applyComfort(settings);
+  }, [settings, deviceDark, deviceContrast]);
 
   const refresh = useCallback(async () => {
     const list = await listBooks();
@@ -164,7 +174,7 @@ export default function App() {
     void navigator.storage?.persist?.().catch(() => {});
   }, [refresh]);
 
-  const addBook = useCallback(async (parsed: Awaited<ReturnType<typeof importFile>>) => {
+  const addBook = useCallback(async (parsed: Awaited<ReturnType<typeof importFile>>, onDevice?: boolean) => {
     const book: StoredBook = {
       id: uid(),
       title: parsed.title,
@@ -176,6 +186,7 @@ export default function App() {
       hue: Math.floor(Math.random() * 6),
       chapters: parsed.chapters,
       edition: parsed.edition,
+      ...(onDevice ? { confidential: true } : {}),
     };
     await saveBook(book);
     keepData();
@@ -322,7 +333,7 @@ export default function App() {
    * in the last day and is still on the shelf, open that one again.
    */
   const addPasted = useCallback(
-    async (text: string, html: string | undefined, title: string, open: boolean) => {
+    async (text: string, html: string | undefined, title: string, open: boolean, onDevice?: boolean) => {
       const key = pasteKey(text);
       const shelf = await listBooks();
       const again = recentPaste(loadPasteLog(), key, Date.now(), (id) => shelf.some((b) => b.id === id));
@@ -334,7 +345,7 @@ export default function App() {
       }
       let id: string;
       try {
-        id = (await addBook(pastedBook(text, html, settings, title))).id;
+        id = (await addBook(pastedBook(text, html, settings, title), onDevice)).id;
       } catch (e) {
         setError((e as Error).message);
         return;
@@ -665,9 +676,9 @@ export default function App() {
       {pasting && (
         <PasteDialog
           onClose={() => setPasting(false)}
-          onSave={(title, text, html) => {
+          onSave={(title, text, html, onDevice) => {
             setPasting(false);
-            void addPasted(text, html, title, false);
+            void addPasted(text, html, title, false, onDevice);
           }}
         />
       )}

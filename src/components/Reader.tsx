@@ -28,6 +28,7 @@ import { placeLabel } from '../lib/mentions';
 import { SPEED_PRESETS, hasAi } from '../lib/settings';
 import { TimeBox, timeBoxText, type TimeBoxState } from './TimeBox';
 import { PausedExtras } from './Sitting';
+import { OnDeviceLock } from './OnDevice';
 
 interface Props {
   book: StoredBook;
@@ -748,7 +749,10 @@ export function Reader(p: Props) {
           <Icon name="back" /> <span className="hide-sm">Library</span>
         </button>
         <div className="reader__where">
-          <span className="reader__title">{book.title}</span>
+          <span className="reader__title">
+            {book.confidential && <OnDeviceLock />}
+            {book.title}
+          </span>
         </div>
         <div className="reader__tools">
           <button className="btn btn--ghost" onClick={() => void saveQuote()} title="Save this sentence (Q)">

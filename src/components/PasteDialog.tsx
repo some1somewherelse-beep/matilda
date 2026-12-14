@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDialog } from '../hooks/useDialog';
+import { OnDeviceToggle } from './OnDevice';
 
 const same = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
 
 /** `title` is what the reader typed (perhaps nothing); `html` is the formatting the text was pasted with, while the text is unchanged. */
-export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: (title: string, text: string, html?: string) => void }) {
+export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: (title: string, text: string, html?: string, onDevice?: boolean) => void }) {
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
+  const [onDevice, setOnDevice] = useState(false);
   const words = text.split(/\s+/).filter(Boolean).length;
   const card = useRef<HTMLFormElement>(null);
   // The formatted copy of the last paste, used only while the box still holds exactly what was pasted.
@@ -28,7 +30,7 @@ export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: 
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
-          if (words) onSave(title.trim(), text, pasted.current && same(pasted.current.text, text) ? pasted.current.html : undefined);
+          if (words) onSave(title.trim(), text, pasted.current && same(pasted.current.text, text) ? pasted.current.html : undefined, onDevice);
         }}
       >
         <h2>Paste text</h2>
@@ -50,6 +52,7 @@ export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: 
             placeholder="An article, an email thread, a chapter…"
           />
         </label>
+        <OnDeviceToggle checked={onDevice} onChange={setOnDevice} />
         <div className="row row--between">
           <span className="muted">{words.toLocaleString()} words</span>
           <div className="row">

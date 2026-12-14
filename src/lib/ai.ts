@@ -1,4 +1,6 @@
 
+import { cloudRefusal } from './onDevice';
+
 export class AiError extends Error {
   name = 'AiError';
 }
@@ -13,6 +15,8 @@ interface Ask {
   schema?: Record<string, unknown>;
   effort?: 'low' | 'medium' | 'high';
   signal?: AbortSignal;
+  /** Sends no text from a book (the key check), so it may go to a cloud AI even while a book kept on this device is open. */
+  bookless?: boolean;
 }
 
 /** Drop schema keywords Gemini's structured output doesn't accept. */
@@ -118,6 +122,9 @@ async function askGemini<T>(a: Ask, attempt = 0): Promise<T> {
 
 /** One request to the AI the reader picked, from the browser, using their own key. */
 export async function askClaude<T = string>(a: Ask): Promise<T> {
+  // A book kept on this device only never goes to a cloud AI.
+  const refused = a.bookless ? null : cloudRefusal(a.provider);
+  if (refused) throw new AiError(refused);
   if (a.provider === 'gemini') return askGemini<T>(a);
   if (a.provider === 'local' || a.provider === 'ollama') return (await import('./local')).askLocal<T>(a);
   if (!a.apiKey) throw new AiError('Add your Claude API key in Settings to use this.');
@@ -382,6 +389,7 @@ export async function checkAi(k: Keys, signal?: AbortSignal): Promise<string> {
   const reply = await askClaude<string>({
     ...k,
     effort: 'low',
+    bookless: true,
     system: 'Reply with exactly the word requested and nothing else.',
     prompt: 'Reply with the word: ready',
     signal,
