@@ -6,6 +6,7 @@ import { NO_WANTS, matchWant, removeWant, type WantItem, type WantList } from '.
 import { NO_WORDS, addLookUp, type LookUp, type WordList } from './words';
 import { NO_EXAMS, type ExamList } from './exams';
 import { tidyTimeline, type Timeline } from './timeline';
+import { tidyPeople, type People } from './people';
 
 const LIB = 'library';
 
@@ -46,9 +47,9 @@ export async function deleteBook(id: string): Promise<void> {
 }
 
 /** Kinds of record kept for one book, keyed `<kind>:<bookId>…`. AI results are `ai:<tool>:<bookId>:<scope>`. */
-const PER_BOOK = ['progress', 'summary', 'bookmarks', 'quizscores', 'journal', 'cover', 'timeline'];
+const PER_BOOK = ['progress', 'summary', 'bookmarks', 'quizscores', 'journal', 'cover', 'timeline', 'people'];
 /** Of those, the ones that travel through sync. */
-export const SYNCED_PER_BOOK = ['progress', 'summary', 'bookmarks', 'ai', 'journal', 'cover', 'timeline'];
+export const SYNCED_PER_BOOK = ['progress', 'summary', 'bookmarks', 'ai', 'journal', 'cover', 'timeline', 'people'];
 
 /** The book a stored key belongs to (not counting quotes), or undefined. */
 export function bookOfKey(key: string): string | undefined {
@@ -58,7 +59,7 @@ export function bookOfKey(key: string): string | undefined {
 }
 
 /**
- * Remove everything made from a book: progress, bookmarks, summaries, AI notes, quiz scores, journal, timeline.
+ * Remove everything made from a book: progress, bookmarks, summaries, AI notes, quiz scores, journal, timeline, character notes.
  * Synced kinds are remembered as deleted so other devices and the server drop them too.
  */
 export async function deleteDerived(id: string): Promise<void> {
@@ -98,6 +99,8 @@ export async function setConfidential(id: string, on: boolean): Promise<void> {
   if (cover) await set(`cover:${id}`, { ...cover, updatedAt: later });
   const tl = await get<Timeline>(`timeline:${id}`);
   if (tl) await set(`timeline:${id}`, { ...tl, updatedAt: later });
+  const ppl = await get<People>(`people:${id}`);
+  if (ppl) await set(`people:${id}`, { ...ppl, updatedAt: later });
   await update<Record<string, number>>(STAMPS, (s = {}) => ({
     ...s,
     ...Object.fromEntries(mine.filter((k) => /^(summary|ai):/.test(k)).map((k) => [k, later])),
@@ -216,6 +219,14 @@ export async function saveJournal(bookId: string, chapter: number, text: string)
 export const getTimeline = async (bookId: string): Promise<Timeline> => tidyTimeline(await get(`timeline:${bookId}`));
 export async function saveTimeline(bookId: string, tl: Timeline): Promise<void> {
   await set(`timeline:${bookId}`, tl);
+  changedSoon();
+}
+
+/* ---- Character notes and AI profiles, kept under `people:<bookId>` ---- */
+
+export const getPeople = async (bookId: string): Promise<People> => tidyPeople(await get(`people:${bookId}`));
+export async function savePeople(bookId: string, p: People): Promise<void> {
+  await set(`people:${bookId}`, p);
   changedSoon();
 }
 

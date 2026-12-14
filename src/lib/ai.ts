@@ -553,3 +553,19 @@ export function timelineEvents(k: Keys, book: BookRef, chapter: string, text: st
     schema: note({ events: list({ event: str, phrase: str }) }),
   });
 }
+
+// ---- Character profiles ------------------------------------------------
+
+/**
+ * A short profile of one character from the passages that mention them: their role, traits and how
+ * they change, each point with a short phrase copied from the passages. Parsed and checked by lib/people.ts.
+ */
+export function personProfile(k: Keys, book: BookRef, name: string, passages: string, safe: boolean, signal?: AbortSignal) {
+  return askClaude<unknown>({
+    ...k,
+    signal,
+    system: `You write short character profiles for revision. ${READER}\n\nUse only the passages you are given${safe ? ': they stop at the reader’s place, so never mention anything that happens later in the book, even if you know it' : ''}. Each "phrase" must be copied exactly, word for word and character for character, from one of the passages: five to twelve consecutive words that show the point. Never paraphrase or shorten inside a phrase, and never join words from two passages.`,
+    prompt: `${framed(book, `Passages that mention ${name}`, passages)}\n\nWrite a short profile of ${name}. Give one point of kind "role" (who they are and their part in the story so far), three to five of kind "trait" (what they are like, shown by what they say and do), and one to three of kind "change" (how they change, or how others' view of them changes; leave these out if nothing changes). "text" is one sentence of at most twenty-five words. "phrase" is the exact words from the passages that show it.`,
+    schema: note({ points: list({ kind: { type: 'string', enum: ['role', 'trait', 'change'] }, text: str, phrase: str }) }),
+  });
+}
