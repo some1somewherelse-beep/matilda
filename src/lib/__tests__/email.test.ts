@@ -428,3 +428,56 @@ describe('.eml files', () => {
     expect(htmlToText('<div>Hi&nbsp;there</div><blockquote><p>Earlier</p><p>words</p></blockquote>')).toBe('Hi there\n\n> Earlier\n>\n> words');
   });
 });
+
+describe('more mail apps and false alarms', () => {
+  it('leaves a memo alone', () => {
+    expect(splitThread('MEMORANDUM\n\nTo: All staff\nFrom: Head of HR\nDate: 3 December 2024\nSubject: Leave\n\nPlease book your leave by Friday.')).toBeNull();
+    expect(splitThread('MEMO\n\nFrom: Head of HR\nDate: 3 December 2024\nTo: All staff\n\nPlease book your leave by Friday.')).toBeNull();
+  });
+  it('reads Outlook on the web, with a line of underscores and a two-part disclaimer', () => {
+    const text = `Done, thanks.
+
+________________________________
+From: Shah, Priya <priya.shah@contoso.example>
+Sent: 03 December 2024 09:14
+To: Baker, Tom <tom.baker@northwind.example>; Lee, Ann <ann.lee@northwind.example>;
+Okafor, Chidi <chidi@northwind.example>
+Subject: [EXTERNAL] RE: Budget
+
+[EXTERNAL]
+
+You don't often get email from priya.shah@contoso.example. Learn why this is important
+
+Please sign the attached form.
+
+Thanks,
+Priya
+
+CONFIDENTIALITY NOTICE:
+
+This message is confidential and intended solely for the addressee. If you have received it in error, please tell us and delete it.`;
+    const t = splitThread(text)!;
+    expect(t.subject).toBe('Budget');
+    expect(t.messages.map((m) => [m.from, m.body])).toEqual([
+      ['Priya Shah', 'Please sign the attached form.\n\nThanks,\nPriya'],
+      ['', 'Done, thanks.'],
+    ]);
+  });
+  it('reads Outlook for iOS dates with seconds', () => {
+    const text = `Fine by me.\n\nGet Outlook for iOS\n\nFrom: Jo Rivers <jo@example.org>\nSent: Wednesday, December 4, 2024 6:30:05 PM\nTo: Sam Field <sam@example.org>\nSubject: Re: Drinks\n\nSeven at the Crown?`;
+    const t = splitThread(text)!;
+    expect(t.messages[0].when).toBe(new Date(2024, 11, 4, 18, 30).getTime());
+    expect(t.messages[1].body).toBe('Fine by me.');
+  });
+  it('turns a reversed name in a "wrote:" line round', () => {
+    const t = splitThread('Yes.\n\nOn Tue, 3 Dec 2024 at 09:14, Shah, Priya <priya@example.com> wrote:\n> Shall we?')!;
+    expect(t.messages[0].from).toBe('Priya Shah');
+  });
+  it('is quick on a long text that isn’t a thread', () => {
+    const para = 'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. She wrote: no.\n\n';
+    const text = para.repeat(5000);
+    const start = performance.now();
+    expect(splitThread(text)).toBeNull();
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});

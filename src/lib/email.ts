@@ -19,6 +19,8 @@ export interface EmailMessage {
   body: string;
   /** The message at the top of the paste, which has no header of its own: the newest. */
   latest?: boolean;
+  /** Its header was a separator ("-----Original Message-----") and header block, or a "wrote:" line. */
+  sure?: boolean;
 }
 
 export interface EmailThread {
@@ -32,6 +34,8 @@ interface Head {
   from: string;
   date?: string;
   subject?: string;
+  /** Found by a separator ("-----Original Message-----") or a "wrote:" line, so surely an email. */
+  sure?: boolean;
 }
 
 interface Raw {
@@ -62,6 +66,8 @@ const hasWords = (lines: string[]) => lines.some((l) => /[\p{L}\p{N}]/u.test(l))
 function headerBlock(lines: string[], i: number): { head: Head; end: number } | null {
   const first = lines[i]?.match(KEY);
   if (!first || !/^(from|subject|date|sent)$/i.test(first[1])) return null;
+  // The middle of a block that began with another field ("To:" first, as in a memo) isn't the start of one.
+  if (i > 0 && KEY.test(lines[i - 1])) return null;
   const fields: Record<string, string> = {};
   let last = '';
   let j = i;
@@ -86,7 +92,9 @@ function headerBlock(lines: string[], i: number): { head: Head; end: number } | 
     break;
   }
   if (!fields.from || !('sent' in fields || 'date' in fields) || !('to' in fields || 'subject' in fields)) return null;
-  return { head: { from: personName(fields.from), date: fields.sent || fields.date || undefined, subject: fields.subject || undefined }, end: j };
+  // Outlook's "Sent:", or an address, says it's an email rather than a memo's heading.
+  const sure = 'sent' in fields || fields.from.includes('@') || undefined;
+  return { head: { from: personName(fields.from), date: fields.sent || fields.date || undefined, subject: fields.subject || undefined, sure }, end: j };
 }
 
 /** An "On Tue, 3 Dec 2024 at 09:14, Priya Shah <priya@example.com> wrote:" line, perhaps wrapped over three lines. */
@@ -140,13 +148,12 @@ function headerAt(lines: string[], i: number): { head: Head; end: number; wrote?
     let j = i + 1;
     while (j < lines.length && j < i + 4 && blank(lines[j])) j++;
     const h = headerBlock(lines, j);
-    if (h) return h;
-    return null;
+    return h ? { head: { ...h.head, sure: true }, end: h.end } : null;
   }
   const h = headerBlock(lines, i);
   if (h) return h;
   const w = wroteLine(lines, i);
-  return w ? { ...w, wrote: true } : null;
+  return w ? { head: { ...w.head, sure: true }, end: w.end, wrote: true } : null;
 }
 
 /** Where a ">" quoted block starting at line i ends (blank lines inside it belong to it). */
@@ -235,6 +242,7 @@ function isDisclaimer(para: string): boolean {
   )
     return true;
   if (para.length < 500 && BANNER.test(para)) return true;
+  if (para.length < 60 && /^(confidentiality( notice| statement)?|disclaimer|important notice|legal notice)\s*[:.]?$/i.test(para.trim())) return true;
   if (para.length < 300 && /(scanned (for|by) .{0,40}vir(us|ii)|consider the environment before printing)/i.test(para)) return true;
   return false;
 }
@@ -439,15 +447,14 @@ export function findMessages(text: string, head?: Head): EmailMessage[] {
   const out: EmailMessage[] = [];
   const seen = new Set<string>();
   raws.forEach((r, i) => {
-    const others = normed.filter((_, k) => k !== i).join(' | ');
-    const body = settleQuotes(bodies[i], others);
+    const body = bodies[i].includes(QUOTE) ? settleQuotes(bodies[i], normed.filter((_, k) => k !== i).join(' | ')) : bodies[i];
     if (!/[\p{L}\p{N}]/u.test(body)) return;
     const from = r.head?.from ?? signedName(body);
     const key = `${from.toLowerCase()}|${norm(body)}`;
     if (seen.has(key)) return;
     seen.add(key);
     const when = r.head?.date ? parseEmailDate(r.head.date) : undefined;
-    out.push({ from, when, dateText: r.head?.date, subject: r.head?.subject, body, latest: r.head ? undefined : true });
+    out.push({ from, when, dateText: r.head?.date, subject: r.head?.subject, body, latest: r.head ? undefined : true, sure: r.head?.sure });
   });
   // "Sam" signing the newest message is the "Sam Field" of the headers.
   for (const m of out) {
@@ -490,7 +497,9 @@ export function sortMessages(found: EmailMessage[]): EmailMessage[] {
 export function splitThread(text: string): EmailThread | null {
   if (!/\bwrote:|^\s*\*{0,2}(from|sent|date|subject)\s*:/im.test(text)) return null;
   const found = findMessages(text);
-  if (found.length < 2 || found.every((m) => m.latest)) return null;
+  // A line or two above a bare header block (a memo's "MEMORANDUM") doesn't make a thread.
+  const counted = found.some((m) => m.sure) ? found : found.filter((m) => !m.latest || m.body.split(/\s+/).length >= 5);
+  if (counted.length < 2 || counted.every((m) => m.latest)) return null;
   return { subject: threadSubject(found), messages: sortMessages(found) };
 }
 
