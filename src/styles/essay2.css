@@ -1,0 +1,368 @@
+/* Styles for the essay2 work package: the essay planner and comparing two passages. */
+
+/* ---- Essay planner ---- */
+
+.ep {
+  gap: 0.9rem;
+}
+
+.ep__top h2,
+.cmp h2 {
+  margin: 0;
+}
+
+.ep__plans {
+  gap: 0.5rem 1rem;
+}
+
+.ep__plans select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ep__area {
+  resize: vertical;
+  line-height: 1.45;
+  font-style: normal;
+}
+
+.ep__paras {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ep__para {
+  display: grid;
+  gap: 0.55rem;
+  justify-items: stretch;
+  padding: 0.7rem 0.9rem 0.9rem;
+  border-left: 3px solid var(--rule);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  border-radius: 0 4px 4px 0;
+}
+
+.ep__para > .btn {
+  justify-self: start;
+}
+
+.ep__para-head {
+  flex-wrap: nowrap;
+}
+
+.ep__para-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.ep__moves {
+  gap: 0.2rem;
+  flex-wrap: nowrap;
+}
+
+.ep__moves .btn,
+.ep__qtools .btn {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  justify-content: center;
+}
+
+.ep__quotes {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ep__quote {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.ep__qtext,
+.ep__ctext {
+  margin: 0;
+  font-style: italic;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+}
+
+.ep__qtext::before,
+.ep__ctext::before {
+  content: '“';
+}
+
+.ep__qtext::after,
+.ep__ctext::after {
+  content: '”';
+}
+
+.ep__where,
+.ep__choice p {
+  margin: 0;
+}
+
+.ep__qtools {
+  gap: 0.2rem;
+}
+
+.ep__picker {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border: 1px dashed var(--rule);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+.ep__filters {
+  gap: 0.4rem;
+}
+
+.ep__find {
+  flex: 1 1 10rem;
+  width: auto;
+  min-width: 0;
+}
+
+.ep__filters select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ep__choices {
+  display: grid;
+  gap: 0.35rem;
+  max-height: 22rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ep__choice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.4rem 0.2rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule) 60%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.ep__choice > div {
+  min-width: 0;
+}
+
+.ep__add {
+  flex: none;
+  min-height: 2.75rem;
+  min-width: 4.5rem;
+  justify-content: center;
+}
+
+.ep__add.is-on {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.ep__overall,
+.ep__fb {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.ep__label {
+  font-style: italic;
+  color: var(--soft);
+}
+
+.ep__badge,
+.cmp__badge {
+  display: inline-block;
+  margin-right: 0.3rem;
+  padding: 0.02rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  font-size: 0.75rem;
+  letter-spacing: 0.03em;
+  color: var(--soft);
+}
+
+.ep__fb--supports .ep__badge {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ep__fb--off .ep__badge {
+  border-style: dashed;
+}
+
+.ep__out {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--rule);
+}
+
+.ep__note {
+  margin: 0;
+  min-height: 1.2em;
+}
+
+/* ---- Compare two passages ---- */
+
+.cmp__cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.cmp__source {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0.6rem 0.8rem 0.8rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+
+.cmp__source legend {
+  padding: 0 0.3rem;
+  font-style: italic;
+  color: var(--soft);
+}
+
+.cmp__source select {
+  min-width: 0;
+}
+
+.cmp__modes {
+  gap: 0.3rem;
+}
+
+.cmp__modes .tag {
+  margin: 0;
+  min-height: 2.25rem;
+  font-size: var(--t-1);
+}
+
+.cmp__paste {
+  resize: vertical;
+  font-style: normal;
+}
+
+.cmp__source p {
+  margin: 0;
+}
+
+.cmp__swap {
+  justify-self: start;
+}
+
+.cmp__passage {
+  margin: 0;
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+  padding: 0.7rem 0.9rem;
+  border-left: 3px solid var(--rule);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  border-radius: 0 4px 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.cmp__text {
+  margin: 0;
+  white-space: pre-line;
+  line-height: 1.55;
+}
+
+.cmp__shared {
+  color: inherit;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 2px;
+}
+
+.cmp__key {
+  margin: 0;
+}
+
+.cmp__words {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.cmp__words div {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  gap: 0.6rem;
+}
+
+.cmp__words dt {
+  font-style: italic;
+  color: var(--soft);
+}
+
+.cmp__words dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cmp__ai {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.cmp__points {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmp__point p {
+  margin: 0;
+}
+
+.cmp__point .cmp__anchors {
+  margin-top: 0.2rem;
+  font-style: italic;
+  color: var(--soft);
+}
+
+@media (max-width: 640px) {
+  .cmp__cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cmp__words div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem;
+  }
+
+  .ep,
+  .cmp {
+    padding: 1.2rem 1rem;
+  }
+}
