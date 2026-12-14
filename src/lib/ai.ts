@@ -1,3 +1,4 @@
+
 export class AiError extends Error {
   name = 'AiError';
 }
@@ -99,15 +100,13 @@ async function askGemini<T>(a: Ask, attempt = 0): Promise<T> {
         return askGemini<T>(a, attempt + 1);
       }
     }
-    if (res.status === 429)
-      throw new AiError('You’ve reached the free Gemini limit for now. Wait a minute (or until tomorrow for the daily limit), or switch model in Settings.');
+    if (res.status === 429) throw new AiError('You’ve reached the free Gemini limit for now. Wait a minute (or until tomorrow for the daily limit), or switch model in Settings.');
     throw new AiError(`The Gemini API returned an error: ${msg}`);
   }
   if (data?.promptFeedback?.blockReason) throw new AiError('Gemini declined this passage. Try Claude in Settings.');
   const cand = data?.candidates?.[0];
   if (cand?.finishReason === 'MAX_TOKENS') throw new AiError('The answer was too long and got cut off. Try a shorter passage.');
-  if (cand?.finishReason && !['STOP', 'MAX_TOKENS'].includes(cand.finishReason) && !cand?.content)
-    throw new AiError('Gemini declined this passage. Try Claude in Settings.');
+  if (cand?.finishReason && !['STOP', 'MAX_TOKENS'].includes(cand.finishReason) && !cand?.content) throw new AiError('Gemini declined this passage. Try Claude in Settings.');
   const text = ((cand?.content?.parts ?? []) as { text?: string; thought?: boolean }[])
     .filter((p) => !p.thought)
     .map((p) => p.text ?? '')
@@ -218,24 +217,8 @@ export function trackChapter(k: Keys, book: BookRef, chapter: string, text: stri
     schema: {
       type: 'object',
       properties: {
-        characters: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: { name: { type: 'string' }, note: { type: 'string' } },
-            required: ['name', 'note'],
-            additionalProperties: false,
-          },
-        },
-        motifs: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: { motif: { type: 'string' }, note: { type: 'string' } },
-            required: ['motif', 'note'],
-            additionalProperties: false,
-          },
-        },
+        characters: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, note: { type: 'string' } }, required: ['name', 'note'], additionalProperties: false } },
+        motifs: { type: 'array', items: { type: 'object', properties: { motif: { type: 'string' }, note: { type: 'string' } }, required: ['motif', 'note'], additionalProperties: false } },
       },
       required: ['characters', 'motifs'],
       additionalProperties: false,
@@ -436,12 +419,7 @@ export async function findPassages(k: Keys, book: BookRef, theme: string, chapte
       properties: {
         passages: {
           type: 'array',
-          items: {
-            type: 'object',
-            properties: { chapter: { type: 'string' }, quote: { type: 'string' }, why: { type: 'string' } },
-            required: ['chapter', 'quote', 'why'],
-            additionalProperties: false,
-          },
+          items: { type: 'object', properties: { chapter: { type: 'string' }, quote: { type: 'string' }, why: { type: 'string' } }, required: ['chapter', 'quote', 'why'], additionalProperties: false },
         },
       },
       required: ['passages'],
