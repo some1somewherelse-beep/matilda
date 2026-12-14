@@ -365,3 +365,29 @@ export function sameParagraphs(
   const y = flatten(b).texts;
   return x.length === y.length && x.every((t, i) => normalise(t) === normalise(y[i]));
 }
+
+/**
+ * The title for the older copy when both versions are kept: "Title (earlier version)", or
+ * "(earlier version 2)" and on when that is taken, so the two books can be told apart.
+ */
+export function earlierTitle(title: string, taken: readonly string[]): string {
+  const base = title.replace(/\s*\(earlier version(?: \d+)?\)$/, '');
+  const used = new Set(taken);
+  for (let n = 1; ; n++) {
+    const t = `${base} (earlier version${n > 1 ? ` ${n}` : ''})`;
+    if (!used.has(t)) return t;
+  }
+}
+
+const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+
+/**
+ * When a book was added, to tell versions apart: "added 14 December 2026", with the time too
+ * when another of `others` was added the same day.
+ */
+export function addedLabel(at: number, others: readonly number[] = []): string {
+  const d = new Date(at);
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const clash = others.some((o) => o !== at && sameDay(o, at));
+  return clash ? `added ${day}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : `added ${day}`;
+}

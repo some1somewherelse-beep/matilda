@@ -48,7 +48,7 @@ import { keepOnDevice } from './lib/onDevice';
 import { useBackLayer } from './hooks/useBackLayer';
 import { keepFileCover } from './lib/cover';
 import { putBackWant } from './components/WantToRead';
-import { sameParagraphs } from './lib/versions';
+import { earlierTitle, sameParagraphs } from './lib/versions';
 
 // The study page is opt-in, so it loads only when opened.
 const Study = lazy(() => import('./components/Study').then((m) => ({ default: m.Study })));
@@ -254,10 +254,13 @@ export default function App() {
                 label: `${twin.title} was already on your shelf, so it now has this file’s text.`,
                 button: 'Keep both versions',
                 run: async () => {
-                  await saveBook({ ...before, updatedAt: Date.now() });
+                  // The older copy keeps your place and is renamed, so the two can be told apart on the shelf and when comparing.
+                  const taken = (await listBooks()).map((b) => b.title);
+                  const title = earlierTitle(before.title, taken);
+                  await saveBook({ ...before, title, updatedAt: Date.now() });
                   await addBook(parsed);
                   await refresh();
-                  setNotice(`Kept both versions. ${parsed.title} is now on your shelf as a book of its own.`);
+                  setNotice(`Kept both versions. The older one is now called ${title}.`);
                 },
               });
             continue;

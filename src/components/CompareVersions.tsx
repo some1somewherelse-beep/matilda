@@ -7,7 +7,7 @@ import { listBooks, loadBook, saveBook, uid } from '../lib/storage';
 import { ACCEPT, importFile } from '../lib/importers';
 import { tokenize } from '../lib/rsvp';
 import { titleKey } from '../lib/wantToRead';
-import { changesChapters, changesOnly, diffVersions, flatten, summary, withWordChanges, type Change, type VersionDiff } from '../lib/versions';
+import { addedLabel, changesChapters, changesOnly, diffVersions, flatten, summary, withWordChanges, type Change, type VersionDiff } from '../lib/versions';
 
 /** A version being compared: a book in the library, or a file chosen just now (not added to the library). */
 interface Version {
@@ -18,6 +18,8 @@ interface Version {
   label: string;
   chapters: Chapter[];
   confidential?: boolean;
+  /** When a library book was added. */
+  addedAt?: number;
 }
 
 type Shown = Exclude<Change, { kind: 'same' }>;
@@ -30,6 +32,7 @@ const fromBook = (b: StoredBook): Version => ({
   label: b.title,
   chapters: b.chapters,
   confidential: b.confidential,
+  addedAt: b.addedAt,
 });
 
 /** Compare two versions of a document (a contract, a policy): what was changed, added and removed, paragraph by paragraph. */
@@ -73,6 +76,11 @@ export function CompareVersions({
     const mine = await loadBook(meta.id);
     if (!mine) return setProblem('This book is no longer in your library.');
     const here = fromBook(mine);
+    // Two library books: their dates tell them apart even when their titles are the same.
+    if (other.addedAt !== undefined) {
+      here.label = `${here.title}, ${addedLabel(mine.addedAt, [other.addedAt])}`;
+      other = { ...other, label: `${other.title}, ${addedLabel(other.addedAt, [mine.addedAt])}` };
+    }
     setPair(otherIsNewer ? { older: here, newer: other } : { older: other, newer: here });
   };
   const compareBook = async (id: string) => {
@@ -135,6 +143,7 @@ export function CompareVersions({
                       <option key={b.id} value={b.id}>
                         {b.title}
                         {b.author ? `, ${b.author}` : ''}
+                        {`, ${addedLabel(b.addedAt, [meta.addedAt, ...others.map((o) => o.addedAt)])}`}
                       </option>
                     ))}
                   </select>
