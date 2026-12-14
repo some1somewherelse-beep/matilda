@@ -10,6 +10,7 @@
 }
 
 .pr__top {
+  flex-wrap: nowrap;
   align-items: start;
   gap: 0.6rem;
 }

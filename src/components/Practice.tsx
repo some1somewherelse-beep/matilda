@@ -142,7 +142,8 @@ export function Practice({
       first.current = false;
       return;
     }
-    heading.current?.focus();
+    // The answer box takes focus itself when writing starts.
+    if (view.kind !== 'write') heading.current?.focus();
   }, [view.kind]);
 
   const tk = useMemo(() => (book ? tokenize(book.chapters) : null), [book]);
@@ -306,7 +307,7 @@ function Setup({
 }) {
   const tabs: [Ideas, string][] = [
     ['book', 'Questions from the book'],
-    ['ai', 'Suggest questions'],
+    ['ai', 'Questions from AI'],
     ...(plans.length ? [['plan', 'Write from a plan'] as [Ideas, string]] : []),
   ];
   return (
