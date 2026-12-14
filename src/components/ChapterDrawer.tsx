@@ -1,6 +1,6 @@
 import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasAi } from '../lib/settings';
 import type { Settings, StoredBook } from '../lib/types';
 import { formatDuration, spanMs, type Tokenized } from '../lib/rsvp';
@@ -16,6 +16,8 @@ import { download, summariesDocx, summariesMarkdown } from '../lib/export';
 const fileBase = (t: string) => t.replace(/[^\w ]+/g, '').trim() || 'Book';
 import { getJournal, getQuizScores, type Bookmark, type QuizScores } from '../lib/storage';
 import { ChapterJournal } from './ChapterJournal';
+import { FiguresPanel } from './FiguresPanel';
+import { figuresOf } from '../lib/figures';
 
 interface Props {
   open: boolean;
@@ -61,7 +63,13 @@ export function ChapterDrawer(p: Props) {
     else setWriting(null);
   }, [p.open, p.book.id]);
   const journalFor = (c: number) => journal[c];
-  const [tab, setTab] = useState<'chapters' | 'search' | 'tracker'>('chapters');
+  const [tab, setTab] = useState<'chapters' | 'search' | 'tracker' | 'figures'>('chapters');
+  // Key figures (money, percentages, dates, counts), found the first time the drawer opens.
+  const [figsOn, setFigsOn] = useState(false);
+  useEffect(() => {
+    if (p.open) setFigsOn(true);
+  }, [p.open]);
+  const figs = useMemo(() => (figsOn ? figuresOf(p.tk) : []), [figsOn, p.tk]);
   useEffect(() => {
     if (p.tabRequest) setTab(p.tabRequest.tab);
   }, [p.tabRequest]);
@@ -107,6 +115,11 @@ export function ChapterDrawer(p: Props) {
             <button role="tab" aria-selected={tab === 'tracker'} className={tab === 'tracker' ? 'is-on' : ''} onClick={() => setTab('tracker')}>
               People and themes
             </button>
+            {figs.length > 0 && (
+              <button role="tab" aria-selected={tab === 'figures'} className={tab === 'figures' ? 'is-on' : ''} onClick={() => setTab('figures')}>
+                Figures
+              </button>
+            )}
           </div>
           <button className="btn btn--ghost" onClick={p.onClose} aria-label="Close">
             <Icon name="close" />
@@ -255,6 +268,8 @@ export function ChapterDrawer(p: Props) {
               );
             })}
           </ol>
+        ) : tab === 'figures' && figs.length > 0 ? (
+          <FiguresPanel book={p.book} figs={figs} onJumpTo={p.onJumpTo} />
         ) : tab === 'tracker' ? (
           <div className="drawer__scroll">
             <ThemeFinder book={p.book} tk={p.tk} current={p.current} settings={p.settings} onJumpTo={p.onJumpTo} />

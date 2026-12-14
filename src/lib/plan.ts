@@ -202,3 +202,74 @@ export function todayPlan(
 }
 
 export const minutes = (n: number) => (n === 1 ? '1 minute' : `${n} minutes`);
+
+/* ---- Speed and time over the weeks ---- */
+
+/** The day speed began to be recorded (words read per day). */
+export const SPEED_SINCE = '2026-12-14';
+
+export interface WeekRow {
+  /** Monday of the week (YYYY-MM-DD). */
+  start: string;
+  minutes: number;
+  /** Average speed that week, or 0 when it has under ten minutes of reading with words counted. */
+  wpm: number;
+}
+
+export interface WeeklyTrend {
+  /** Oldest first; the last is this week so far. */
+  weeks: WeekRow[];
+  /** The longest week, in minutes. */
+  best: number;
+  /** Weeks with a speed. */
+  speedWeeks: number;
+  /** First and latest weekly speed, when there are two to compare; `steady` when the difference is too small to mean much. */
+  change: { from: number; to: number; direction: 'rose' | 'fell' | 'steady' } | null;
+}
+
+/** Minutes read and average speed for each of the last `span` weeks (Monday to Sunday), across every book. */
+export function weeklyTrend(progressRows: Record<string, Progress | undefined> | (Progress | undefined)[], span = 12, now = new Date()): WeeklyTrend {
+  const rows = Object.values(progressRows);
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const starts = Array.from({ length: span }, (_, i) => today(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - 7 * (span - 1 - i))));
+  const end = today(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7));
+  const secs = starts.map(() => 0);
+  const timed = starts.map(() => 0);
+  const words = starts.map(() => 0);
+  const weekOf = (d: string) => {
+    if (d < starts[0] || d >= end) return -1;
+    let w = starts.length - 1;
+    while (w > 0 && d < starts[w]) w--;
+    return w;
+  };
+  for (const p of rows) {
+    for (const [d, s] of Object.entries(p?.daily ?? {})) {
+      const w = weekOf(d);
+      if (w < 0) continue;
+      secs[w] += s;
+      // Speed only counts days whose words were recorded too.
+      const n = p?.dailyWords?.[d];
+      if (n !== undefined) {
+        timed[w] += s;
+        words[w] += n;
+      }
+    }
+  }
+  const weeks = starts.map((start, w) => ({ start, minutes: Math.floor(secs[w] / 60), wpm: timed[w] >= 600 ? Math.round(words[w] / (timed[w] / 60)) : 0 }));
+  const sped = weeks.filter((w) => w.wpm > 0);
+  let change: WeeklyTrend['change'] = null;
+  if (sped.length >= 2) {
+    const from = sped[0].wpm;
+    const to = sped[sped.length - 1].wpm;
+    const real = Math.abs(to - from) >= Math.max(15, from * 0.05);
+    change = { from, to, direction: !real ? 'steady' : to > from ? 'rose' : 'fell' };
+  }
+  return { weeks, best: Math.max(0, ...weeks.map((w) => w.minutes)), speedWeeks: sped.length, change };
+}
+
+/** "Your average speed rose from 380 to 455 words a minute." */
+export function trendCaption(change: WeeklyTrend['change']): string {
+  if (!change) return '';
+  if (change.direction === 'steady') return `Your average speed has held steady at about ${change.to} words a minute.`;
+  return `Your average speed ${change.direction} from ${change.from} to ${change.to} words a minute.`;
+}
