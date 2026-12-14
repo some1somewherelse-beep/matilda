@@ -46,6 +46,15 @@ export function ShelfChips({
   const [problem, setProblem] = useState('');
   const counts = shelfCounts(shelves, books);
   const newButton = useRef<HTMLButtonElement>(null);
+  const row = useRef<HTMLDivElement>(null);
+  // Keep the chosen chip in sight in the sideways-scrolling row (without moving the page).
+  useEffect(() => {
+    const r = row.current;
+    const chip = r?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!r || !chip) return;
+    if (chip.offsetLeft < r.scrollLeft) r.scrollLeft = chip.offsetLeft - 8;
+    else if (chip.offsetLeft + chip.offsetWidth > r.scrollLeft + r.clientWidth) r.scrollLeft = chip.offsetLeft + chip.offsetWidth - r.clientWidth + 8;
+  }, [chosen, shelves.names.length]);
   const close = () => {
     setMode({ kind: 'none' });
     setProblem('');
@@ -53,7 +62,7 @@ export function ShelfChips({
 
   return (
     <div className="shelf-chips-wrap">
-      <div className="shelf-chips" role="group" aria-label="Shelves">
+      <div ref={row} className="shelf-chips" role="group" aria-label="Shelves">
         <button className="shelf-chip" aria-pressed={!chosen} onClick={() => onChoose('')}>
           All books <span className="shelf-chip__n">{books.length}</span>
         </button>

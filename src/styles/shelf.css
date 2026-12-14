@@ -7,6 +7,7 @@
 }
 
 .shelf-chips {
+  position: relative;
   display: flex;
   flex-wrap: nowrap;
   gap: 0.4rem;
@@ -154,6 +155,7 @@
 }
 
 .shelf-pick__row {
+  -webkit-tap-highlight-color: transparent;
   display: flex;
   align-items: center;
   gap: 0.5rem;
