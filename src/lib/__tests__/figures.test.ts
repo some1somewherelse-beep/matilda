@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { figuresOf, figuresTable, findFigures, sentenceAround } from '../figures';
+import { FIGURE_FILTERS, figuresOf, figuresTable, findFigures, sentenceAround } from '../figures';
 import { tokenize } from '../rsvp';
 
 const texts = (s: string) => findFigures(s).map((f) => f.text);
@@ -87,6 +87,14 @@ describe('finding figures', () => {
   it('prefers the longer figure when two overlap', () => {
     expect(kinds('£1.5m customers')).toEqual(['money:£1.5m']);
     expect(kinds('on 3 May 2026')).toEqual(['date:3 May 2026']);
+  });
+});
+
+describe('the Figures tab', () => {
+  it('has a filter chip for every kind of figure, counts included', () => {
+    const kindsFound = findFigures('£4m, 5%, 3 May 2026 and 40 staff.').map((f) => f.kind);
+    expect(FIGURE_FILTERS.map((f) => f.id)).toEqual(['all', ...kindsFound]);
+    expect(FIGURE_FILTERS.at(-1)?.label).toBe('Counts');
   });
 });
 

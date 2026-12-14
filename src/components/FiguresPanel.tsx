@@ -1,15 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { StoredBook } from '../lib/types';
-import { figuresTable, type Figure, type FigureKind } from '../lib/figures';
+import { FIGURE_FILTERS as FILTERS, figuresTable, type Figure, type FigureKind } from '../lib/figures';
 
 const PAGE = 150;
-const FILTERS: { id: 'all' | FigureKind; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'money', label: 'Money' },
-  { id: 'percent', label: 'Percentages' },
-  { id: 'date', label: 'Dates' },
-  { id: 'quantity', label: 'Counts' },
-];
 const NAMES: Record<FigureKind, [string, string]> = {
   money: ['sum of money', 'sums of money'],
   percent: ['percentage', 'percentages'],

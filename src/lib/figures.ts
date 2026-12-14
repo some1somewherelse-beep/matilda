@@ -4,6 +4,15 @@ import { wordIndexAt } from './search';
 /** Key figures in reports and board papers: money, percentages, dates and periods, and counts with a unit. */
 export type FigureKind = 'money' | 'percent' | 'date' | 'quantity';
 
+/** The filter chips in the drawer's Figures tab: one for every kind. */
+export const FIGURE_FILTERS: { id: 'all' | FigureKind; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'money', label: 'Money' },
+  { id: 'percent', label: 'Percentages' },
+  { id: 'date', label: 'Dates' },
+  { id: 'quantity', label: 'Counts' },
+];
+
 export interface FigureSpan {
   kind: FigureKind;
   start: number;

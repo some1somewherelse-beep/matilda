@@ -44,18 +44,68 @@
   font-weight: 600;
 }
 
-/* With the Figures tab the drawer's tab row can be wider than a phone: let it wrap, never push the close button off screen. */
+/* With the Figures tab the drawer's tab row can be wider than a phone: keep it on one line, a little smaller on
+   phones, and let it scroll sideways on the narrowest screens; never push the close button off screen. */
 .drawer__head .tabs {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   column-gap: 1.1rem;
-  row-gap: 0;
   min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* Room inside the scrolling row for the focus outline. */
+  padding: 4px;
+  margin: -4px;
+}
+.drawer__head .tabs::-webkit-scrollbar {
+  display: none;
 }
 .drawer__head .tabs button {
+  flex: none;
   white-space: nowrap;
 }
 .drawer__head > .btn {
   flex: none;
+}
+/* When the row scrolls, its right edge fades out so the hidden tabs show there is more. */
+@property --tabs-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes tabs-fade {
+  from {
+    --tabs-fade: 1.75rem;
+  }
+  to {
+    --tabs-fade: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .drawer__head .tabs {
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--tabs-fade)), transparent);
+    animation: tabs-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+@media (max-width: 480px) {
+  .drawer__head {
+    gap: 0.5rem;
+    padding-left: 1rem;
+    padding-right: 0.5rem;
+  }
+  .drawer__head .tabs {
+    column-gap: 0.8rem;
+  }
+  .drawer__head .tabs button {
+    font-size: 0.9rem;
+  }
+  .drawer__head > .btn {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0.5rem;
+  }
 }
 
 /* Reading log: last 14 days or last 12 weeks */
