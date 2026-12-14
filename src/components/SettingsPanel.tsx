@@ -224,6 +224,12 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
                 </select>
               </label>
             )}
+            <Toggle
+              label="Use high contrast when my device asks for it"
+              hint="Switches to High contrast (or High contrast dark at night) when your device’s increase contrast or contrast theme setting is on."
+              checked={s.followContrast}
+              onChange={(followContrast) => update({ followContrast })}
+            />
           </section>
 
           <section>
@@ -236,6 +242,23 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
               value={s.textScale}
               onChange={(textScale) => update({ textScale })}
               display={`${Math.round(s.textScale * 100)}%`}
+            />
+            <Choice
+              label="Spacing"
+              value={s.spacing}
+              options={[
+                [0, 'Standard'],
+                [1, 'Roomy'],
+                [2, 'Extra roomy'],
+              ]}
+              onChange={(spacing) => update({ spacing })}
+              hint="More room between letters, words and lines on the reading page. Many readers with dyslexia find roomier text easier."
+            />
+            <Toggle
+              label="Line text up on the left"
+              hint="Keeps the gaps between words even, with no words broken across lines."
+              checked={s.ragged}
+              onChange={(ragged) => update({ ragged })}
             />
             <div className="fonts" role="radiogroup" aria-label="Typeface">
               {FONTS.map((f) => (

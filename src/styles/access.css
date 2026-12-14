@@ -45,3 +45,139 @@
     font-size: max(16px, 1em);
   }
 }
+
+/* ---- Comfortable text: spacing and left-aligned text on the reading page ---- */
+:root[data-spacing='1'] .sheet {
+  --sp-letter: 0.06em;
+  --sp-word: 0.16em;
+  --sp-line: 1.8;
+  --sp-para: 1.2em;
+}
+/* WCAG 1.4.12 text spacing, and a little more between words and lines. */
+:root[data-spacing='2'] .sheet {
+  --sp-letter: 0.12em;
+  --sp-word: 0.3em;
+  --sp-line: 2;
+  --sp-para: 2em;
+}
+:root:is([data-spacing='1'], [data-spacing='2']) .sheet :is(.stage__word, .context, .pv) {
+  letter-spacing: var(--sp-letter);
+  word-spacing: var(--sp-word);
+}
+:root:is([data-spacing='1'], [data-spacing='2']) .sheet :is(.context, .pv) {
+  line-height: var(--sp-line);
+}
+:root:is([data-spacing='1'], [data-spacing='2']) .sheet .pv__p {
+  margin-bottom: var(--sp-para);
+}
+/* Letter spacing trails each letter, so move the guide marks back over the middle of the focus letter. */
+:root:is([data-spacing='1'], [data-spacing='2']) .sheet .stage--guides :is(.stage__pivot, .stage__mid)::before,
+:root:is([data-spacing='1'], [data-spacing='2']) .sheet .stage--guides :is(.stage__pivot, .stage__mid)::after {
+  left: calc(50% - var(--sp-letter) / 2);
+}
+:root[data-spacing='2'] .sheet .stage__word {
+  line-height: 1.35;
+}
+
+:root[data-ragged='true'] .pv,
+:root[data-ragged='true'] .study__text {
+  text-align: left;
+  hyphens: manual;
+  -webkit-hyphens: manual;
+}
+
+/* ---- Windows contrast themes (forced colours): keep every state visible ---- */
+@media (forced-colors: active) {
+  .toggle__ui {
+    forced-color-adjust: none;
+    background: Canvas;
+    border: 2px solid CanvasText;
+  }
+  .toggle__ui::after {
+    top: 1px;
+    left: 1px;
+    background: CanvasText;
+  }
+  .toggle input:checked + .toggle__ui {
+    background: Highlight;
+    border-color: Highlight;
+  }
+  .toggle input:checked + .toggle__ui::after {
+    background: HighlightText;
+  }
+  .toggle input:focus-visible + .toggle__ui {
+    outline: 2px solid CanvasText;
+  }
+  .pv__w.is-here,
+  .pv__w.is-here-too {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+    outline: 1px solid Highlight;
+  }
+  .progressbar,
+  .rail::before {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
+  .progressbar span,
+  .rail__fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .speed input[type='range'] {
+    forced-color-adjust: none;
+  }
+  .speed input[type='range']::-webkit-slider-runnable-track {
+    background: linear-gradient(to right, Highlight var(--pct), GrayText var(--pct));
+  }
+  .speed input[type='range']::-moz-range-track {
+    background: linear-gradient(to right, Highlight var(--pct), GrayText var(--pct));
+  }
+  .speed input[type='range']::-webkit-slider-thumb {
+    background: Canvas;
+    border-color: Highlight;
+  }
+  .choice__opts button.is-on {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .stage__pivot {
+    forced-color-adjust: none;
+    color: Highlight;
+  }
+  .stage--guides :is(.stage__pivot, .stage__mid)::before,
+  .stage--guides :is(.stage__pivot, .stage__mid)::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+
+/* ---- Large text on a narrow screen (the browser's text size at 150% on a 320 px phone): keep everything on screen ---- */
+.sheet {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 30em) {
+  .reader__bar .btn {
+    min-width: 44px;
+    padding-inline: 10px;
+    justify-content: center;
+    gap: 0;
+  }
+  .reader__tools {
+    gap: 0;
+  }
+  .controls .btn--round {
+    width: 44px;
+    height: 44px;
+  }
+  .controls .btn--play {
+    width: 56px;
+    height: 56px;
+  }
+  .controls__buttons {
+    gap: 2px;
+  }
+}

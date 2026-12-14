@@ -35,6 +35,7 @@ import { download, makeBackup, restoreBackup } from './lib/export';
 import { useSync } from './hooks/useSync';
 import { applyUpdate } from './lib/swUpdate';
 import { Toast } from './components/Toast';
+import { applyComfort, mediaNow, pickTheme, watchMedia } from './lib/comfort';
 
 // The study page is opt-in, so it loads only when opened.
 const Study = lazy(() => import('./components/Study').then((m) => ({ default: m.Study })));
@@ -130,11 +131,16 @@ export default function App() {
     return () => mq?.removeEventListener('change', on);
   }, []);
 
+  // Windows contrast themes and "increase contrast" settings can switch Matilda to high contrast.
+  const [deviceContrast, setDeviceContrast] = useState(() => mediaNow('(prefers-contrast: more)'));
+  useEffect(() => watchMedia('(prefers-contrast: more)', setDeviceContrast), []);
+
   useEffect(() => {
     saveSettings(settings);
-    applyTheme(themeById(settings.darkTheme && deviceDark ? settings.darkTheme : settings.theme));
+    applyTheme(themeById(pickTheme(settings, { dark: deviceDark, contrast: deviceContrast })));
     applyFont(fontById(settings.font));
-  }, [settings, deviceDark]);
+    applyComfort(settings);
+  }, [settings, deviceDark, deviceContrast]);
 
   const refresh = useCallback(async () => {
     const list = await listBooks();
