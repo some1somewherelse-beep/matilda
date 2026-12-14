@@ -5,6 +5,7 @@ import {
   addPara,
   attachQuote,
   detachQuote,
+  feedbackFor,
   filterQuotes,
   isEmptyPlan,
   missingQuotes,
@@ -12,6 +13,8 @@ import {
   movePara,
   moveQuote,
   newPlan,
+  overallStale,
+  paraFeedback,
   planFileName,
   planMarkdown,
   planQuotes,
@@ -197,5 +200,49 @@ describe('essay plans in storage', () => {
     await clear();
     await restoreBackup(file);
     expect((await listEssays()).map((p) => p.id)).toEqual(['p1']);
+  });
+});
+
+describe('argument feedback', () => {
+  const plan = (): EssayPlan => {
+    let p = { ...newPlan('fb', undefined, 1), question: 'Q', argument: 'Arg' };
+    p = setPoint(p, p.paras[0].id, 'Point A1');
+    p = addPara(p, 'Point A2');
+    return p;
+  };
+  const result = {
+    overall: 'Fine.',
+    paragraphs: [
+      { n: 1, verdict: 'supports' as const, comment: 'About A1.' },
+      { n: 2, verdict: 'off' as const, comment: 'About A2.' },
+      { n: 7, verdict: 'off' as const, comment: 'No such paragraph.' },
+    ],
+  };
+
+  it('moves with its paragraph when paragraphs are reordered', () => {
+    const p = plan();
+    const fb = feedbackFor(p, result);
+    expect(Object.keys(fb.paras)).toHaveLength(2);
+    const moved = movePara(p, p.paras[0].id, 1);
+    expect(moved.paras.map((x) => paraFeedback(fb, x)?.comment)).toEqual(['About A2.', 'About A1.']);
+    expect(moved.paras.every((x) => !paraFeedback(fb, x)?.stale)).toBe(true);
+  });
+
+  it('goes with a removed paragraph and is none for a new one', () => {
+    const p = plan();
+    const fb = feedbackFor(p, result);
+    const fewer = addPara(removePara(p, p.paras[0].id), 'New');
+    expect(fewer.paras.map((x) => paraFeedback(fb, x)?.comment ?? null)).toEqual(['About A2.', null]);
+  });
+
+  it('is marked as out of date once the paragraph or argument changes', () => {
+    const p = plan();
+    const fb = feedbackFor(p, result);
+    const edited = setPoint(p, p.paras[1].id, 'Point A2, rewritten');
+    expect(paraFeedback(fb, edited.paras[0])?.stale).toBe(false);
+    expect(paraFeedback(fb, edited.paras[1])?.stale).toBe(true);
+    expect(paraFeedback(fb, attachQuote(p, p.paras[0].id, 'q9').paras[0])?.stale).toBe(true);
+    expect(overallStale(fb, p)).toBe(false);
+    expect(overallStale(fb, { ...p, argument: 'Another' })).toBe(true);
   });
 });

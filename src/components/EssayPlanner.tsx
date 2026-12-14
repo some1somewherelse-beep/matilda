@@ -11,11 +11,14 @@ import {
   addPara,
   attachQuote,
   detachQuote,
+  feedbackFor,
   filterQuotes,
   isEmptyPlan,
   movePara,
   moveQuote,
   newPlan,
+  overallStale,
+  paraFeedback,
   planFileName,
   planMarkdown,
   planQuotes,
@@ -26,6 +29,7 @@ import {
   removePara,
   setPoint,
   type EssayPlan,
+  type PlanFeedback,
 } from '../lib/essay';
 
 const VERDICT: Record<ArgumentCheck['paragraphs'][number]['verdict'], string> = {
@@ -54,10 +58,12 @@ export function EssayPlanner({
   const [picking, setPicking] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [note, setNote] = useState('');
-  const [check, setCheck] = useState<{ busy?: boolean; error?: string; result?: ArgumentCheck; planId?: string }>({});
+  const [check, setCheck] = useState<{ busy?: boolean; error?: string; result?: PlanFeedback; planId?: string }>({});
   const work = useAiWork(settings.aiProvider);
   const card = useRef<HTMLDivElement>(null);
   const dirty = useRef(false);
+  // Plans already in storage: emptying one of these is a change worth saving.
+  const stored = useRef(new Set<string>());
   useDialog(card, true, '#ep-question');
 
   useEffect(() => {
@@ -75,6 +81,7 @@ export function EssayPlanner({
     let live = true;
     void listEssays().then((all) => {
       if (!live) return;
+      for (const p of all) stored.current.add(p.id);
       setPlans(all);
       const usesBook = (p: EssayPlan) => p.bookId === bookId || planQuotes(p, quotes).some((q) => q.bookId === bookId);
       const start = bookId ? all.find(usesBook) : all[0];
@@ -85,23 +92,26 @@ export function EssayPlanner({
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Save a moment after each change; an untouched empty plan is never stored.
+  // Store a changed plan and keep the list in step; a new plan stays unstored until something is typed.
+  const persist = (p: EssayPlan) => {
+    dirty.current = false;
+    if (isEmptyPlan(p) && !stored.current.has(p.id)) return;
+    stored.current.add(p.id);
+    void saveEssay(p);
+    setPlans((ps) => [p, ...(ps ?? []).filter((x) => x.id !== p.id)]);
+  };
+  // Save a moment after each change.
   useEffect(() => {
     if (!dirty.current) return;
-    const t = window.setTimeout(() => {
-      if (isEmptyPlan(plan)) return;
-      void saveEssay(plan);
-      setPlans((ps) => [plan, ...(ps ?? []).filter((p) => p.id !== plan.id)]);
-      dirty.current = false;
-    }, 400);
+    const t = window.setTimeout(() => persist(plan), 400);
     return () => window.clearTimeout(t);
-  }, [plan]);
+  }, [plan]); // eslint-disable-line react-hooks/exhaustive-deps
   // Save straight away on close, so nothing typed in the last moment is lost.
   const latest = useRef(plan);
   latest.current = plan;
   useEffect(
     () => () => {
-      if (dirty.current && !isEmptyPlan(latest.current)) void saveEssay(latest.current);
+      if (dirty.current && (!isEmptyPlan(latest.current) || stored.current.has(latest.current.id))) void saveEssay(latest.current);
     },
     [],
   );
@@ -112,7 +122,8 @@ export function EssayPlanner({
     setPlanRaw((p) => ({ ...fn(p), updatedAt: Date.now() }));
   };
   const switchTo = (p: EssayPlan) => {
-    if (dirty.current && !isEmptyPlan(plan)) void saveEssay(plan);
+    // Save what was typed in the last moment, into the list too, so coming back finds it.
+    if (dirty.current) persist(plan);
     dirty.current = false;
     setPlanRaw(p);
     setPicking(null);
@@ -124,7 +135,8 @@ export function EssayPlanner({
   const byId = useMemo(() => new Map(quotes.map((q) => [q.id, q])), [quotes]);
   const confidential = useMemo(() => new Set(books.filter((b) => b.confidential).map((b) => b.id)), [books]);
   const saved = plans ?? [];
-  const listed = saved.some((p) => p.id === plan.id) ? saved : isEmptyPlan(plan) ? saved : [plan, ...saved];
+  const isStored = saved.some((p) => p.id === plan.id);
+  const listed = isStored ? saved : isEmptyPlan(plan) ? saved : [plan, ...saved];
 
   // Focus follows a moved paragraph or quote, so the keyboard can keep moving it.
   const focusSoon = (id: string, fallback: string) =>
@@ -143,6 +155,7 @@ export function EssayPlanner({
   };
 
   const runCheck = async () => {
+    const checked = plan;
     const used = planQuotes(plan, quotes);
     setCheck({ busy: true, planId: plan.id });
     try {
@@ -162,7 +175,8 @@ export function EssayPlanner({
         },
         used.some((q) => confidential.has(q.bookId)),
       );
-      setCheck({ result, planId: plan.id });
+      // Held by paragraph, so it moves with a paragraph that is moved and goes with one that is removed.
+      setCheck({ result: feedbackFor(checked, result), planId: plan.id });
     } catch (e) {
       setCheck({ error: (e as Error).message, planId: plan.id });
     }
@@ -186,7 +200,7 @@ export function EssayPlanner({
             Close
           </button>
         </div>
-        {(listed.length > 1 || !isEmptyPlan(plan)) && (
+        {(listed.length > 1 || !isEmptyPlan(plan) || isStored) && (
           <div className="row ep__plans">
             {listed.length > 1 && (
               <select
@@ -210,7 +224,7 @@ export function EssayPlanner({
                 Start a new plan
               </button>
             )}
-            {!isEmptyPlan(plan) &&
+            {(!isEmptyPlan(plan) || isStored) &&
               (confirmDelete ? (
                 <span>
                   Delete this plan?{' '}
@@ -219,6 +233,7 @@ export function EssayPlanner({
                     className="link link--danger"
                     onClick={async () => {
                       await deleteEssay(plan.id);
+                      stored.current.delete(plan.id);
                       const rest = saved.filter((p) => p.id !== plan.id);
                       setPlans(rest);
                       dirty.current = false;
@@ -265,13 +280,14 @@ export function EssayPlanner({
           <p className="ep__overall">
             <span className="ep__label">Feedback: </span>
             {feedback.result.overall}
+            {overallStale(feedback.result, plan) && <span className="muted small"> (Given before you changed the question or argument.)</span>}
           </p>
         )}
 
         <ol className="ep__paras">
           {plan.paras.map((x, i) => {
             const n = i + 1;
-            const fb = feedback.result?.paragraphs.find((f) => f.n === n);
+            const fb = paraFeedback(feedback.result, x);
             return (
               <li key={x.id} className="ep__para">
                 <div className="row row--between ep__para-head">
@@ -330,6 +346,7 @@ export function EssayPlanner({
                 {fb && (
                   <p className={`ep__fb ep__fb--${fb.verdict}`}>
                     <span className="ep__badge">{VERDICT[fb.verdict]}</span> {fb.comment}
+                    {fb.stale && <span className="muted small"> (Given before you changed this paragraph.)</span>}
                   </p>
                 )}
                 {x.quoteIds.length > 0 && (

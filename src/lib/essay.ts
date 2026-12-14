@@ -33,6 +33,43 @@ export const newPara = (point = ''): EssayPara => ({ id: rid(), point, quoteIds:
 /** Nothing typed and no quotes: not worth keeping. */
 export const isEmptyPlan = (p: EssayPlan) => !p.question.trim() && !p.argument.trim() && p.paras.every((x) => !x.point.trim() && !x.quoteIds.length);
 
+/** AI feedback on one paragraph, as "Check my argument" gives it by paragraph number. */
+export interface ParaVerdict {
+  n: number;
+  verdict: 'supports' | 'partly' | 'off';
+  comment: string;
+}
+
+/** Feedback held by paragraph id, with what each paragraph said when it was checked. */
+export interface PlanFeedback {
+  overall: string;
+  /** The question and argument as checked. */
+  argued: string;
+  paras: Record<string, { verdict: ParaVerdict['verdict']; comment: string; was: string }>;
+}
+
+const paraKey = (x: EssayPara) => `${x.point.trim()}\u0000${x.quoteIds.join(',')}`;
+const arguedKey = (p: EssayPlan) => `${p.question.trim()}\u0000${p.argument.trim()}`;
+
+/** Tie feedback given by paragraph number to the paragraphs of the plan that was checked, so it moves with them. */
+export function feedbackFor(checked: EssayPlan, result: { overall: string; paragraphs: ParaVerdict[] }): PlanFeedback {
+  const paras: PlanFeedback['paras'] = {};
+  for (const f of result.paragraphs) {
+    const x = checked.paras[f.n - 1];
+    if (x && !paras[x.id]) paras[x.id] = { verdict: f.verdict, comment: f.comment, was: paraKey(x) };
+  }
+  return { overall: result.overall, argued: arguedKey(checked), paras };
+}
+
+/** A paragraph's feedback, and whether the paragraph has changed since it was checked. */
+export function paraFeedback(fb: PlanFeedback | undefined, x: EssayPara): { verdict: ParaVerdict['verdict']; comment: string; stale: boolean } | null {
+  const f = fb?.paras[x.id];
+  return f ? { verdict: f.verdict, comment: f.comment, stale: f.was !== paraKey(x) } : null;
+}
+
+/** The question or argument has changed since the plan was checked. */
+export const overallStale = (fb: PlanFeedback, p: EssayPlan) => fb.argued !== arguedKey(p);
+
 /** A short name for a plan: its question, else its argument, else "Untitled plan". */
 export function planTitle(p: EssayPlan, max = 70): string {
   const t = (p.question.trim() || p.argument.trim() || 'Untitled plan').replace(/\s+/g, ' ');
