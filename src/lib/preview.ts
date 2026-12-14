@@ -31,9 +31,15 @@ const NOT_NAMES = new Set(
     'Mr Mrs Ms Miss Dr Sir Madam Madame Mme Mlle Monsieur Messrs St Esq Prof Rev Lord Lady ' +
     'Monday Tuesday Wednesday Thursday Friday Saturday Sunday ' +
     'January February March April May June July August September October November December ' +
-    'Chapter Book Part Canto Act Scene Volume'
+    'Chapter Book Part Canto Act Scene Volume ' +
+    // Words always or often capitalised that are never names: the pronoun I, O, and words that open a line of verse or a speech.
+    'I O Oh Ah Alas Ay Aye Nay Yes No But And Or Nor For Yet So Then Upon Thus Now Here There The A An This That These Those ' +
+    'What When Where Why How Who Whom Whose Which If Though Although As At By In On Of To With From Thou Thee Thy Thine ' +
+    'He She It We You They Me Him Her Us Them My His Its Our Your Their'
   ).split(' '),
 );
+// "I’ll", "I’m", "I’ve", "I’d": the pronoun I is capitalised wherever it falls.
+const PRONOUN_I = /^I'(ll|m|ve|d|s)$/;
 
 const capitalised = (w: string) => /^\p{Lu}\p{Ll}+$/u.test(w.replace(/['’-]/g, ''));
 // Speech and asides start with a capital after a quotation mark or a dash.
@@ -138,7 +144,8 @@ export function chapterPreview(tk: Tokenized, chapter: number): ChapterPreview {
       capitalised(c) &&
       c.length >= 2 &&
       !t.sentenceStart &&
-      !(para?.verse && lineStart(tk, i)) &&
+      // A capital at the start of a line (verse, or the short lines of a speech or letter) says nothing about a name.
+      !lineStart(tk, i) &&
       !OPENS.test(t.text) &&
       !/[:;]$/.test(tk.tokens[i - 1]?.text ?? '')
     )
@@ -150,7 +157,7 @@ export function chapterPreview(tk: Tokenized, chapter: number): ChapterPreview {
   const names: (PreviewName & { first: number })[] = [];
   for (const c of midSentence) {
     const here = inChapter.get(c)!;
-    if (here.count < 2 || NOT_NAMES.has(c)) continue;
+    if (here.count < 2 || NOT_NAMES.has(c) || PRONOUN_I.test(c)) continue;
     // A word mostly written in lower case elsewhere is an ordinary word at a line start or in a title.
     const exact = book.exact.get(c) ?? 0;
     const low = (book.lower.get(c.toLowerCase()) ?? 0) - exact;
