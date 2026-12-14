@@ -1,5 +1,6 @@
 import type { Chapter, ParsedBook, Para } from '../types';
-import { cleanParas, normalizeChars, type CleanOptions } from '../clean';
+import { cleanParas, hyphenWords, normalizeChars, pageNumberLines, type CleanOptions } from '../clean';
+import { decodeText, rtfToText } from './decode';
 import { parseHtmlString, walkHtml } from './html';
 import { autoChapters, chaptersFromHeadings, looksLikeHeading, mergeVerseLines, parasFromText, prettyTitle, wordCount } from './structure';
 
@@ -12,7 +13,11 @@ export const ACCEPT = [
 export const FORMATS_LABEL = 'PDF, EPUB, Word, text, Markdown, web pages, RTF, OpenDocument and FB2';
 
 const titleFromName = (name: string) =>
-  name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Untitled';
+  name
+    .replace(/\.[^.]+$/, '')
+    .replace(/[_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim() || 'Untitled';
 
 function htmlBook(html: string, name: string, o: CleanOptions): ParsedBook {
   const doc = parseHtmlString(html);
@@ -37,14 +42,7 @@ function markdownBook(text: string, name: string): ParsedBook {
   const paras: Para[] = [];
   const title = text.match(/^#\s+(.+)$/m)?.[1]?.trim() ?? titleFromName(name);
   const body = text.replace(/```[\s\S]*?```/g, '');
-  for (const block of body.split(/\n\s*\n/)) {
-    const t = block.trim();
-    if (!t) continue;
-    const h = t.match(/^(#{1,3})\s+(.+)$/);
-    if (h && !t.includes('\n')) {
-      paras.push({ text: h[2].replace(/[*_`]/g, ''), heading: h[1].length <= 2 ? true : undefined });
-      continue;
-    }
+  const addText = (t: string) => {
     const plain = t
       .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
@@ -53,19 +51,25 @@ function markdownBook(text: string, name: string): ParsedBook {
       .replace(/[*_`~]+/g, '')
       .replace(/\n/g, ' ');
     if (plain.trim()) paras.push({ text: plain.trim() });
+  };
+  for (const block of body.split(/\n\s*\n/)) {
+    if (!block.trim()) continue;
+    // A heading line can come straight before or after text, with no blank line between.
+    let rest: string[] = [];
+    for (const line of block.split('\n')) {
+      const h = line.trim().match(/^(#{1,6})\s+(.+?)(\s+#+)?$/);
+      if (!h) {
+        rest.push(line);
+        continue;
+      }
+      addText(rest.join('\n'));
+      rest = [];
+      paras.push({ text: h[2].replace(/[*_`]/g, ''), heading: h[1].length <= 2 ? true : undefined });
+    }
+    addText(rest.join('\n'));
   }
   const chapters = paras.some((p) => p.heading) ? chaptersFromHeadings(paras, title) : autoChapters(paras, title);
   return { title, chapters };
-}
-
-function rtfToText(rtf: string): string {
-  let s = rtf.replace(/\\par[d]?\b/g, '\n\n').replace(/\\line\b/g, '\n').replace(/\\tab\b/g, ' ');
-  s = s.replace(/\\'([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
-  s = s.replace(/\\u(-?\d+)\??/g, (_, n) => String.fromCharCode((Number(n) + 65536) % 65536));
-  // Drop destination groups (fonts, colours, metadata, pictures).
-  s = s.replace(/\{\\\*[^{}]*\}/g, '').replace(/\{\\(fonttbl|colortbl|stylesheet|info|pict)[\s\S]*?\}\s*\}/g, '');
-  s = s.replace(/\\[a-z]+-?\d* ?/gi, '').replace(/[{}]/g, '').replace(/\\([\\{}])/g, '$1');
-  return s;
 }
 
 function fb2Book(text: string, name: string): ParsedBook {
@@ -80,7 +84,13 @@ function fb2Book(text: string, name: string): ParsedBook {
     const head = sec.querySelector(':scope > title')?.textContent?.replace(/\s+/g, ' ').trim() || `Chapter ${chapters.length + 1}`;
     const paras: Para[] = [];
     sec.querySelectorAll('p, stanza').forEach((el) => {
-      if (el.tagName === 'stanza') paras.push({ text: Array.from(el.querySelectorAll('v')).map((v) => v.textContent ?? '').join('\n'), verse: true });
+      if (el.tagName === 'stanza')
+        paras.push({
+          text: Array.from(el.querySelectorAll('v'))
+            .map((v) => v.textContent ?? '')
+            .join('\n'),
+          verse: true,
+        });
       else if (!el.closest('stanza')) paras.push({ text: el.textContent ?? '', heading: el.closest('title') ? true : undefined });
     });
     chapters.push({ title: head, paras });
@@ -152,14 +162,17 @@ export async function importFile(file: File, o: CleanOptions, onProgress?: (f: n
       if (metaAuthor) book.author = metaAuthor;
       break;
     }
-    case 'html': case 'htm': case 'xhtml':
-      book = htmlBook(await file.text(), file.name, o);
+    case 'html':
+    case 'htm':
+    case 'xhtml':
+      book = htmlBook(decodeText(await file.arrayBuffer()), file.name, o);
       break;
-    case 'md': case 'markdown':
-      book = markdownBook(await file.text(), file.name);
+    case 'md':
+    case 'markdown':
+      book = markdownBook(decodeText(await file.arrayBuffer()), file.name);
       break;
     case 'rtf': {
-      const text = rtfToText(await file.text());
+      const text = rtfToText(decodeText(await file.arrayBuffer()));
       book = { title: titleFromName(file.name), chapters: autoChapters(parasFromText(text), titleFromName(file.name)) };
       break;
     }
@@ -169,16 +182,19 @@ export async function importFile(file: File, o: CleanOptions, onProgress?: (f: n
       });
       break;
     case 'fb2':
-      book = fb2Book(await file.text(), file.name);
+      book = fb2Book(decodeText(await file.arrayBuffer()), file.name);
       break;
-    case 'mobi': case 'azw': case 'azw3': case 'kfx':
+    case 'mobi':
+    case 'azw':
+    case 'azw3':
+    case 'kfx':
       throw new Error('Matilda can’t open Kindle files (MOBI, AZW). Convert the book to EPUB with the free Calibre app, then add the EPUB.');
     case 'doc':
       throw new Error('Older Word .doc files can’t be read in the browser. Open it in Word or Google Docs and save it as .docx, then import that.');
     case 'pages':
       throw new Error('Pages files can’t be read in the browser. In Pages, choose File, Export To, Word or EPUB, then import that file.');
     default: {
-      const text = await file.text();
+      const text = decodeText(await file.arrayBuffer());
       if (/^\s*<(!doctype html|html)/i.test(text)) book = htmlBook(text, file.name, o);
       else book = textBook(text, titleFromName(file.name));
     }
@@ -195,21 +211,50 @@ export function textBook(text: string, title: string): ParsedBook {
   if (start >= 0) body = t.slice(t.indexOf('\n', start) + 1, end > start ? end : undefined);
   const banner = t.slice(0, 2000).match(/Project Gutenberg e?Book of (.+?)(?:,? by ([^\n]+))?\s*$/im);
   const gTitle = t.match(/^Title:\s*(.+)$/m)?.[1]?.trim() || banner?.[1]?.trim();
-  return { title: gTitle || title, author: t.match(/^Author:\s*(.+)$/m)?.[1]?.trim() || banner?.[2]?.trim(), chapters: autoChapters(parasFromText(body), gTitle || title) };
+  // Project Gutenberg wraps lines between words, so a hyphen at a line end belongs to the word ("drawing-room").
+  const hw = hyphenWords(body, start >= 0 || !!banner);
+  return {
+    title: gTitle || title,
+    author: t.match(/^Author:\s*(.+)$/m)?.[1]?.trim() || banner?.[2]?.trim(),
+    chapters: autoChapters(parasFromText(body, hw), gTitle || title),
+  };
 }
 
 export function finalize(book: ParsedBook, format: string, o: CleanOptions): ImportResult {
-  const chapters = book.chapters
-    .map((c) => ({ title: prettyTitle(normalizeChars(c.title)) || 'Untitled section', paras: cleanParas(mergeVerseLines(markTitleLines(c.title, c.paras)), o) }))
+  const chapters = (o.removeLineNumbers ? withoutPageNumbers(book.chapters) : book.chapters)
+    .map((c) => ({
+      title: prettyTitle(normalizeChars(c.title)) || 'Untitled section',
+      paras: cleanParas(mergeVerseLines(markTitleLines(c.title, c.paras)), o),
+    }))
     .filter((c) => c.paras.length > 0);
   if (!chapters.length) throw new Error('No readable text was found in this file.');
   const wc = chapters.reduce((n, c) => n + wordCount(c.paras), 0);
   return { ...book, ...titleAndAuthor(book.title, book.author), chapters, format, wordCount: wc };
 }
 
+/** Page numbers left in the text (a run of lone numbers a page apart), found across the whole book. */
+function withoutPageNumbers(chapters: Chapter[]): Chapter[] {
+  const all = chapters.flatMap((c) => c.paras);
+  const drop = pageNumberLines(all);
+  if (!drop.size) return chapters;
+  let at = 0;
+  return chapters.map((c) => ({
+    ...c,
+    paras: c.paras.map((p) => {
+      const pi = at++;
+      const lines = p.text.split('\n');
+      if (!lines.some((_, li) => drop.has(`${pi}:${li}`))) return p;
+      const keep = lines.map((_, li) => !drop.has(`${pi}:${li}`));
+      return { ...p, text: lines.filter((_, li) => keep[li]).join('\n'), linePages: p.linePages?.filter((_, li) => keep[li]) };
+    }),
+  }));
+}
+
 /** Tidy metadata: drop placeholder authors and split "Title by Author". */
 export function titleAndAuthor(rawTitle: string, rawAuthor?: string): { title: string; author?: string } {
-  let title = normalizeChars(rawTitle).trim().replace(/^The Project Gutenberg e?Book of\s+/i, '');
+  let title = normalizeChars(rawTitle)
+    .trim()
+    .replace(/^The Project Gutenberg e?Book of\s+/i, '');
   let author = rawAuthor ? normalizeChars(rawAuthor).trim() : undefined;
   if (author && /^(unknown|anonymous|n\/?a|none|author|calibre.*|admin(istrator)?|user)$/i.test(author)) author = undefined;
   const by = title.match(/^(.{2,}?),?\s+by\s+([A-Z][\p{L}.'’ -]{2,60})$/u);
@@ -222,12 +267,18 @@ export function titleAndAuthor(rawTitle: string, rawAuthor?: string): { title: s
 
 /** Lines at the top of a chapter that repeat its title are headings, not text to run on from. */
 function markTitleLines(title: string, paras: Para[]): Para[] {
-  const key = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  const t = key(title);
+  const key = (t: string) =>
+    t
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+  const titles = [key(title), key(prettyTitle(title))].map((t) => ` ${t} `);
   return paras.map((p, i) => {
     if (p.heading || p.text.includes('\n')) return p;
     const k = key(p.text);
-    if ((i < 4 && k && t.includes(k)) || looksLikeHeading(p.text)) return { ...p, heading: true };
+    // Whole words of the title ("BOOK 1", "The Boy and the Goddess"), not any few letters ("No.").
+    const inTitle = i < 4 && (k.includes(' ') || k.length >= 4 || titles.some((t) => t === ` ${k} `)) && titles.some((t) => t.includes(` ${k} `));
+    if (inTitle || looksLikeHeading(p.text)) return { ...p, heading: true };
     return p;
   });
 }

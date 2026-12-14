@@ -45,6 +45,7 @@ export function tokenize(chapters: Chapter[]): Tokenized {
             lineEnd: lastInLine && !lastInPara && (!!p.verse || line.length < 50),
             sentenceStart,
             page: p.linePages?.[li] ?? p.page,
+            line: p.lineNos?.[li],
           });
           sentenceStart = stop >= 2;
         });

@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import type { Chapter, ParsedBook, Para } from '../types';
 import { walkHtml, type WalkOptions } from './html';
-import { chaptersFromText, pickStructure } from './structure';
+import { chaptersFromHeadings, chaptersFromText, evenSections, pickStructure, wordCount } from './structure';
 
 interface TocEntry {
   title: string;
@@ -139,7 +139,7 @@ export async function parseEpub(data: ArrayBuffer, o: WalkOptions): Promise<Pars
   const fromEntries = (list: TocEntry[]): Chapter[] => {
     const starts: { at: number; title: string }[] = [];
     for (const e of list) {
-      const at = e.frag ? anchorAt.get(`${e.file}#${e.frag}`) ?? fileStart.get(e.file) : fileStart.get(e.file);
+      const at = e.frag ? (anchorAt.get(`${e.file}#${e.frag}`) ?? fileStart.get(e.file)) : fileStart.get(e.file);
       if (at !== undefined) starts.push({ at, title: e.title });
     }
     starts.sort((x, y) => x.at - y.at);
@@ -154,7 +154,31 @@ export async function parseEpub(data: ArrayBuffer, o: WalkOptions): Promise<Pars
 
   const options: Chapter[][] = candidates.map(fromEntries);
   options.push(chaptersFromText(allParas));
-  return { title, author, chapters: pickStructure(options) };
+  if (!options.slice(0, candidates.length).some((o) => o.length >= 2)) {
+    // No usable contents: try the book's own files, then its headings.
+    const files: Chapter[] = [];
+    docs.forEach(({ href }, k) => {
+      const from = fileStart.get(href)!;
+      const to = k + 1 < docs.length ? fileStart.get(docs[k + 1].href)! : allParas.length;
+      const paras = allParas.slice(from, to);
+      if (!paras.length) return;
+      // A cover or title page joins the file after it.
+      const prev = files[files.length - 1];
+      if (prev && wordCount(prev.paras) < 40) {
+        prev.paras.push(...paras);
+        if (/^Section \d+$/.test(prev.title)) prev.title = fileTitle(paras, files.length);
+      } else files.push({ title: fileTitle(paras, files.length + 1), paras });
+    });
+    options.push(files, chaptersFromHeadings(allParas, 'Opening pages'));
+  }
+  const chapters = pickStructure(options);
+  return { title, author, chapters: chapters.length >= 2 || wordCount(allParas) <= 3500 ? chapters : evenSections(allParas, title) };
+}
+
+/** A chapter title from a file's first heading, else its number. */
+function fileTitle(paras: Para[], n: number): string {
+  const h = paras.slice(0, 6).find((p) => p.heading);
+  return h ? h.text.replace(/\s+/g, ' ').trim().slice(0, 80) : `Section ${n}`;
 }
 
 /**
@@ -195,10 +219,11 @@ function spacedText(el: Element): string {
   const parts: string[] = [];
   const walk = (n: Node) => {
     if (n.nodeType === 3) parts.push(n.nodeValue ?? '');
-    else n.childNodes.forEach((c) => {
-      walk(c);
-      if (c.nodeType === 1) parts.push(' ');
-    });
+    else
+      n.childNodes.forEach((c) => {
+        walk(c);
+        if (c.nodeType === 1) parts.push(' ');
+      });
   };
   walk(el);
   return parts.join('').replace(/\s+/g, ' ').trim();

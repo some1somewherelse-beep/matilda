@@ -1,20 +1,41 @@
 import type { Chapter, Para } from '../types';
+import { hyphenWords, joinBroken, type HyphenWords } from '../clean';
 
-const HEADING_WORDS =
-  /^(chapter|book|part|canto|act|scene|section|prologue|epilogue|introduction|preface|foreword|afterword|letter|volume|stave|appendix|interlude|conclusion)\b[\s\dIVXLCivxlc.:—–-]*/i;
+const NUM_WORD =
+  '(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ]?(?:one|two|three|four|five|six|seven|eight|nine|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth))?|' +
+  'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|' +
+  'first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|' +
+  'twentieth|thirtieth|fortieth|fiftieth|last|final)';
+/** A division word followed by a real number: "Chapter 12", "BOOK IV", "Part One", "Book the First", "BOOK 1The Boy". */
+const NUMBERED_HEAD = new RegExp(
+  `^(?:chapter|book|part|canto|act|scene|section|stave|volume|letter|appendix)\\s+(?:\\d{1,4}(?!\\d)|(?:[IVXLC]+|${NUM_WORD}|the\\s+${NUM_WORD})(?![\\p{L}'’]))`,
+  'iu',
+);
+/** Headings that stand on their own: "Prologue", "Introduction". */
+const LONE_HEAD =
+  /^(prologue|epilogue|introduction|preface|foreword|afterword|interlude|conclusion|appendix|contents|epigraph|dedication|acknowledg(e)?ments|postscript|coda)\b/i;
 const ROMAN = /^(?=[IVXLC])M*(C[MD]|D?C{0,3})(X[CL]|L?X{0,3})(I[XV]|V?I{0,3})\.?$/;
-const WORD_NUMBER = /^(chapter\s+)?(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)(\b.*)?$/i;
 
 /** Is this short line a chapter heading in plain or PDF text? */
 export function looksLikeHeading(line: string): boolean {
   const t = line.trim();
   if (!t || t.length > 70) return false;
-  // "CHAPTER I." and "Book 2." end in a full stop but are still headings.
-  const numbered = /^(chapter|book|part|canto|act|scene|section|stave|volume|letter)\s+([\dIVXLCivxlc]+|[a-z]+)(\.|[.:]\s+[^.]{1,60}\.)$/i.test(t);
-  if (/[.,;]$/.test(t) && !ROMAN.test(t) && !numbered) return false;
-  if (HEADING_WORDS.test(t) && t.split(/\s+/).length <= 10) return true;
+  const words = t.split(/\s+/).length;
+  const head = t.match(NUMBERED_HEAD);
+  if (head) {
+    const rest = t.slice(head[0].length);
+    if (words > 10) return false;
+    // "Part I wanted to stay": the pronoun, not a numeral.
+    if (/\sI$/.test(head[0]) && /^\s+\p{Ll}/u.test(rest)) return false;
+    // "CHAPTER I." and "CHAPTER 1. The Beginning." end in a full stop but are still headings;
+    // "Chapter 1. It was long. Then more." is text.
+    if (/[.,;]$/.test(t)) return /^(\.|[.:]\s+[^.]{1,60}\.)$/.test(rest);
+    return true;
+  }
+  // "Part of me wanted to stay!", "Letter? What letter?": sentences, not headings.
+  if (/[!?]["'’”»)]*$/.test(t)) return false;
+  if (LONE_HEAD.test(t)) return words <= 8 && (!/[.,;:]$/.test(t) || words === 1);
   if (ROMAN.test(t)) return true;
-  if (WORD_NUMBER.test(t) && t.split(/\s+/).length <= 6 && /^chapter/i.test(t)) return true;
   return false;
 }
 
@@ -32,7 +53,7 @@ export function chaptersFromHeadings(paras: Para[], fallbackTitle: string): Chap
     if (p.heading) {
       // Consecutive headings ("BOOK ONE" / "The Wrath of Achilles") merge.
       if (cur && cur.paras.length > 0 && cur.paras.every((x) => x.heading)) {
-        cur.title += ': ' + p.text;
+        cur.title = cur.title.replace(/\s*[.:]+$/, '') + ': ' + p.text.replace(/\n/g, ' ');
         cur.paras.push(p);
         continue;
       }
@@ -86,27 +107,32 @@ export function evenSections(paras: Para[], title: string): Chapter[] {
  * Plain text → paragraphs. Blank lines separate paragraphs. A block whose
  * lines are mostly short is treated as verse and keeps its line breaks.
  */
-export function parasFromText(text: string): Para[] {
+export function parasFromText(text: string, hw?: HyphenWords): Para[] {
+  const words = hw ?? hyphenWords(text);
   const blocks = text.split(/\n\s*\n/);
   const out: Para[] = [];
   for (const b of blocks) {
-    const lines = b.split('\n').map((l) => l.trim()).filter(Boolean);
+    const lines = b
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
     if (!lines.length) continue;
-    out.push(...parasFromLines(lines));
+    out.push(...parasFromLines(lines, words));
   }
   return out;
 }
 
 /** Lines of one block: decide prose vs verse, then join. */
-export function parasFromLines(lines: string[]): Para[] {
+export function parasFromLines(lines: string[], hw?: HyphenWords): Para[] {
   if (lines.length === 1) return [{ text: lines[0] }];
   const maxLen = Math.max(...lines.map((l) => l.length));
   const shortLines = lines.filter((l) => l.length < maxLen * 0.75).length;
   const endsOpen = lines.filter((l) => !/[.!?:;"”’]$/.test(l)).length;
   const verse = lines.length >= 3 && shortLines / lines.length > 0.5 && maxLen < 80 && endsOpen / lines.length > 0.3;
   if (verse) return [{ text: lines.join('\n'), verse: true }];
-  // Prose with hard wraps: join with spaces, rejoin broken hyphenation.
-  const joined = lines.join('\n').replace(/(\p{Ll})[-‐]\n(\p{Ll})/gu, '$1$2').replace(/\n/g, ' ');
+  // Prose with hard wraps: join with spaces, rejoin words broken at a line end (only there).
+  let joined = lines[0];
+  for (const l of lines.slice(1)) joined = /\p{Ll}[-‐]$/u.test(joined) && /^\p{Ll}/u.test(l) ? joinBroken(joined, l, hw) : joined + ' ' + l;
   return [{ text: joined }];
 }
 
@@ -115,7 +141,12 @@ const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', '
 /** Tidy a chapter title: "BOOK 1The Boy" → "Book 1: The Boy", "INTRODUCTION" → "Introduction". */
 export function prettyTitle(raw: string): string {
   // "CHAPTER I." → "CHAPTER I"
-  let t = raw.replace(/\s+/g, ' ').trim().replace(/^([IVXLC]+)\.$/, '$1').replace(/^((?:book|chapter|part|canto|act|volume|section|stave|letter)\s+(?:\d+|[IVXLC]+|[a-z]+))\.$/i, '$1');
+  let t = raw
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\s*[.:]\s*:\s+/g, ': ')
+    .replace(/^([IVXLC]+)\.$/, '$1')
+    .replace(/^((?:book|chapter|part|canto|act|volume|section|stave|letter)\s+(?:\d+|[IVXLC]+|[a-z]+))\.$/i, '$1');
   t = t.replace(/^((?:book|chapter|part|canto|act|volume|section)\s+(?:\d+|[IVXLC]+\b))\s*[:.—–-]?\s*(?=\S)/i, '$1: ');
   // "Chapter 1: The Beginning." loses the closing full stop.
   t = t.replace(/^((?:book|chapter|part|canto|act|volume|section|stave|letter) [^:]+: .+[^.])\.$/i, '$1');
@@ -146,6 +177,16 @@ export function prettyTitle(raw: string): string {
  */
 export function chaptersFromText(paras: Para[]): Chapter[] {
   const isCand = paras.map((p) => !p.text.includes('\n') && looksLikeHeading(p.text));
+  // Chapters headed only "1", "2", "3": a lone number counting up from 1, after a finished sentence.
+  let want = 1;
+  paras.forEach((p, i) => {
+    const m = p.text.trim().match(/^(\d{1,3})\.?$/);
+    if (!m || Number(m[1]) !== want) return;
+    const before = paras[i - 1]?.text.trim();
+    if (before && !/[.!?:;]["'’”»)\]]*$/.test(before) && !paras[i - 1].heading) return;
+    isCand[i] = true;
+    want++;
+  });
   const words = paras.map((p) => p.text.split(/\s+/).filter(Boolean).length);
   const out: Chapter[] = [];
   let cur: Chapter = { title: 'Opening pages', paras: [] };
@@ -159,8 +200,17 @@ export function chaptersFromText(paras: Para[]): Chapter[] {
         let title = paras[i].text;
         const heads: Para[] = [{ ...paras[i], heading: true }];
         const next = paras[i + 1];
-        if (title.split(/\s+/).length <= 3 && next && !next.text.includes('\n') && next.text.length < 70 && !/[.,;:!?]$/.test(next.text) && !isCand[i + 1]) {
-          title += ': ' + next.text;
+        // A subtitle line: short, not a sentence (look through closing quotes), not dialogue.
+        if (
+          title.split(/\s+/).length <= 3 &&
+          next &&
+          !next.text.includes('\n') &&
+          next.text.length < 70 &&
+          !/[.,;:!?…]["'’”»)\]]*$/.test(next.text.trim()) &&
+          !/^["'‘“«(\[—–-]/.test(next.text.trim()) &&
+          !isCand[i + 1]
+        ) {
+          title = title.trim().replace(/\s*[.:]+$/, '') + ': ' + next.text;
           heads.push({ ...next, heading: true });
           i++;
         }
@@ -216,7 +266,12 @@ export function mergeVerseLines(paras: Para[]): Para[] {
     const run = paras.slice(i, j);
     const open = run.filter((p) => !/[.!?"”’)]\s*\d*$/.test(p.text.trim())).length;
     if (run.length >= 4 && open / run.length >= 0.35) {
-      out.push({ text: run.map((p) => p.text.trim()).join('\n'), verse: true, page: run[0].page, linePages: run.some((p) => p.page !== run[0].page) ? run.map((p) => p.page) : undefined });
+      out.push({
+        text: run.map((p) => p.text.trim()).join('\n'),
+        verse: true,
+        page: run[0].page,
+        linePages: run.some((p) => p.page !== run[0].page) ? run.map((p) => p.page) : undefined,
+      });
     } else out.push(...run);
     i = j;
   }

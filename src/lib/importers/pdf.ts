@@ -1,7 +1,7 @@
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { Chapter, ParsedBook, Para } from '../types';
-import { stripRunningHeads } from '../clean';
+import { hyphenWords, joinBroken, stripRunningHeads, type HyphenWords } from '../clean';
 import { autoChapters, parasFromLines } from './structure';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -55,11 +55,17 @@ async function pageLines(page: pdfjs.PDFPageProxy): Promise<Line[]> {
   });
 }
 
-function pageParas(lines: Line[], page: number, bodySize: number): PagePara[] {
+function pageParas(lines: Line[], page: number, bodySize: number, hw?: HyphenWords): PagePara[] {
   if (!lines.length) return [];
   const left = median(lines.map((l) => l.x));
   const maxW = Math.max(...lines.map((l) => l.width));
-  const spacing = median(lines.slice(1).map((l, i) => lines[i].y - l.y).filter((g) => g > 0)) || bodySize * 1.2;
+  const spacing =
+    median(
+      lines
+        .slice(1)
+        .map((l, i) => lines[i].y - l.y)
+        .filter((g) => g > 0),
+    ) || bodySize * 1.2;
   const verseLike = lines.filter((l) => l.width < maxW * 0.8).length / lines.length > 0.55 && lines.length > 6;
 
   const out: PagePara[] = [];
@@ -69,7 +75,12 @@ function pageParas(lines: Line[], page: number, bodySize: number): PagePara[] {
     const isHeading = block.length <= 2 && block[0].size > bodySize * 1.2 && block.map((l) => l.text).join(' ').length < 90;
     if (isHeading) out.push({ text: block.map((l) => l.text).join(' '), heading: true, pg: page, y: block[0].y });
     else if (verseLike) out.push({ text: block.map((l) => l.text).join('\n'), verse: true, pg: page, y: block[0].y });
-    else for (const p of parasFromLines(block.map((l) => l.text))) out.push({ ...p, pg: page, y: block[0].y });
+    else
+      for (const p of parasFromLines(
+        block.map((l) => l.text),
+        hw,
+      ))
+        out.push({ ...p, pg: page, y: block[0].y });
     block = [];
   };
   lines.forEach((l, i) => {
@@ -89,10 +100,20 @@ function pageParas(lines: Line[], page: number, bodySize: number): PagePara[] {
 }
 
 export async function parsePdf(data: ArrayBuffer, fallbackTitle: string, onProgress?: (f: number) => void): Promise<ParsedBook> {
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(data) }).promise.catch((e: Error) => {
-    if (e?.name === 'PasswordException') throw new Error('This PDF is password-protected. Open it, save an unprotected copy, and add that instead.');
-    throw new Error('This file isn’t a readable PDF. It may be damaged or only partly downloaded.');
-  });
+  // Each document gets its own pdf.js worker: destroy it when done, or it stays alive until the page reloads.
+  const task = pdfjs.getDocument({ data: new Uint8Array(data) });
+  try {
+    const doc = await task.promise.catch((e: Error) => {
+      if (e?.name === 'PasswordException') throw new Error('This PDF is password-protected. Open it, save an unprotected copy, and add that instead.');
+      throw new Error('This file isn’t a readable PDF. It may be damaged or only partly downloaded.');
+    });
+    return await readPdf(doc, fallbackTitle, onProgress);
+  } finally {
+    await task.destroy().catch(() => undefined);
+  }
+}
+
+async function readPdf(doc: pdfjs.PDFDocumentProxy, fallbackTitle: string, onProgress?: (f: number) => void): Promise<ParsedBook> {
   const meta = await doc.getMetadata().catch(() => null);
   const info = (meta?.info ?? {}) as { Title?: string; Author?: string };
 
@@ -105,7 +126,9 @@ export async function parsePdf(data: ArrayBuffer, fallbackTitle: string, onProgr
   }
   const chars = pages.reduce((n, p) => n + p.reduce((m, l) => m + l.text.length, 0), 0);
   if (chars < doc.numPages * 40) {
-    throw new Error('This PDF looks like scanned page images with no text layer. Run it through OCR first (for example in Adobe Acrobat or Google Drive), then import it again.');
+    throw new Error(
+      'This PDF looks like scanned page images with no text layer. Run it through OCR first (for example in Adobe Acrobat or Google Drive), then import it again.',
+    );
   }
 
   // Remove running heads and footers by comparing text, keeping positions.
@@ -117,14 +140,16 @@ export async function parsePdf(data: ArrayBuffer, fallbackTitle: string, onProgr
     return p.filter((l) => keep.has(l.text) || l.size > bodySize * 1.25);
   });
 
+  const hw = hyphenWords(cleanPages.map((p) => p.map((l) => l.text).join('\n')).join('\n'));
   const paras: PagePara[] = [];
   cleanPages.forEach((lines, i) => {
-    const pp = pageParas(lines, i, bodySize);
+    const pp = pageParas(lines, i, bodySize, hw);
     // Join a paragraph that runs across a page break.
     const last = paras[paras.length - 1];
     const first = pp[0];
     if (last && first && !last.heading && !first.heading && !last.verse && !first.verse && !/[.!?:"”’]$/.test(last.text) && /^\p{Ll}/u.test(first.text)) {
-      last.text = (last.text + ' ' + first.text).replace(/(\p{Ll})[-‐] (\p{Ll})/gu, '$1$2');
+      // Only the join itself can be a broken word ("pre- and post-war" elsewhere stays as written).
+      last.text = /\p{Ll}[-‐]$/u.test(last.text) ? joinBroken(last.text, first.text, hw) : last.text + ' ' + first.text;
       pp.shift();
     }
     paras.push(...pp);
@@ -137,7 +162,16 @@ export async function parsePdf(data: ArrayBuffer, fallbackTitle: string, onProgr
   const title = info.Title?.trim() || fallbackTitle;
   const author = info.Author?.trim() || undefined;
   const chapters = await outlineChapters(doc, paras);
-  return { title, author, chapters: chapters ?? autoChapters(paras.map(({ text, verse, heading, page }) => ({ text, verse, heading, page })), title) };
+  return {
+    title,
+    author,
+    chapters:
+      chapters ??
+      autoChapters(
+        paras.map(({ text, verse, heading, page }) => ({ text, verse, heading, page })),
+        title,
+      ),
+  };
 }
 
 /** Use the PDF's bookmarks as chapters when it has them. */
@@ -175,5 +209,7 @@ async function outlineChapters(doc: pdfjs.PDFDocumentProxy, paras: PagePara[]): 
     const to = k + 1 < starts.length ? startIdx[k + 1] : paras.length;
     if (to > from) chapters.push({ title: s.title || `Section ${k + 1}`, paras: paras.slice(from, to) });
   });
-  return chapters.length >= 2 ? chapters.map((c) => ({ ...c, paras: c.paras.map(({ text, verse, heading, page }) => ({ text, verse, heading, page })) })) : null;
+  return chapters.length >= 2
+    ? chapters.map((c) => ({ ...c, paras: c.paras.map(({ text, verse, heading, page }) => ({ text, verse, heading, page })) }))
+    : null;
 }
