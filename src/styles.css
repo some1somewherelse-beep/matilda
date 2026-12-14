@@ -2790,10 +2790,23 @@ button.tag.is-on {
   font-weight: 600;
   margin-bottom: 0.35rem;
 }
-.speedtest__opt {
-  display: block;
-  padding: 0.25rem 0;
+/* Each radio sits at the start of its own answer (a plain .modal__card label is a grid). */
+.modal__card .speedtest__opt {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.15rem 0;
+  font-style: normal;
+  color: inherit;
   cursor: pointer;
+}
+.speedtest__opt input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--accent);
 }
 .speedtest__score {
   font-size: 1.1rem;

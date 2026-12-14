@@ -34,7 +34,8 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
     return () => speechSynthesis.removeEventListener('voiceschanged', load);
   }, []);
   const standalone = typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches;
-  const ios = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
+  // iPadOS reports itself as a Mac, but a Mac has no touch screen.
+  const ios = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
   // Load every font so each name can be shown in its own face.
   useEffect(() => {

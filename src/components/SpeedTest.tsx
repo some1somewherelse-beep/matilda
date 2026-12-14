@@ -26,11 +26,14 @@ const QUESTIONS: { q: string; options: string[]; answer: number }[] = [
 /** Suggest a starting speed from a normal reading speed and how much was understood. */
 export function suggestSpeed(wpm: number, correct: number): number {
   // RSVP removes the time spent moving the eyes, so most people keep up at a little above their page speed.
-  let i = SPEED_PRESETS.findIndex((p) => p >= wpm * 1.1);
-  if (i < 0) i = SPEED_PRESETS.length - 1;
-  if (correct < QUESTIONS.length) i -= 1;
-  if (correct < QUESTIONS.length - 1) i -= 1;
-  return SPEED_PRESETS[Math.max(0, i)];
+  // Missed details mean starting at page speed, or a little under it.
+  const factor = correct >= QUESTIONS.length ? 1.1 : correct === QUESTIONS.length - 1 ? 1 : 0.85;
+  const v = wpm * factor;
+  // The nearest preset when it's close (within 5%), otherwise the nearest 20 words a minute.
+  // After missed details, never round up past page speed.
+  const preset = SPEED_PRESETS.find((p) => Math.abs(p - v) <= p * 0.05 && (factor > 1 || p <= v));
+  const pick = preset ?? Math.round(v / 20) * 20;
+  return Math.min(SPEED_PRESETS[SPEED_PRESETS.length - 1], Math.max(SPEED_PRESETS[0], pick));
 }
 
 type Stage = { kind: 'intro' } | { kind: 'reading'; start: number } | { kind: 'questions'; wpm: number; picks: (number | null)[] } | { kind: 'result'; wpm: number; correct: number };
@@ -99,8 +102,8 @@ export function SpeedTest({ onUse, onClose }: { onUse: (wpm: number) => void; on
                       name={`q${qi}`}
                       checked={stage.picks[qi] === oi}
                       onChange={() => setStage({ ...stage, picks: stage.picks.map((p, k) => (k === qi ? oi : p)) })}
-                    />{' '}
-                    {o}
+                    />
+                    <span>{o}</span>
                   </label>
                 ))}
               </fieldset>
