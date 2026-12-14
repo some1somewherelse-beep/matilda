@@ -145,6 +145,18 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
             />
             <Toggle label="Ease into speed when you press read" checked={s.rampUp} onChange={(rampUp) => update({ rampUp })} />
             <Toggle
+              label="Give rare words a little longer"
+              hint="Words used only once or twice in a long book stay on screen a moment longer, so a hard word isn’t gone before it registers."
+              checked={s.rareWordPause}
+              onChange={(rareWordPause) => update({ rareWordPause })}
+            />
+            <Toggle
+              label="Leave a blink between sentences"
+              hint="A very short blank after each sentence, so you can blink without missing a word."
+              checked={s.blinkGap}
+              onChange={(blinkGap) => update({ blinkGap })}
+            />
+            <Toggle
               label="Speed training"
               hint="Adds 20 words a minute for each minute you keep reading, up to 100 more than you started at. Drop back down whenever it feels too quick."
               checked={s.speedTraining}

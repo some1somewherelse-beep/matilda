@@ -83,14 +83,24 @@ export function splitAtPivot(word: string): [string, string, string] {
   return [word.slice(0, i), word.charAt(i), word.slice(i + 1)];
 }
 
-/** How many times longer than a plain word this token stays on screen. */
-export function weight(t: Token, pauseStrength: number): number {
+/**
+ * Per-book timing extras on top of weight(): `mult` scales a token's own time (not its pause),
+ * as lib/pace.ts does for rare words; `gap` is a blank, in plain-word units, after each sentence end.
+ */
+export interface Pace {
+  mult?: ArrayLike<number> | null;
+  gap?: number;
+}
+
+/** How many times longer than a plain word this token stays on screen. `mult` scales the word's own time, not its pause. */
+export function weight(t: Token, pauseStrength: number, mult = 1): number {
   const core = t.text.replace(/[^\p{L}\p{N}]/gu, '');
   let m = 1;
   if (core.length > 7) m += Math.min(0.8, (core.length - 7) * 0.12);
   if (/\d/.test(core)) m += 0.3;
   // Capitalised words mid-sentence are usually names: give them a beat.
   if (!t.sentenceStart && /^\p{Lu}/u.test(core) && core.length > 1) m += 0.15;
+  m *= mult;
   const k = pauseStrength;
   const extra = [0, 0.7, 1.4, 2.2, 2.6][t.stop] ?? 0;
   m += extra * k;
@@ -227,20 +237,25 @@ export function rewindTarget(tokens: Token[], prefix: Float64Array, i: number, m
   return Math.max(floor, sentenceStartBefore(tokens, lo));
 }
 
-export function frameDelay(tokens: Token[], start: number, end: number, s: Pick<Settings, 'wpm' | 'pauseStrength'>): number {
+/** How long a frame stays on screen. `mult` as in Pace; a blink gap after it is shown separately. */
+export function frameDelay(tokens: Token[], start: number, end: number, s: Pick<Settings, 'wpm' | 'pauseStrength'>, mult?: ArrayLike<number> | null): number {
   const base = 60000 / s.wpm;
   let total = 0;
-  for (let i = start; i < end; i++) total += base * weight(tokens[i], s.pauseStrength);
+  for (let i = start; i < end; i++) total += base * weight(tokens[i], s.pauseStrength, mult?.[i] ?? 1);
   // Chunks read slightly faster per word than single words.
   if (end - start > 1) total *= 0.92;
   return total;
 }
 
+/** A token's weight with the book's pace extras: its own time, and any blink gap after it. */
+const paced = (tokens: Token[], i: number, pauseStrength: number, pace?: Pace) =>
+  weight(tokens[i], pauseStrength, pace?.mult?.[i] ?? 1) + (pace?.gap && tokens[i].stop >= 2 ? pace.gap : 0);
+
 /** Estimated reading time in ms for a span of tokens. */
-export function estimateMs(tokens: Token[], from: number, to: number, s: Pick<Settings, 'wpm' | 'pauseStrength'>): number {
+export function estimateMs(tokens: Token[], from: number, to: number, s: Pick<Settings, 'wpm' | 'pauseStrength'>, pace?: Pace): number {
   const base = 60000 / s.wpm;
   let total = 0;
-  for (let i = from; i < to; i++) total += base * weight(tokens[i], s.pauseStrength);
+  for (let i = from; i < to; i++) total += base * paced(tokens, i, s.pauseStrength, pace);
   return total;
 }
 
@@ -266,9 +281,9 @@ export function formatDuration(ms: number): string {
 }
 
 /** Running total of word weights, so any span's reading time is one subtraction. */
-export function weightPrefix(tokens: Token[], pauseStrength: number): Float64Array {
+export function weightPrefix(tokens: Token[], pauseStrength: number, pace?: Pace): Float64Array {
   const out = new Float64Array(tokens.length + 1);
-  for (let i = 0; i < tokens.length; i++) out[i + 1] = out[i] + weight(tokens[i], pauseStrength);
+  for (let i = 0; i < tokens.length; i++) out[i + 1] = out[i] + paced(tokens, i, pauseStrength, pace);
   return out;
 }
 

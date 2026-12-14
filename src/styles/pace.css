@@ -1,0 +1,4 @@
+/* Blink gap: the word empties for a moment after a sentence. Hidden, not removed, so nothing moves. */
+.reader.is-blank .stage__word {
+  visibility: hidden;
+}

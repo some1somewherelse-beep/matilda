@@ -3,7 +3,8 @@ import { useAiWork } from '../hooks/useAiWork';
 import { headword } from '../lib/define';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings, StoredBook } from '../lib/types';
-import { formatDuration, rewindTarget, sentenceEndAfter, sentenceStartBefore, skimMs, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
+import { formatDuration, rewindTarget, sentenceEndAfter, sentenceStartBefore, skimMs, spanMs, tokenize } from '../lib/rsvp';
+import { useWeightPrefix } from '../hooks/usePace';
 import { lineSpan } from '../lib/lines';
 import { addQuote, getBookmarks, getProgress, saveProgress, setBookmarks, today, uid, type Bookmark } from '../lib/storage';
 import { readingPlan } from '../lib/plan';
@@ -84,7 +85,7 @@ export function Reader(p: Props) {
   const chEnd = tk.chapterStart[chapter + 1] ?? tk.tokens.length;
   const chPct = r.interrupt?.kind === 'finished' ? 100 : Math.round(((r.index - chStart) / Math.max(1, chEnd - chStart)) * 100);
   const bookPct = (r.index / Math.max(1, tk.tokens.length - 1)) * 100;
-  const prefix = useMemo(() => weightPrefix(tk.tokens, settings.pauseStrength), [tk, settings.pauseStrength]);
+  const prefix = useWeightPrefix(tk, settings);
   const leftInChapter = spanMs(prefix, r.index, chEnd, settings.wpm);
   const leftInBook = spanMs(prefix, r.index, tk.tokens.length, settings.wpm);
 
@@ -767,7 +768,7 @@ export function Reader(p: Props) {
 
   return (
     <div
-      className={`reader ${r.playing ? 'is-playing' : ''} ${r.playing && !awake ? 'is-quiet' : ''} ${settings.holdToRead ? 'is-hold' : ''}`}
+      className={`reader ${r.playing ? 'is-playing' : ''} ${r.blank ? 'is-blank' : ''} ${r.playing && !awake ? 'is-quiet' : ''} ${settings.holdToRead ? 'is-hold' : ''}`}
       onPointerMove={r.playing ? wake : undefined}
     >
       <header className="reader__bar">

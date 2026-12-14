@@ -44,6 +44,8 @@ export const DEFAULT_SETTINGS: Settings = {
   goalDays: 0,
   goalMinutes: 10,
   chapterPreview: false,
+  rareWordPause: true,
+  blinkGap: false,
 };
 
 const KEY = 'matilda:settings';

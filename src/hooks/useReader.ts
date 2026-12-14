@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Settings } from '../lib/types';
 import { frameDelay, frameEnd, glanceNext, phraseEnd, sentenceStartBefore, type Tokenized } from '../lib/rsvp';
 import { LABEL_BEAT_MS, labelEnd } from '../lib/drama';
+import { blinkAfter, blinkGapMs, rareWords } from '../lib/pace';
 
 export type Interrupt =
   | null
@@ -24,6 +25,8 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
   const { tokens, chapterStart } = book;
   const [index, setIndex] = useState(() => Math.min(initialIndex, Math.max(0, tokens.length - 1)));
   const [playing, setPlaying] = useState(false);
+  /** The blink gap after a sentence: the stage shows nothing. Only ever true while playing. */
+  const [blank, setBlank] = useState(false);
   // Opening a book at its last word shows the end, rather than starting again.
   const [interrupt, setInterrupt] = useState<Interrupt>(() => (tokens.length > 1 && initialIndex >= tokens.length - 1 ? { kind: 'finished' } : null));
   const [skim, setSkimState] = useState(false);
@@ -47,6 +50,9 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
   /** True while reading, whether driven by the timer or by the voice. */
   const active = useRef(false);
   const speech = useRef<{ utter: SpeechSynthesisUtterance; tick?: number } | null>(null);
+  /** Rare words stay a little longer (lib/pace.ts). */
+  const rare = useRef<Float32Array | null>(null);
+  rare.current = settings.rareWordPause ? rareWords(book) : null;
 
   const chunkEnd = useCallback(
     (i: number) =>
@@ -84,6 +90,7 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
     stopSpeech();
     active.current = false;
     setPlaying(false);
+    setBlank(false);
     stoppedAt.current = Date.now();
   }, [stopSpeech]);
 
@@ -204,7 +211,7 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
     const end = chunkEnd(i);
     const cfg = s.current;
     const beat = !!labels?.[i];
-    let delay = beat ? LABEL_BEAT_MS : frameDelay(tokens, i, end, cfg);
+    let delay = beat ? LABEL_BEAT_MS : frameDelay(tokens, i, end, cfg, rare.current);
     if (!beat && cfg.rampUp && ramp.current < 10) {
       delay /= 0.55 + 0.045 * ramp.current;
       ramp.current++;
@@ -215,7 +222,15 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
       if (!carryOn(next)) return;
       idx.current = next;
       setIndex(next);
-      tick();
+      // A blink after a sentence: the place moves on, but the stage stays empty for a moment.
+      const gap = !beat && blinkAfter(tokens[end - 1], s.current) ? blinkGapMs(s.current.wpm) : 0;
+      if (!gap) return tick();
+      setBlank(true);
+      timer.current = window.setTimeout(() => {
+        count(0, gap);
+        setBlank(false);
+        tick();
+      }, gap);
     }, delay);
   }, [chunkEnd, tokens, carryOn, count, after, labels]);
 
@@ -258,6 +273,7 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
       const clamped = Math.max(0, Math.min(tokens.length - 1, i));
       idx.current = clamped;
       setIndex(clamped);
+      setBlank(false);
       setInterrupt(null);
       if (was && keepPlaying) {
         ramp.current = 4;
@@ -327,6 +343,7 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
     window.clearTimeout(timer.current);
     timer.current = undefined;
     stopSpeech();
+    setBlank(false);
     run();
   }, [settings.listen, run, stopSpeech]);
 
@@ -365,6 +382,8 @@ export function useReader(book: Tokenized, settings: Settings, initialIndex: num
   return {
     index,
     playing,
+    /** The stage is blank for a blink between sentences. */
+    blank: playing && blank,
     interrupt,
     setInterrupt,
     play,
