@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { tokenize } from '../rsvp';
 import {
+  mergePeople,
+  samePeople,
   NO_PEOPLE,
   bookNames,
   countBelow,
@@ -180,6 +182,24 @@ describe('stored notes and profiles', () => {
     expect(p.people['mr darcy'].note).toBeUndefined();
     p = setPersonAi(p, 'Mr Darcy', undefined, 8);
     expect(p.people).toEqual({});
+  });
+  it('merges two copies person by person, keeping removals', () => {
+    let base = setPersonNote(NO_PEOPLE, 'Jane', 'Kind', 1);
+    base = setPersonNote(base, 'Lydia', 'Silly', 1);
+    const a = setPersonNote(setPersonNote(base, 'Jane', 'Kind, on A', 5), 'Mr Darcy', 'Proud', 6);
+    let b = setPersonNote(base, 'Mr Bingley', 'Cheerful', 3);
+    b = setPersonNote(b, 'Lydia', '', 4);
+    expect(b.removed).toEqual({ lydia: 4 });
+    const m = mergePeople(b, a);
+    expect(Object.keys(m.people)).toEqual(['jane', 'mr bingley', 'mr darcy']);
+    expect(m.people.jane.note).toBe('Kind, on A');
+    expect(m.updatedAt).toBe(6);
+    expect(samePeople(m, mergePeople(a, b))).toBe(true);
+    // An older copy doesn't bring Lydia back; a newer note on her does.
+    expect(mergePeople(m, base).people.lydia).toBeUndefined();
+    expect(mergePeople(m, setPersonNote(base, 'Lydia', 'Changed her mind', 9)).people.lydia.note).toBe('Changed her mind');
+    // Writing about someone again takes them off the removed list.
+    expect(setPersonNote(b, 'Lydia', 'Back', 10).removed).toBeUndefined();
   });
   it('tidies a stored value', () => {
     expect(tidyPeople(null)).toEqual(NO_PEOPLE);

@@ -22,6 +22,7 @@ import {
   timelineText,
   visibleItems,
   type Timeline,
+  type TimelineEvent,
   type TimelineItem,
 } from '../lib/timeline';
 
@@ -35,6 +36,8 @@ const wholeBook = new Set<string>();
 const handled = new WeakMap<Tokenized, number>();
 
 type Build = { busy?: boolean; step?: string; msg?: string; error?: string };
+/** How long the Undo offer stays after a Remove. */
+const UNDO_MS = 20_000;
 
 /**
  * The timeline of key events: the reader's own, ones found by AI (each tied to the book's own words),
@@ -72,7 +75,7 @@ export function TimelinePanel({
   const [whole, setWhole] = useState(() => wholeBook.has(book.id));
   const [adding, setAdding] = useState<{ at: number; text: string } | null>(null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
-  const [undo, setUndo] = useState<{ tl: Timeline; text: string } | null>(null);
+  const [undo, setUndo] = useState<TimelineEvent | null>(null);
   const [build, setBuild] = useState<Build>({});
   const abort = useRef<AbortController | null>(null);
   const work = useAiWork(settings.aiProvider);
@@ -92,6 +95,25 @@ export function TimelinePanel({
   }, [book.id, reload]);
   useEffect(() => () => abort.current?.abort(), []);
 
+  const root = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLHeadingElement>(null);
+  /** Put focus on a control once the list has redrawn, so the keyboard isn't sent back to the top of the page. */
+  const focusSoon = (selector: string) =>
+    window.setTimeout(
+      () => (root.current?.querySelector<HTMLElement>(selector) ?? root.current?.querySelector<HTMLElement>('[data-tl-add]') ?? head.current)?.focus(),
+      30,
+    );
+  // The Undo offer goes after a while; focus on it moves to the heading rather than being lost.
+  useEffect(() => {
+    if (!undo) return;
+    const t = window.setTimeout(() => {
+      const onIt = document.activeElement?.hasAttribute('data-tl-undo');
+      setUndo(null);
+      if (onIt) window.setTimeout(() => head.current?.focus(), 30);
+    }, UNDO_MS);
+    return () => window.clearTimeout(t);
+  }, [undo]);
+
   const setLayer = (k: 'journal' | 'bookmarks', on: boolean) =>
     setLayers((l) => {
       const next = { ...l, [k]: on };
@@ -104,9 +126,11 @@ export function TimelinePanel({
     setWhole(on);
   };
 
+  // Any change ends the Undo offer for an earlier Remove.
   const save = (next: Timeline) => {
     tlRef.current = next;
     setTl(next);
+    setUndo(null);
     void saveTimeline(book.id, next);
   };
 
@@ -187,8 +211,10 @@ export function TimelinePanel({
   };
 
   return (
-    <div className="timeline">
-      <h3>Timeline of events</h3>
+    <div className="timeline" ref={root}>
+      <h3 ref={head} tabIndex={-1}>
+        Timeline of events
+      </h3>
       <p className="muted timeline__intro">
         Key events chapter by chapter, with a way back to each one.
         {whole ? ' Showing the whole book.' : ' Only events up to your place are shown, so nothing is spoiled.'}
@@ -205,6 +231,7 @@ export function TimelinePanel({
               const t = tk.tokens[adding.at];
               save(addEvent(tlRef.current, { id: uid(), at: adding.at, chapter: t?.chapter ?? 0, page: t?.page, text, source: 'mine' }));
               setAdding(null);
+              focusSoon('[data-tl-add]');
             }}
           >
             <label>
@@ -220,6 +247,7 @@ export function TimelinePanel({
                   if (e.key === 'Escape') {
                     e.stopPropagation();
                     setAdding(null);
+                    focusSoon('[data-tl-add]');
                   }
                 }}
               />
@@ -231,14 +259,21 @@ export function TimelinePanel({
               <button className="btn btn--primary" type="submit" disabled={!adding.text.trim()}>
                 Add to timeline
               </button>
-              <button className="btn btn--ghost" type="button" onClick={() => setAdding(null)}>
+              <button
+                className="btn btn--ghost"
+                type="button"
+                onClick={() => {
+                  setAdding(null);
+                  focusSoon('[data-tl-add]');
+                }}
+              >
                 Cancel
               </button>
             </div>
           </form>
         ) : (
           <p className="timeline__tools">
-            <button className="btn" onClick={startAdding} title="Add to timeline (E)">
+            <button className="btn" onClick={startAdding} title="Add to timeline (E)" data-tl-add="">
               Add to timeline
             </button>{' '}
             <span className="muted">at {where(at)}</span>
@@ -314,6 +349,7 @@ export function TimelinePanel({
                           e.preventDefault();
                           save(editEvent(tlRef.current, editing.id, editing.text));
                           setEditing(null);
+                          focusSoon(`[data-tl-edit="${editing.id}"]`);
                         }}
                       >
                         <input
@@ -327,6 +363,7 @@ export function TimelinePanel({
                             if (e.key === 'Escape') {
                               e.stopPropagation();
                               setEditing(null);
+                              focusSoon(`[data-tl-edit="${editing.id}"]`);
                             }
                           }}
                         />
@@ -334,7 +371,14 @@ export function TimelinePanel({
                           <button className="btn btn--primary" type="submit" disabled={!editing.text.trim()}>
                             Save
                           </button>
-                          <button className="btn btn--ghost" type="button" onClick={() => setEditing(null)}>
+                          <button
+                            className="btn btn--ghost"
+                            type="button"
+                            onClick={() => {
+                              setEditing(null);
+                              focusSoon(`[data-tl-edit="${editing.id}"]`);
+                            }}
+                          >
                             Cancel
                           </button>
                         </div>
@@ -351,15 +395,22 @@ export function TimelinePanel({
                           </button>
                           {i.event && (
                             <>
-                              <button className="link" onClick={() => setEditing({ id: i.key, text: i.text })} aria-label={`Edit: ${i.text}`}>
+                              <button
+                                className="link"
+                                onClick={() => setEditing({ id: i.key, text: i.text })}
+                                aria-label={`Edit: ${i.text}`}
+                                data-tl-edit={i.key}
+                              >
                                 Edit
                               </button>
                               <button
                                 className="link"
                                 aria-label={`Remove: ${i.text}`}
                                 onClick={() => {
-                                  setUndo({ tl: tlRef.current, text: i.text });
+                                  const gone = tlRef.current.events.find((e) => e.id === i.key);
                                   save(removeEvent(tlRef.current, i.key));
+                                  if (gone) setUndo(gone);
+                                  focusSoon('[data-tl-undo]');
                                 }}
                               >
                                 Remove
@@ -382,9 +433,11 @@ export function TimelinePanel({
           Removed “{undo.text}”.{' '}
           <button
             className="link"
+            data-tl-undo=""
             onClick={() => {
-              save({ ...undo.tl, updatedAt: Date.now() });
-              setUndo(null);
+              // Only the removed event goes back, into the timeline as it is now.
+              save(addEvent(tlRef.current, undo));
+              focusSoon(`[data-tl-edit="${undo.id}"]`);
             }}
           >
             Undo

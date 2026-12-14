@@ -46,6 +46,8 @@ export interface PersonRecord {
 export interface People {
   updatedAt: number;
   people: Record<string, PersonRecord>;
+  /** People whose notes and profile were cleared, and when, so a removal travels between devices and backups. */
+  removed?: Record<string, number>;
 }
 
 export const NO_PEOPLE: People = { updatedAt: 0, people: {} };
@@ -70,17 +72,60 @@ export function tidyPeople(v: unknown): People {
       people[k] = { name: x.name, note: typeof x.note === 'string' ? x.note : undefined, ai, updatedAt: Number(x.updatedAt) || 0 };
     }
   }
-  return { updatedAt: Number(r.updatedAt) || 0, people };
+  const removed = r.removed && typeof r.removed === 'object' ? Object.fromEntries(Object.entries(r.removed).filter(([, t]) => typeof t === 'number')) : {};
+  return { updatedAt: Number(r.updatedAt) || 0, people, ...(Object.keys(removed).length ? { removed } : {}) };
+}
+
+const REMOVED_CAP = 500;
+function withRemoved(p: Omit<People, 'removed'>, removed: Record<string, number>): People {
+  let all = Object.entries(removed);
+  if (!all.length) return p;
+  if (all.length > REMOVED_CAP) all = all.sort((a, b) => b[1] - a[1]).slice(0, REMOVED_CAP);
+  return { ...p, removed: Object.fromEntries(all) };
 }
 
 function put(p: People, name: string, change: (r: PersonRecord) => PersonRecord, now: number): People {
   const k = personKey(name);
   const next = change(p.people[k] ?? { name: name.trim(), updatedAt: now });
   const people = { ...p.people };
-  if (!next.note?.trim() && !next.ai) delete people[k];
-  else people[k] = { ...next, updatedAt: now };
-  return { updatedAt: now, people };
+  const removed = { ...p.removed };
+  if (!next.note?.trim() && !next.ai) {
+    if (people[k]) removed[k] = now;
+    delete people[k];
+  } else {
+    people[k] = { ...next, updatedAt: now };
+    delete removed[k];
+  }
+  return withRemoved({ updatedAt: now, people }, removed);
 }
+
+/**
+ * Bring two copies of a book's character notes together, person by person: everyone from both, the newer
+ * record of each winning, and a person cleared on one side staying cleared unless changed again since.
+ */
+export function mergePeople(mine: People, theirs: People): People {
+  const a = tidyPeople(mine);
+  const b = tidyPeople(theirs);
+  const removed: Record<string, number> = { ...a.removed };
+  for (const [k, t] of Object.entries(b.removed ?? {})) if (t > (removed[k] ?? -1)) removed[k] = t;
+  const people: Record<string, PersonRecord> = {};
+  for (const k of [...new Set([...Object.keys(a.people), ...Object.keys(b.people)])].sort()) {
+    const x = a.people[k];
+    const y = b.people[k];
+    const rec = !x ? y : !y ? x : y.updatedAt > x.updatedAt ? y : x;
+    if ((removed[k] ?? -1) < rec.updatedAt) people[k] = rec;
+  }
+  return withRemoved({ updatedAt: Math.max(a.updatedAt, b.updatedAt), people }, removed);
+}
+
+/** Whether two copies hold the same people and removals (ignoring the record's own time). */
+export const samePeople = (a: People, b: People) => {
+  const key = (p: People) => {
+    const t = tidyPeople(p);
+    return JSON.stringify([Object.entries(t.people).sort(([x], [y]) => (x < y ? -1 : 1)), Object.entries(t.removed ?? {}).sort()]);
+  };
+  return key(a) === key(b);
+};
 
 /** The reader's own notes on someone; empty notes are removed. */
 export const setPersonNote = (p: People, name: string, note: string, now = Date.now()): People =>

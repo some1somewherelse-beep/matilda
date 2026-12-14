@@ -53,6 +53,35 @@ describe('backup', () => {
     expect(await rawGet('people:b1')).toEqual(ppl);
   });
 
+  it('merges timelines and character notes event by event, so what was added on this device is kept', async () => {
+    const ev = (id: string, text: string, t: number) => ({ id, at: t, chapter: 0, text, source: 'mine', updatedAt: t });
+    const person = (name: string, note: string, t: number) => ({ name, note, updatedAt: t });
+    // Device A: one event, one note; a backup.
+    await clear();
+    await saveBook(book);
+    await rawSet('timeline:b1', { updatedAt: 1, built: [], events: [ev('a1', 'Event made on A', 1)] });
+    await rawSet('people:b1', { updatedAt: 1, people: { athena: person('Athena', 'On A', 1) } });
+    const first = new File([await makeBackup(secrets)], 'a1.json');
+    // A adds more and makes a second backup.
+    await rawSet('timeline:b1', { updatedAt: 5, built: [], events: [ev('a1', 'Event made on A', 1), ev('a2', 'Second event on A', 5)] });
+    await rawSet('people:b1', { updatedAt: 5, people: { athena: person('Athena', 'On A', 1), mentor: person('Mentor', 'Second on A', 5) } });
+    const second = new File([await makeBackup(secrets)], 'a2.json');
+    // Device B: restores the first, adds its own, then restores the second.
+    await clear();
+    await restoreBackup(first);
+    const tl = (await rawGet<{ events: { id: string }[]; updatedAt: number }>('timeline:b1'))!;
+    await rawSet('timeline:b1', { ...tl, updatedAt: 3, events: [...tl.events, ev('b1', 'Event made on B', 3)] });
+    await rawSet('people:b1', { updatedAt: 3, people: { athena: person('Athena', 'On A', 1), nestor: person('Nestor', 'On B', 3) } });
+    await restoreBackup(second);
+    const after = (await rawGet<{ events: { text: string }[] }>('timeline:b1'))!;
+    expect(after.events.map((e) => e.text)).toEqual(['Event made on A', 'Event made on B', 'Second event on A']);
+    const ppl = (await rawGet<{ people: Record<string, { note: string }> }>('people:b1'))!;
+    expect(Object.keys(ppl.people).sort()).toEqual(['athena', 'mentor', 'nestor']);
+    // Restoring the older backup again changes nothing.
+    await restoreBackup(first);
+    expect((await rawGet<{ events: unknown[] }>('timeline:b1'))!.events).toHaveLength(3);
+  });
+
   it('never replaces this device’s keys, even from an old backup that has them', async () => {
     await clear();
     const old = {
