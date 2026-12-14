@@ -186,16 +186,22 @@ export async function importFile(file: File, o: CleanOptions, onProgress?: (f: n
   return finalize(book, ext || 'txt', o);
 }
 
-export function textBook(text: string, title: string): ParsedBook {
+/**
+ * Plain text as a book. Title and author come from a Project Gutenberg header when there is one (and
+ * `keepTitle` isn't set, as when the reader typed a title); a "Title:" line anywhere else is just text.
+ */
+export function textBook(text: string, title: string, keepTitle = false): ParsedBook {
   const t = normalizeChars(text);
   // Project Gutenberg wrappers: keep only the book itself.
   const start = t.search(/\*\*\*\s*START OF (THE|THIS) PROJECT GUTENBERG[^\n]*\n/i);
   const end = t.search(/\*\*\*\s*END OF (THE|THIS) PROJECT GUTENBERG/i);
   let body = t;
   if (start >= 0) body = t.slice(t.indexOf('\n', start) + 1, end > start ? end : undefined);
-  const banner = t.slice(0, 2000).match(/Project Gutenberg e?Book of (.+?)(?:,? by ([^\n]+))?\s*$/im);
-  const gTitle = t.match(/^Title:\s*(.+)$/m)?.[1]?.trim() || banner?.[1]?.trim();
-  return { title: gTitle || title, author: t.match(/^Author:\s*(.+)$/m)?.[1]?.trim() || banner?.[2]?.trim(), chapters: autoChapters(parasFromText(body), gTitle || title) };
+  const header = start >= 0 ? t.slice(0, start) : '';
+  const banner = header.slice(0, 2000).match(/Project Gutenberg e?Book of (.+?)(?:,? by ([^\n]+))?\s*$/im);
+  const gTitle = keepTitle ? undefined : header.match(/^Title:\s*(.+)$/m)?.[1]?.trim() || banner?.[1]?.trim();
+  const author = header.match(/^Author:\s*(.+)$/m)?.[1]?.trim() || banner?.[2]?.trim();
+  return { title: gTitle || title, author, chapters: autoChapters(parasFromText(body), gTitle || title) };
 }
 
 export function finalize(book: ParsedBook, format: string, o: CleanOptions): ImportResult {

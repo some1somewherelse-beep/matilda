@@ -8,6 +8,7 @@ import { addQuote, getBookmarks, getProgress, saveProgress, setBookmarks, today,
 import { readingPlan } from '../lib/plan';
 import type { Progress } from '../lib/types';
 import { useReader } from '../hooks/useReader';
+import { useBackLayer } from '../hooks/useBackLayer';
 import { ContextLine, PageView, Stage } from './Stage';
 import { SpeedSlider } from './SpeedSlider';
 import { ChapterDrawer } from './ChapterDrawer';
@@ -382,6 +383,11 @@ export function Reader(p: Props) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [r, chapter, nudgeSpeed, saveQuote, drawer, help, exit, settings.listen, p, flash, tk]);
+
+  // The phone's Back button closes these first.
+  useBackLayer(drawer && 'drawer', () => setDrawer(false));
+  useBackLayer(help && 'shortcuts', () => setHelp(false));
+  useBackLayer(quiz !== null && 'quiz', () => setQuiz(null));
 
   // While reading, the controls fade back until the pointer moves.
   const wake = useCallback(() => {

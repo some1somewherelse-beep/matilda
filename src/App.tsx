@@ -32,9 +32,11 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { PasteDialog } from './components/PasteDialog';
 import { FindAnything } from './components/FindAnything';
 import { quotePlace } from './lib/search';
+import { sameText } from './lib/twin';
 import { firstRealChapter } from './lib/study';
 import { download, makeBackup, restoreBackup } from './lib/export';
 import { useSync } from './hooks/useSync';
+import { useBackLayer } from './hooks/useBackLayer';
 
 // The study page is opt-in, so it loads only when opened.
 const Study = lazy(() => import('./components/Study').then((m) => ({ default: m.Study })));
@@ -172,6 +174,20 @@ export default function App() {
     return book;
   }, []);
 
+  /** The book on the shelf that holds the same text as a new import, if any (whatever it has been renamed to). */
+  const findTwin = useCallback(async (parsed: Awaited<ReturnType<typeof importFile>>): Promise<BookMeta | undefined> => {
+    const sameMeta = (b: BookMeta) => b.title === parsed.title && (b.author ?? '') === (parsed.author ?? '');
+    const candidates = (await listBooks())
+      .filter((b) => b.format === parsed.format && (sameMeta(b) || Math.abs(b.wordCount - parsed.wordCount) <= parsed.wordCount * 0.2))
+      .sort((a, b) => Number(sameMeta(b)) - Number(sameMeta(a)) || Math.abs(a.wordCount - parsed.wordCount) - Math.abs(b.wordCount - parsed.wordCount))
+      .slice(0, 8);
+    for (const c of candidates) {
+      const full = await loadBook(c.id);
+      if (full && sameText(full.chapters, parsed.chapters)) return c;
+    }
+    return undefined;
+  }, []);
+
   const onImport = useCallback(
     async (files: FileList | File[]) => {
       setError('');
@@ -186,8 +202,9 @@ export default function App() {
             continue;
           }
           const parsed = await importFile(file, settings, (pct) => setImporting({ name: file.name, pct }));
-          // Adding a book that's already on the shelf refreshes it in place, keeping your place and quotes.
-          const twin = (await listBooks()).find((b) => b.title === parsed.title && b.format === parsed.format && (b.author ?? '') === (parsed.author ?? ''));
+          // Adding a book that's already on the shelf refreshes it in place, keeping your place and quotes,
+          // but only when the text is the same: a second translation or another memo with the same title is a new book.
+          const twin = await findTwin(parsed);
           if (twin) {
             await saveBook({
               ...twin,
@@ -196,10 +213,12 @@ export default function App() {
               chapterCount: parsed.chapters.length,
               updatedAt: Date.now(),
             });
-            setNotice(`${parsed.title} was already on your shelf, so it has been refreshed`);
+            setNotice(`${twin.title} was already on your shelf, so it has been refreshed`);
             continue;
           }
           await addBook(parsed);
+          if (books.some((b) => b.title === parsed.title))
+            setNotice(`Added ${parsed.title} as a new book. One with the same title is already on your shelf, but the text is different.`);
         } catch (e) {
           setError(`Couldn’t add ${file.name}. ${e instanceof Error ? e.message : String(e)}`);
         }
@@ -207,7 +226,7 @@ export default function App() {
       setImporting(null);
       await refresh();
     },
-    [settings, addBook, refresh],
+    [settings, addBook, refresh, findTwin, books],
   );
 
   // Books opened with Matilda (installed app on a computer) or shared to it (Android share sheet).
@@ -341,6 +360,15 @@ export default function App() {
     // Give the reader a moment to save its final position.
     window.setTimeout(() => void refresh(), 150);
   }, [refresh]);
+
+  // The phone's Back button closes the top sheet or dialog, or goes from the reader or study page back to the library.
+  useBackLayer(view.kind !== 'library' && view.kind, () => {
+    if (view.kind === 'study' && view.fromReader) void openBook(view.book.id);
+    else void exitReader();
+  });
+  useBackLayer(settingsOpen && 'settings', () => setSettingsOpen(false));
+  useBackLayer(pasting && 'paste', () => setPasting(false));
+  useBackLayer(finding && 'find', () => setFinding(false));
 
   // Find anything: / or Ctrl+K (Cmd+K on a Mac) in the library.
   const libraryFree = view.kind === 'library' && !finding && !pasting && !settingsOpen;
