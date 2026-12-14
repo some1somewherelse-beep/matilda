@@ -21,6 +21,7 @@ import {
   saveSummary,
   setDeadline,
   shelveNewBook,
+  tickOffWant,
   setEdition,
   touchBook,
   uid,
@@ -46,6 +47,8 @@ import { applyComfort, mediaNow, pickTheme, watchMedia } from './lib/comfort';
 import { keepOnDevice } from './lib/onDevice';
 import { useBackLayer } from './hooks/useBackLayer';
 import { keepFileCover } from './lib/cover';
+import { putBackWant } from './components/WantToRead';
+import { sameParagraphs } from './lib/versions';
 
 // The study page is opt-in, so it loads only when opened.
 const Study = lazy(() => import('./components/Study').then((m) => ({ default: m.Study })));
@@ -126,6 +129,8 @@ export default function App() {
   const [undo, setUndo] = useState<{
     label: string;
     run: () => Promise<void>;
+    /** The button's words, when it does more than undo. */
+    button?: string;
   } | null>(null);
   useEffect(() => {
     if (!undo) return;
@@ -231,6 +236,7 @@ export default function App() {
           // but only when the text is the same: a second translation or another memo with the same title is a new book.
           const twin = await findTwin(parsed);
           if (twin) {
+            const before = await loadBook(twin.id);
             await saveBook({
               ...twin,
               chapters: parsed.chapters,
@@ -241,10 +247,24 @@ export default function App() {
               updatedAt: Date.now(),
             });
             await keepFileCover(twin.id, parsed.coverImages);
-            setNotice(`${twin.title} was already on your shelf, so it has been refreshed`);
+            // A revised version (a new draft of a contract) is close enough to count as the same text: offer to keep both.
+            if (!before || sameParagraphs(before.chapters, parsed.chapters)) setNotice(`${twin.title} was already on your shelf, so it has been refreshed`);
+            else
+              setUndo({
+                label: `${twin.title} was already on your shelf, so it now has this file’s text.`,
+                button: 'Keep both versions',
+                run: async () => {
+                  await saveBook({ ...before, updatedAt: Date.now() });
+                  await addBook(parsed);
+                  await refresh();
+                  setNotice(`Kept both versions. ${parsed.title} is now on your shelf as a book of its own.`);
+                },
+              });
             continue;
           }
           await addBook(parsed);
+          const ticked = await tickOffWant(parsed.title, parsed.author);
+          if (ticked) setUndo({ label: `Ticked ${ticked.item.title} off your want-to-read list`, run: () => putBackWant(ticked.item, ticked.at) });
           if (books.some((b) => b.title === parsed.title))
             setNotice(`Added ${parsed.title} as a new book. One with the same title is already on your shelf, but the text is different.`);
         } catch (e) {
@@ -659,7 +679,7 @@ export default function App() {
               setUndo(null);
             }}
           >
-            Undo
+            {undo.button ?? 'Undo'}
           </button>
         </Toast>
       )}

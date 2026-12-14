@@ -26,6 +26,7 @@ import './styles/onboard.css';
 import './styles/play.css';
 import './styles/pace.css';
 import './styles/essay2.css';
+import './styles/lists.css';
 import App from './App.tsx'
 import { isApplyingUpdate, watchForUpdates } from './lib/swUpdate'
 

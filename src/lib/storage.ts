@@ -2,6 +2,7 @@ import { del, delMany, get, keys, set, update } from 'idb-keyval';
 import type { BookMeta, Edition, Progress, Quote, StoredBook } from './types';
 import { NO_SHELVES, chosenShelf, findShelf, pruneShelves, setOnShelf, type Shelves } from './shelves';
 import { tidyPlan, type EssayPlan } from './essay';
+import { NO_WANTS, matchWant, removeWant, type WantItem, type WantList } from './wantToRead';
 
 const LIB = 'library';
 
@@ -311,4 +312,24 @@ export async function shelveNewBook(bookId: string): Promise<string | undefined>
   if (!name) return undefined;
   await saveShelves(setOnShelf(s, bookId, name, true));
   return name;
+}
+
+/* ---- Books the reader wants to read ---- */
+
+export const getWantToRead = async (): Promise<WantList> => (await get<WantList>('wantToRead')) ?? NO_WANTS;
+export async function saveWantToRead(list: WantList): Promise<WantList> {
+  const out = { ...list, updatedAt: Date.now() };
+  await set('wantToRead', out);
+  changed();
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('matilda:want'));
+  return out;
+}
+/** A book just added ticks off its entry on the want-to-read list, if it has one. Returns the entry and where it was. */
+export async function tickOffWant(title: string, author?: string): Promise<{ item: WantItem; at: number } | undefined> {
+  const list = await getWantToRead();
+  const item = matchWant(list, title, author);
+  if (!item) return undefined;
+  const at = list.items.indexOf(item);
+  await saveWantToRead(removeWant(list, item.id));
+  return { item, at };
 }
