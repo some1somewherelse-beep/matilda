@@ -1,4 +1,5 @@
 import type { Para, ParaNote } from '../types';
+import { normalizeChars } from '../clean';
 
 /**
  * The edition's own notes (footnotes and endnotes in EPUB, web pages and Word files).
@@ -233,7 +234,7 @@ export function noteText(body: Element, label: string): string {
     if (block) out += '\n';
   };
   walk(body);
-  const lines = out
+  const lines = normalizeChars(out)
     .split('\n')
     .map((l) => l.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
