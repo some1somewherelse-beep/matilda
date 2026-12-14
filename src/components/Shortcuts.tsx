@@ -1,4 +1,3 @@
-
 export function Shortcuts({ onClose }: { onClose: () => void }) {
   const rows: [string, string][] = [
     ['Space', 'Read or pause'],
@@ -10,6 +9,7 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
     ['F or /', 'Search the book, or go to a page'],
     ['Q', 'Save the current sentence as a quote'],
     ['D', 'Look up the current word'],
+    ['P', 'Say the current sentence plainly'],
     ['B', 'Bookmark this place, or remove the bookmark'],
     ['L', 'Listen along on or off'],
     ['S', 'Study this passage (when the study page is on)'],

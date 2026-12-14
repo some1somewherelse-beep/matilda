@@ -1,12 +1,13 @@
 import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { hasAi } from '../lib/settings';
 import type { Settings, StoredBook } from '../lib/types';
 import { formatDuration, spanMs, type Tokenized } from '../lib/rsvp';
 import { Icon } from './Icon';
 import { TrackerPanel } from './TrackerPanel';
 import { ThemeFinder } from './ThemeFinder';
+import { SearchPanel } from './SearchPanel';
 import { firstRealChapter } from '../lib/study';
 import { download, summariesDocx, summariesMarkdown } from '../lib/export';
 
@@ -16,7 +17,7 @@ import { getQuizScores, type Bookmark, type QuizScores } from '../lib/storage';
 interface Props {
   open: boolean;
   /** Ask the drawer to show a tab (changes each time it's asked). */
-  tabRequest?: { tab: 'chapters' | 'search'; n: number };
+  tabRequest?: { tab: 'chapters' | 'search'; n: number; q?: string };
   onClose: () => void;
   book: StoredBook;
   tk: Tokenized;
@@ -46,7 +47,6 @@ export function ChapterDrawer(p: Props) {
     return () => window.removeEventListener('matilda:quiz-scored', load);
   }, [p.book.id]);
   const [tab, setTab] = useState<'chapters' | 'search' | 'tracker'>('chapters');
-  const [q, setQ] = useState('');
   useEffect(() => {
     if (p.tabRequest) setTab(p.tabRequest.tab);
   }, [p.tabRequest]);
@@ -66,37 +66,6 @@ export function ChapterDrawer(p: Props) {
       list.current?.querySelector('.is-current')?.scrollIntoView({ block: 'center' });
     }
   }, [p.open, tab]);
-
-  // "p. 102", "page 102" or just "102": the printed page, when the book has page numbers.
-  const pageHit = useMemo(() => {
-    const m = q.trim().match(/^(?:p\.?|pg\.?|page)?\s*(\d{1,4}|[ivxlc]{1,7})$/i);
-    if (!m) return null;
-    const label = m[1].toLowerCase();
-    const i = p.tk.tokens.findIndex((t) => t.page?.toLowerCase() === label);
-    return i >= 0 ? { label: m[1], index: i } : { label: m[1], index: -1 };
-  }, [q, p.tk]);
-  const hasPages = useMemo(() => p.tk.tokens.some((t) => t.page), [p.tk]);
-
-  const results = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    if (term.length < 3) return [];
-    const out: { para: number; word: number; before: string; hit: string; after: string }[] = [];
-    p.tk.paras.forEach((para, i) => {
-      if (out.length >= 60) return;
-      const low = para.text.toLowerCase();
-      const at = low.indexOf(term);
-      if (at < 0) return;
-      out.push({
-        para: i,
-        // Which word of the paragraph the match is in.
-        word: para.text.slice(0, at).split(/\s+/).filter(Boolean).length - (/\S$/.test(para.text.slice(0, at)) ? 1 : 0),
-        before: (at > 60 ? '…' : '') + para.text.slice(Math.max(0, at - 60), at),
-        hit: para.text.slice(at, at + term.length),
-        after: para.text.slice(at + term.length, at + term.length + 80) + '…',
-      });
-    });
-    return out;
-  }, [q, p.tk]);
 
   return (
     <>
@@ -218,42 +187,7 @@ export function ChapterDrawer(p: Props) {
             <TrackerPanel book={p.book} current={p.current} settings={p.settings} onOpenSettings={p.onOpenSettings} />
           </>
         ) : (
-          <div className="search">
-            <input
-              type="search"
-              className="field"
-              placeholder={hasPages ? "A word, a phrase, or a page number" : "A word or phrase, at least three letters"}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              autoFocus
-            />
-            {pageHit && hasPages && (
-              <p className="search__page">
-                {pageHit.index >= 0 ? (
-                  <button className="btn btn--sm" onClick={() => p.onJumpTo(pageHit.index)}>
-                    Go to page {pageHit.label}
-                  </button>
-                ) : (
-                  <span className="muted">This edition has no page {pageHit.label}.</span>
-                )}
-              </p>
-            )}
-            {q.trim().length >= 3 && results.length === 0 && !pageHit && <p className="muted">No matches in this book.</p>}
-            <ul className="search__results">
-              {results.map((r) => (
-                <li key={r.para}>
-                  <button onClick={() => p.onJumpTo(p.tk.paraStart[r.para] + Math.max(0, r.word))}>
-                    <span className="search__ch">{p.book.chapters[p.tk.paras[r.para].chapter].title}</span>
-                    <span className="search__snip">
-                      {r.before}
-                      <mark>{r.hit}</mark>
-                      {r.after}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <SearchPanel open={p.open} request={p.tabRequest?.tab === 'search' ? p.tabRequest : undefined} book={p.book} tk={p.tk} onJumpTo={p.onJumpTo} />
         )}
       </aside>
     </>

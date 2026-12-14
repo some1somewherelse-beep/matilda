@@ -18,6 +18,8 @@ import { Interruption } from './Interruption';
 import { Rail } from './Rail';
 import { Shortcuts } from './Shortcuts';
 import { DefineCard } from './DefineCard';
+import { Plainly } from './Plainly';
+import { placeLabel } from '../lib/mentions';
 import { SPEED_PRESETS, hasAi } from '../lib/settings';
 
 interface Props {
@@ -168,15 +170,35 @@ export function Reader(p: Props) {
   const [lookup, setLookup] = useState<{
     word: string;
     sentence: string;
+    at?: number;
   } | null>(null);
   const [tabRequest, setTabRequest] = useState<{
     tab: 'chapters' | 'search';
     n: number;
+    q?: string;
   }>();
+  // "Say it plainly": the start of the sentence being paraphrased.
+  const [plain, setPlain] = useState<number | null>(null);
+  // Back to where you were: a far jump remembers the place it left until you read on or go back.
+  const [back, setBack] = useState<{ from: number; to: number } | null>(null);
+  const jumpTo = useCallback(
+    (i: number) => {
+      const from = r.index;
+      if (Math.abs(i - from) > 400 || tk.tokens[i]?.chapter !== tk.tokens[from]?.chapter) setBack((b) => ({ from: b?.from ?? from, to: i }));
+      r.seek(i);
+    },
+    [r, tk],
+  );
+  useEffect(() => {
+    if (back && (r.index > back.to + 150 || Math.abs(r.index - back.from) < 30)) setBack(null);
+  }, [r.index, back]);
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
   useEffect(() => {
-    if (r.playing) setLookup(null);
+    if (r.playing) {
+      setLookup(null);
+      setPlain(null);
+    }
   }, [r.playing]);
   useEffect(() => {
     const onSel = () => {
@@ -343,6 +365,7 @@ export function Reader(p: Props) {
         const b = sentenceEndAfter(tk.tokens, i);
         if (headword(tk.tokens[i]?.text ?? ''))
           setLookup({
+            at: i,
             word: tk.tokens[i].text,
             sentence: tk.tokens
               .slice(a, b + 1)
@@ -356,6 +379,10 @@ export function Reader(p: Props) {
         r.stop();
         setTabRequest((t) => ({ tab: 'search', n: (t?.n ?? 0) + 1 }));
         setDrawer(true);
+      } else if (k === 'p') {
+        r.stop();
+        const at = sentenceStartBefore(tk.tokens, r.index);
+        setPlain((x) => (x === at ? null : at));
       } else if (k === 'q') void saveQuote();
       else if (k === '?') setHelp((h) => !h);
       else if (k === 'Escape') {
@@ -499,41 +526,90 @@ export function Reader(p: Props) {
                     />
                   )}
                   <PageView book={tk} index={r.index} end={end} onPick={(i) => r.seek(i)} />
-                  {picked ? (
-                    <p className="sheet__hint sheet__hint--action">
-                      <button className="btn" onClick={() => void savePicked()}>
-                        <Icon name="quote" /> Save {picked[1] - picked[0] + 1 === 1 ? 'this word' : `these ${picked[1] - picked[0] + 1} words`} as a quote
-                      </button>
-                      {picked[0] === picked[1] && headword(tk.tokens[picked[0]].text) && (
+                  {plain !== null && plain === markAt && <Plainly book={book} tk={tk} start={plain} settings={settings} onClose={() => setPlain(null)} />}
+                  {lookup && (
+                    <DefineCard
+                      word={lookup.word}
+                      sentence={lookup.sentence}
+                      at={lookup.at}
+                      tk={tk}
+                      book={book}
+                      settings={settings}
+                      onClose={() => setLookup(null)}
+                      onGo={(i) => {
+                        setLookup(null);
+                        jumpTo(i);
+                      }}
+                      onTrace={(q) => {
+                        setTabRequest((t) => ({ tab: 'search', n: (t?.n ?? 0) + 1, q }));
+                        setDrawer(true);
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+              {!r.playing && (
+                <>
+                  {/* Outside the scrolling page, so the buttons for a selection are always in view. */}
+                  <div className="sheet__actions" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+                    {back && (
+                      <p className="backchip">
                         <button
-                          className="btn btn--ghost"
+                          className="backchip__btn"
                           onClick={() => {
-                            const i = picked[0];
-                            const a = sentenceStartBefore(tk.tokens, i);
-                            const b = sentenceEndAfter(tk.tokens, i);
-                            setLookup({
-                              word: tk.tokens[i].text,
-                              sentence: tk.tokens
-                                .slice(a, b + 1)
-                                .map((t) => t.text)
-                                .join(' '),
-                            });
+                            r.seek(back.from);
+                            setBack(null);
                           }}
                         >
-                          Define “{headword(tk.tokens[picked[0]].text)}”
+                          <Icon name="back" /> Back to where you were ({placeLabel(book, tk, back.from)})
                         </button>
-                      )}
-                    </p>
-                  ) : (
-                    <p className="sheet__hint">
-                      Tap any word to start from there. Select a word to look it up, or several to save as a quote.{' '}
-                      <button className="link" onClick={() => void toggleMark()}>
-                        {marked ? 'Remove bookmark' : 'Bookmark this place'}
-                      </button>
-                    </p>
-                  )}
-                  {lookup && <DefineCard word={lookup.word} sentence={lookup.sentence} book={book} settings={settings} onClose={() => setLookup(null)} />}
-                </div>
+                      </p>
+                    )}
+                    {picked ? (
+                      <p className="sheet__hint sheet__hint--action">
+                        <button className="btn" onClick={() => void savePicked()}>
+                          <Icon name="quote" /> Save {picked[1] - picked[0] + 1 === 1 ? 'this word' : `these ${picked[1] - picked[0] + 1} words`} as a quote
+                        </button>
+                        {picked[0] === picked[1] && headword(tk.tokens[picked[0]].text) && (
+                          <button
+                            className="btn btn--ghost"
+                            onClick={() => {
+                              const i = picked[0];
+                              const a = sentenceStartBefore(tk.tokens, i);
+                              const b = sentenceEndAfter(tk.tokens, i);
+                              setLookup({
+                                at: i,
+                                word: tk.tokens[i].text,
+                                sentence: tk.tokens
+                                  .slice(a, b + 1)
+                                  .map((t) => t.text)
+                                  .join(' '),
+                              });
+                            }}
+                          >
+                            Define “{headword(tk.tokens[picked[0]].text)}”
+                          </button>
+                        )}
+                      </p>
+                    ) : (
+                      <p className="sheet__hint">
+                        Tap any word to start from there. Select a word to look it up, or several to save as a quote.{' '}
+                        <button className="link" onClick={() => void toggleMark()}>
+                          {marked ? 'Remove bookmark' : 'Bookmark this place'}
+                        </button>
+                        {' · '}
+                        <button
+                          className="link"
+                          onClick={() => setPlain((x) => (x === markAt ? null : markAt))}
+                          title="Say this sentence plainly (P)"
+                          aria-pressed={plain === markAt}
+                        >
+                          Say it plainly
+                        </button>
+                      </p>
+                    )}
+                  </div>
+                </>
               )}
             </>
           )}
@@ -551,7 +627,7 @@ export function Reader(p: Props) {
                 : `${formatDuration(leftInBook)} left in book`}
           </span>
         </footer>
-        <Rail tk={tk} index={r.index} pct={bookPct} titles={chapters.map((c) => c.title)} onSeek={(i) => r.seek(i)} />
+        <Rail tk={tk} index={r.index} pct={bookPct} titles={chapters.map((c) => c.title)} onSeek={jumpTo} />
       </main>
 
       <div className="controls" role="region" aria-label="Reading controls">
@@ -610,11 +686,11 @@ export function Reader(p: Props) {
         current={chapter}
         settings={settings}
         onJump={(c) => {
-          r.goChapter(c);
+          jumpTo(tk.chapterStart[Math.max(0, Math.min(tk.chapterStart.length - 1, c))]);
           setDrawer(false);
         }}
         onJumpTo={(i) => {
-          r.seek(i);
+          jumpTo(i);
           setDrawer(false);
         }}
         onSummarise={p.onSummarise}
