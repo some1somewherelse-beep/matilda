@@ -40,6 +40,9 @@ export function useWantToRead() {
 export const putBackWant = async (item: WantItem, at: number) => void (await saveWantToRead(restoreWant(await getWantToRead(), item, at)));
 
 const OPEN = 'matilda:want-open';
+/** Put focus on an element once the list has redrawn, so the keyboard isn't sent back to the top of the page. */
+const focusSoon = (selector: string, fallback?: () => HTMLElement | null) =>
+  window.setTimeout(() => (document.querySelector<HTMLElement>(selector) ?? fallback?.())?.focus(), 30);
 const dueText = (d: string) => {
   const days = Math.round((new Date(`${d}T12:00`).getTime() - new Date(`${today()}T12:00`).getTime()) / 86_400_000);
   const when = longDay(d);
@@ -84,6 +87,7 @@ export function WantToRead({ books }: { books: BookMeta[] }) {
     setGone({ item: w, at });
     setSaid(ticked ? `Ticked off ${w.title}.` : `Removed ${w.title}.`);
     void save(removeWant(list, w.id));
+    focusSoon('.want__undo');
   };
   const move = (w: WantItem, by: number) => {
     void save(moveWant(list, w.id, by));
@@ -121,10 +125,14 @@ export function WantToRead({ books }: { books: BookMeta[] }) {
                     <WantForm
                       initial={w}
                       submit="Save"
-                      onCancel={() => setMode({ kind: 'none' })}
+                      onCancel={() => {
+                        setMode({ kind: 'none' });
+                        focusSoon(`#want-${w.id} [data-edit]`);
+                      }}
                       onSave={(v) => {
                         void save(editWant(list, w.id, v));
                         setMode({ kind: 'none' });
+                        focusSoon(`#want-${w.id} [data-edit]`);
                       }}
                     />
                   </li>
@@ -153,7 +161,7 @@ export function WantToRead({ books }: { books: BookMeta[] }) {
                       <button className="want__btn" data-move="1" disabled={i === n - 1} onClick={() => move(w, 1)} aria-label={`Move ${w.title} down`}>
                         <span aria-hidden="true">↓</span>
                       </button>
-                      <button className="link" onClick={() => setMode({ kind: 'edit', id: w.id })} aria-label={`Edit ${w.title}`}>
+                      <button className="link" data-edit onClick={() => setMode({ kind: 'edit', id: w.id })} aria-label={`Edit ${w.title}`}>
                         Edit
                       </button>
                       <button className="link" onClick={() => remove(w, false)} aria-label={`Remove ${w.title}`}>
@@ -169,11 +177,12 @@ export function WantToRead({ books }: { books: BookMeta[] }) {
             <p className="want__gone small">
               {said}{' '}
               <button
-                className="link"
+                className="link want__undo"
                 onClick={() => {
                   void save(restoreWant(list, gone.item, gone.at));
                   setSaid(`Put ${gone.item.title} back.`);
                   setGone(null);
+                  focusSoon(`#want-${gone.item.id} [data-edit]`, () => head.current);
                 }}
               >
                 Undo
@@ -186,7 +195,10 @@ export function WantToRead({ books }: { books: BookMeta[] }) {
           {mode.kind === 'add' ? (
             <WantForm
               submit="Add to the list"
-              onCancel={() => setMode({ kind: 'none' })}
+              onCancel={() => {
+                setMode({ kind: 'none' });
+                focusSoon('[data-want-add]');
+              }}
               onSave={(v) => {
                 const r = addWants(list, [v]);
                 void save(r.list);
@@ -199,7 +211,10 @@ export function WantToRead({ books }: { books: BookMeta[] }) {
             />
           ) : mode.kind === 'paste' ? (
             <PasteList
-              onCancel={() => setMode({ kind: 'none' })}
+              onCancel={() => {
+                setMode({ kind: 'none' });
+                focusSoon('[data-want-paste]');
+              }}
               onAdd={(items) => {
                 const r = addWants(list, items);
                 void save(r.list);
@@ -209,14 +224,15 @@ export function WantToRead({ books }: { books: BookMeta[] }) {
                   `Added ${r.added} book${r.added === 1 ? '' : 's'}.` + (skipped ? ` ${skipped} ${skipped === 1 ? 'was' : 'were'} already on the list.` : ''),
                 );
                 setMode({ kind: 'none' });
+                focusSoon('[data-want-paste]');
               }}
             />
           ) : (
             <div className="want__actions">
-              <button className="btn btn--sm" onClick={() => setMode({ kind: 'add' })}>
+              <button className="btn btn--sm" data-want-add onClick={() => setMode({ kind: 'add' })}>
                 Add a book to the list
               </button>
-              <button className="btn btn--ghost btn--sm" onClick={() => setMode({ kind: 'paste' })}>
+              <button className="btn btn--ghost btn--sm" data-want-paste onClick={() => setMode({ kind: 'paste' })}>
                 Paste a list
               </button>
               {said && !gone && (

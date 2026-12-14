@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { BookMeta, Progress, Settings } from '../lib/types';
 import { hasAi } from '../lib/settings';
 import { readingState } from '../lib/plan';
@@ -33,6 +33,7 @@ export function FirstSteps({
   onPlan: (id: string) => void;
 }) {
   const [hidden, setHidden] = useState(() => flag(FIRST_STEPS_HIDDEN_KEY));
+  const box = useRef<HTMLElement>(null);
   const { steps, show } = firstSteps({ books, progress, quotes, speedFound: flag(SPEED_FOUND_KEY), hasAi: hasAi(settings) });
   if (hidden || !show) return null;
   const latest = latestBook(books, (b) => readingState(progress[b.id], b.wordCount) === 'finished');
@@ -45,7 +46,7 @@ export function FirstSteps({
   };
   const left = steps.filter((s) => !s.done).length;
   return (
-    <section className="steps" aria-labelledby="steps-head">
+    <section className="steps" aria-labelledby="steps-head" ref={box}>
       <div className="steps__top">
         <h2 id="steps-head" className="steps__head">
           First steps
@@ -60,7 +61,15 @@ export function FirstSteps({
             } catch {
               // Hidden for now, if not for next time.
             }
+            // Focus moves on to the next section's heading rather than dropping to the top of the page.
+            const next = box.current?.nextElementSibling ?? box.current?.previousElementSibling;
             setHidden(true);
+            window.setTimeout(() => {
+              const to = next?.querySelector<HTMLElement>('h2, h3') ?? (next as HTMLElement | null);
+              if (!to?.isConnected) return;
+              if (!to.matches('a[href], button, input, select, textarea, [tabindex]')) to.tabIndex = -1;
+              to.focus();
+            }, 30);
           }}
         >
           Hide

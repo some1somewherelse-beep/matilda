@@ -5,6 +5,7 @@ import {
   NO_WANTS,
   addWants,
   editWant,
+  looksLikeAuthor,
   matchWant,
   mergeWants,
   moveWant,
@@ -63,6 +64,30 @@ describe('pasting a list', () => {
     expect(parseWantLine('- “Mrs Dalloway”')).toEqual({ title: 'Mrs Dalloway' });
     expect(parseWantLine('Spider-Man')).toEqual({ title: 'Spider-Man' });
     expect(parseWantLine('   ')).toBeNull();
+  });
+
+  it('keeps a title whole when what follows "by" or a dash isn’t a name', () => {
+    expect(parseWantLine('Death by Water')).toEqual({ title: 'Death by Water' });
+    expect(parseWantLine('Stand by Me')).toEqual({ title: 'Stand by Me' });
+    expect(parseWantLine('Stand By Me')).toEqual({ title: 'Stand By Me' });
+    expect(parseWantLine('Murder by the Book')).toEqual({ title: 'Murder by the Book' });
+    expect(parseWantLine('Jekyll - and Hyde')).toEqual({ title: 'Jekyll - and Hyde' });
+    expect(parseWantLine('Murder by the Book by Jane Smith')).toEqual({ title: 'Murder by the Book', author: 'Jane Smith' });
+    expect(parseWantLine('The Odyssey by Homer')).toEqual({ title: 'The Odyssey', author: 'Homer' });
+    expect(parseWantLine('The Lord of the Rings by J. R. R. Tolkien')).toEqual({ title: 'The Lord of the Rings', author: 'J. R. R. Tolkien' });
+    expect(parseWantLine('Faust by Johann Wolfgang von Goethe')).toEqual({ title: 'Faust', author: 'Johann Wolfgang von Goethe' });
+  });
+
+  it('tells a name from a common word', () => {
+    for (const yes of ['George Eliot', 'Homer', 'Ursula K. Le Guin', 'Ngũgĩ wa Thiong’o', 'Gabriel García Márquez']) expect(looksLikeAuthor(yes)).toBe(true);
+    for (const no of ['Me', 'Water', 'the Book', 'The Sea', 'and Hyde', 'Night', 'a Thousand Cuts', 'One Two Three Four Five Six'])
+      expect(looksLikeAuthor(no)).toBe(false);
+  });
+
+  it('matches an entry split as title and author against the whole line too', () => {
+    const l = list(['Death', 'Water'], ['Jekyll', 'and Hyde']);
+    expect(matchWant(l, 'Death by Water', 'P. D. James')?.title).toBe('Death');
+    expect(matchWant(l, 'Jekyll and Hyde')?.title).toBe('Jekyll');
   });
 
   it('reads many lines, skipping blanks and repeats', () => {

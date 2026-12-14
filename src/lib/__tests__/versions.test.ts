@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addedLabel,
+  earlierTitle,
   changesChapters,
   changesOnly,
   sameParagraphs,
@@ -189,5 +191,24 @@ describe('telling a revised version from the same text', () => {
     expect(sameParagraphs(one, [{ title: 'B', paras: [{ text: '"Hello," she said.' }, { text: 'Pay within 30 days.' }] }])).toBe(true);
     expect(sameParagraphs(one, [{ title: 'A', paras: [{ text: '“Hello,” she said.' }, { text: 'Pay within 14 days.' }] }])).toBe(false);
     expect(sameParagraphs(one, [{ title: 'A', paras: [{ text: '“Hello,” she said.' }] }])).toBe(false);
+  });
+});
+
+describe('keeping both versions', () => {
+  it('names the older copy so the two can be told apart', () => {
+    expect(earlierTitle('Services Agreement', ['Services Agreement'])).toBe('Services Agreement (earlier version)');
+    expect(earlierTitle('Services Agreement', ['Services Agreement', 'Services Agreement (earlier version)'])).toBe('Services Agreement (earlier version 2)');
+    // Keeping both again from a renamed copy doesn't pile up brackets.
+    expect(earlierTitle('Services Agreement (earlier version)', ['Services Agreement (earlier version)'])).toBe('Services Agreement (earlier version 2)');
+  });
+
+  it('dates each version, with the time when two were added the same day', () => {
+    const a = new Date(2026, 11, 14, 9, 5).getTime();
+    const b = new Date(2026, 11, 14, 16, 30).getTime();
+    const c = new Date(2026, 10, 2, 12, 0).getTime();
+    expect(addedLabel(c, [a])).toBe('added 2 November 2026');
+    expect(addedLabel(a, [b])).toBe('added 14 December 2026, 09:05');
+    expect(addedLabel(b, [a, c])).toBe('added 14 December 2026, 16:30');
+    expect(addedLabel(a, [a])).toBe('added 14 December 2026');
   });
 });

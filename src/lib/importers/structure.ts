@@ -24,12 +24,17 @@ export function looksLikeHeading(line: string): boolean {
   const head = t.match(NUMBERED_HEAD);
   if (head) {
     const rest = t.slice(head[0].length);
-    if (words > 10) return false;
+    // A scene in a play names its place, often in two short sentences: "SCENE V. Inverness. A Room in Macbeth’s Castle."
+    const stage = /^(?:act|scene)\b/i.test(t);
+    if (words > (stage ? 13 : 10)) return false;
     // "Part I wanted to stay": the pronoun, not a numeral.
     if (/\sI$/.test(head[0]) && /^\s+\p{Ll}/u.test(rest)) return false;
     // "CHAPTER I." and "CHAPTER 1. The Beginning." end in a full stop but are still headings;
     // "Chapter 1. It was long. Then more." is text.
-    if (/[.,;]$/.test(t)) return /^(\.|[.:]\s+[^.]{1,60}\.)$/.test(rest);
+    if (/[.,;]$/.test(t)) {
+      if (/^(\.|[.:]\s+[^.]{1,60}\.)$/.test(rest)) return true;
+      return stage && /^[.:](?:\s+[\p{Lu}\d][^.]{0,59}\.){2,3}$/u.test(rest);
+    }
     return true;
   }
   // "Part of me wanted to stay!", "Letter? What letter?": sentences, not headings.

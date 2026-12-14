@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { castList, detectSpeakers, displayName, labelAt, labelEnd, openingWords } from '../drama';
-import { frameDelay, tokenize, type Tokenized } from '../rsvp';
+import { LABEL_BEAT_MS, castList, detectSpeakers, displayName, labelAt, labelEnd, openingWords } from '../drama';
+import { frameDelay, spanMs, tokenize, weightPrefix, weight, type Tokenized } from '../rsvp';
 import { finalize, textBook } from '../importers';
 import type { Chapter } from '../types';
 
@@ -254,6 +254,26 @@ describe('detectSpeakers', () => {
     expect(castList(s).map((c) => c.speeches)).toEqual([4, 4]);
     expect(s.names[s.who[tk.tokens.findIndex((t) => t.text === 'truant')]]).toBe('Hor');
   });
+  it('ends the speech at a two-sentence scene heading, and starts a new scene there (QA6 #1)', () => {
+    const text = MACBETH.replace(
+      'LADY MACBETH: Only look up clear;',
+      'SCENE V. Inverness. A Room in Macbeth’s Castle.\n\n Enter Lady Macbeth.\n\nLADY MACBETH: Only look up clear;',
+    );
+    const chapters = finalize(textBook(text, 'Test'), 'txt', o).chapters;
+    expect(chapters.map((c) => c.title)).toContain('SCENE V. Inverness. A Room in Macbeth’s Castle.');
+    const tk = tokenize(chapters);
+    const s = detectSpeakers(tk)!;
+    const inv = tk.tokens.findIndex((t) => t.text === 'Inverness.');
+    expect(s.who[inv]).toBe(-1);
+    const mac = castList(s).find((c) => c.name === 'Macbeth')!;
+    expect(mac.words).toBe(10 + 6 + 7);
+    // Even if the importer missed it, the scene line belongs to no one.
+    const flat: Chapter[] = [{ title: 'All', paras: chapters.flatMap((c) => c.paras.map((p) => ({ ...p, heading: false }))) }];
+    const tk2 = tokenize(flat);
+    const s2 = detectSpeakers(tk2)!;
+    expect(s2.who[tk2.tokens.findIndex((t) => t.text === 'Inverness.')]).toBe(-1);
+    expect(castList(s2).find((c) => c.name === 'Macbeth')!.words).toBe(10 + 6 + 7);
+  });
   it('does not take a novel for a play', () => {
     expect(detectSpeakers(fromText(NOVEL))).toBeNull();
   });
@@ -282,5 +302,30 @@ describe('label timing', () => {
     // Unchanged for ordinary words.
     expect(frameDelay(tk.tokens, lady, lady + 2, { wpm: 300, pauseStrength: 1 })).toBeGreaterThan(400);
     expect(labelEnd(s.label, lady)).toBe(lady + 2);
+  });
+});
+
+describe('time left in a play', () => {
+  it('costs each speaker label one beat, with no pause or blink gap after it', () => {
+    const tk: Tokenized = fromText(MACBETH);
+    const s = detectSpeakers(tk)!;
+    const wpm = 400;
+    const labelUnits = (LABEL_BEAT_MS * wpm) / 60000;
+    const pace = { gap: 0.5, labels: s.label, labelUnits };
+    const prefix = weightPrefix(tk.tokens, 1, pace);
+    const lady = tk.tokens.findIndex((t) => t.text === 'LADY');
+    // "LADY MACBETH." passes in one beat, however many words and whatever its stop.
+    expect(spanMs(prefix, lady, lady + 2, wpm)).toBeCloseTo(LABEL_BEAT_MS, 5);
+    // The words of the speech are costed as before.
+    const plain = weightPrefix(tk.tokens, 1, { gap: 0.5 });
+    expect(prefix[lady + 3] - prefix[lady + 2]).toBeCloseTo(plain[lady + 3] - plain[lady + 2], 10);
+    // The whole text: the player's time (beats for labels, frame time and gap for the rest).
+    let played = 0;
+    for (let i = 0; i < tk.tokens.length; i++) {
+      if (s.label[i] === 1) played += LABEL_BEAT_MS;
+      else if (!s.label[i]) played += (60000 / wpm) * (weight(tk.tokens[i], 1) + (tk.tokens[i].stop >= 2 ? 0.5 : 0));
+    }
+    expect(spanMs(prefix, 0, tk.tokens.length, wpm)).toBeCloseTo(played, 5);
+    expect(spanMs(plain, 0, tk.tokens.length, wpm)).toBeGreaterThan(played * 1.05);
   });
 });

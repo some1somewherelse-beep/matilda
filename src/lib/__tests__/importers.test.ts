@@ -60,6 +60,16 @@ describe('chapter headings (A24, A26)', () => {
     ])
       expect(looksLikeHeading(t), t).toBe(true);
   });
+  it('takes a scene with its place in two sentences as a heading, but not prose (QA6 #1)', () => {
+    for (const t of [
+      'SCENE V. Inverness. A Room in Macbeth’s Castle.',
+      'SCENE II. Elsinore. A room of state in the Castle.',
+      'ACT I. SCENE I. Elsinore. A platform before the castle.',
+    ])
+      expect(looksLikeHeading(t), t).toBe(true);
+    for (const t of ['Chapter 1. It was long. Then more.', 'Book 2. She left. He stayed.', 'Scene 2. it was late. we left.'])
+      expect(looksLikeHeading(t), t).toBe(false);
+  });
   it('joins a heading and subtitle cleanly, and leaves dialogue out', () => {
     const body = 'It was the best of times, it was the worst of times, it was the age of wisdom.';
     const ch = chaptersFromText(['CHAPTER I.', 'The Period', body, 'CHAPTER II.', '“Is he married or single?”', body].map((text) => ({ text })));

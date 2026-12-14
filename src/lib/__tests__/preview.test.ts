@@ -55,6 +55,33 @@ describe('chapterPreview names', () => {
     expect(chapterPreview(verse, 0).names.map((n) => n.name)).toEqual(['Ithaca']);
   });
 
+  it('skips the pronoun I and its contractions', () => {
+    const me = book([
+      {
+        title: 'One',
+        paras: [
+          { text: '“Well,” said Anna, “I’ll go now, and I’m sure that I’ll be back soon, because I’ve promised Tom.”' },
+          { text: 'Later she said that I’d told her so, and that I’ll write, and I’m late, and I’ve gone, and I’d said so, and Tom agreed.' },
+        ],
+      },
+    ]);
+    expect(chapterPreview(me, 0).names.map((n) => n.name)).toEqual(['Tom']);
+  });
+
+  it('skips capitals at the start of short lines that are not marked as verse, as in a play', () => {
+    const play = book([
+      {
+        title: 'Scene',
+        paras: [
+          { text: 'MACBETH.\nSo foul and fair a day\nBut I have not seen, by Cawdor.' },
+          { text: 'BANQUO.\nUpon my word, the day\nBut fair, and Cawdor too.' },
+          { text: 'MACBETH.\nThe witches, upon\nUpon the heath, said Cawdor.' },
+        ],
+      },
+    ]);
+    expect(chapterPreview(play, 0).names.map((n) => n.name)).toEqual(['Cawdor']);
+  });
+
   it('returns nothing for a chapter that does not exist', () => {
     expect(chapterPreview(tk, 9)).toEqual({ names: [], words: [] });
   });
