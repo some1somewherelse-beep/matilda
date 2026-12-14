@@ -50,19 +50,30 @@ export function pieces(text: string): Piece[] {
 
 interface Tally {
   count: number;
-  /** The first way the word was written, for showing it. */
+  /** How to show the word: as written, unless every use starts a sentence (then lower case). */
   shown: string;
+  /** Written mid-sentence at least once, so its capital (a name) is its own. */
+  mid: boolean;
   first: number;
 }
 
 function tally(text: string): Map<string, Tally> {
   const out = new Map<string, Tally>();
   let n = 0;
+  let start = true;
   for (const p of pieces(text)) {
-    if (!p.key) continue;
+    if (!p.key) {
+      // A small word goes on the sentence; a full stop or a line break starts a new one, whose capital isn't the word's own.
+      if (/[\p{L}\p{N}]/u.test(p.text)) start = false;
+      else if (/[.!?\n]/.test(p.text)) start = true;
+      continue;
+    }
     const t = out.get(p.key);
-    if (t) t.count++;
-    else out.set(p.key, { count: 1, shown: p.text.toLowerCase() === p.text || n === 0 ? p.text.toLowerCase() : p.text, first: n });
+    if (t) {
+      t.count++;
+      if (!start && !t.mid) Object.assign(t, { shown: p.text, mid: true });
+    } else out.set(p.key, { count: 1, shown: start ? p.text.toLowerCase() : p.text, mid: !start, first: n });
+    start = false;
     n++;
   }
   return out;

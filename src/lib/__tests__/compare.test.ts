@@ -53,6 +53,13 @@ describe('compare: two passages', () => {
     expect(c.onlyFirst).toHaveLength(2);
   });
 
+  it('keeps the capitals of names but not of sentence openings', () => {
+    const c = comparePassages('Western poems. The Odyssey sings.\nRivers run', 'nothing');
+    expect(c.onlyFirst).toEqual(expect.arrayContaining(['western', 'Odyssey', 'rivers']));
+    // A name that opens a sentence keeps its capital once it is seen mid-sentence.
+    expect(comparePassages('Muse, sing. Then the Muse spoke', 'x').onlyFirst).toContain('Muse');
+  });
+
   it('copes with empty passages', () => {
     const c = comparePassages('', 'Something here');
     expect(c.sharedWords).toEqual([]);
