@@ -24,11 +24,13 @@ import {
 } from '../lib/words';
 
 /** The word list, reloaded whenever it changes anywhere (a look-up, a sync, a restore). */
+let lastSeen: WordList = NO_WORDS;
 export function useWords(): WordList {
-  const [list, setList] = useState<WordList>(NO_WORDS);
+  // The last copy seen, so a list opened again doesn't flash empty while it loads.
+  const [list, setList] = useState<WordList>(lastSeen);
   useEffect(() => {
     let live = true;
-    const load = () => void getWords().then((l) => live && setList(l));
+    const load = () => void getWords().then((l) => live && setList((lastSeen = l)));
     load();
     window.addEventListener('matilda:words', load);
     return () => {
@@ -52,7 +54,6 @@ export function useKeepWord(
     if (!ready || done.current === key) return;
     done.current = key;
     const first = l.def?.senses[0];
-    let live = true;
     void keepLookUp({
       word: l.word,
       definition: first?.text,
@@ -61,10 +62,7 @@ export function useKeepWord(
       bookId: l.book.id,
       bookTitle: l.book.title,
       at: l.at,
-    }).then((kept) => live && setId(kept));
-    return () => {
-      live = false;
-    };
+    }).then((kept) => done.current === key && setId(kept));
   }, [ready, key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (id && l.explained) void updateWords((list) => defineWord(list, id, l.explained!));

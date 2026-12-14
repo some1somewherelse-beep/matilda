@@ -35,7 +35,7 @@ export function DefineCard({
   /** Open search with this word filled in. */
   onTrace?: (word: string) => void;
 }) {
-  const [st, setSt] = useState<{ def?: Definition | null; error?: string }>({});
+  const [st, setSt] = useState<{ def?: Definition | null; error?: string; of?: string }>({});
   const [ctx, setCtx] = useState<{
     busy?: boolean;
     text?: string;
@@ -108,14 +108,15 @@ export function DefineCard({
     const ac = new AbortController();
     setSt({});
     if (skipDictionary) {
-      setSt({ def: null });
+      setSt({ def: null, of: word });
       return;
     }
     define(word, ac.signal).then(
-      (def) => setSt({ def }),
+      (def) => setSt({ def, of: word }),
       (e: Error) =>
         e.name !== 'AbortError' &&
         setSt({
+          of: word,
           error: navigator.onLine ? e.message : 'You’re offline, so the dictionary can’t be reached.',
         }),
     );
@@ -123,7 +124,7 @@ export function DefineCard({
   }, [word, skipDictionary]);
 
   // Kept in My words once the dictionary has answered (names and the document's own terms aren't).
-  const kept = useKeepWord(!!settings.keepWords && !name && !term && (st.def !== undefined || !!st.error), {
+  const kept = useKeepWord(!!settings.keepWords && !name && !term && st.of === word && (st.def !== undefined || !!st.error), {
     word,
     sentence,
     at,
