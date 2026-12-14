@@ -3,6 +3,8 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
   {
     date: '14 December',
     items: [
+      'My words: every word you look up is kept with the sentence it was in. Review them as quick flashcards, download them for Anki, or press W while reading.',
+      'Plan for an exam: give its date and set texts, and Matilda builds a day-by-day timetable at your own speed, counts down in your library, shows today’s task with a Start button and tells you plainly if you’ve fallen behind.',
       'Plan an essay from your saved quotes: your question, your argument, and paragraphs with their quotes and line references, in order. Copy or download it, and ask AI to check your argument if you like.',
       'Compare two passages side by side: the words they share are marked, with the words only one uses listed beneath. AI can compare theme, language and form, quoting each passage word for word.',
       'Want to read: keep a list of books to read next, with a note and a date, or paste a whole reading list at once. When you add one of them to your library, it’s ticked off.',

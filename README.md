@@ -26,6 +26,7 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 - **Plays, first steps and chapter previews.** Speaker names above the word in plays with a Who speaks list, a self-ticking First steps card, and a look at the names and rare words before each chapter.
 - **Essays and comparisons.** Plan an essay from saved quotes, compare two passages side by side, keep a want-to-read list, and see what changed between two versions of a document.
 - **Pacing.** Rare words get a little longer, and an optional blink gap between sentences.
+- **Words and exams.** A list of every word you look up with flashcard review and Anki export, and exam countdowns with a revision timetable.
 - **Email threads.** Pasted threads and .eml files are tidied into one section per message, oldest first.
 - **Find my speed.** A one-minute reading test with three questions suggests a starting speed.
 - **Reading plan.** Set a finish date and Matilda gives you a daily target in minutes at your speed, with today's progress on the page.
