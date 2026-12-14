@@ -1,11 +1,12 @@
 import type { BookMeta, Edition, Progress, Quote, Settings, StoredBook } from './types';
 import { divisions } from './lines';
 import { allProgress, bookOfKey, getShelves, listBooks, listQuotes, listStamps, loadBook, saveBook, saveProgress, saveShelves, setStamp } from './storage';
-import { getWantToRead, saveWantToRead } from './storage';
+import { getExams, getWantToRead, saveExams, saveWantToRead } from './storage';
 import { getWords, saveWords } from './storage';
 import { mergeWords, type WordList } from './words';
 import { mergeShelves, type Shelves } from './shelves';
 import { mergeWants, type WantList } from './wantToRead';
+import { mergeExams, type ExamList } from './exams';
 import { get, keys, set } from 'idb-keyval';
 
 /** "Homer, The Odyssey, Book 1: The Boy and the Goddess, p. 102" */
@@ -329,6 +330,8 @@ interface Backup {
   wantToRead?: WantList;
   /** Words the reader looked up. */
   words?: WordList;
+  /** Exams and their revision timetables. */
+  exams?: ExamList;
 }
 
 /** Keys, sync details and anything else secret never go in a backup, and a backup never replaces them. */
@@ -365,6 +368,7 @@ export async function makeBackup(settings: Settings): Promise<Blob> {
     shelves: await getShelves(),
     wantToRead: await getWantToRead(),
     words: await getWords(),
+    exams: await getExams(),
   };
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
 }
@@ -427,6 +431,7 @@ export async function restoreBackup(file: File): Promise<{ books: number; quotes
   if (data.shelves?.names?.length) await saveShelves(mergeShelves(await getShelves(), data.shelves));
   if (Array.isArray(data.wantToRead?.items) && data.wantToRead.items.length) await saveWantToRead(mergeWants(await getWantToRead(), data.wantToRead));
   if (Array.isArray(data.words?.items) && data.words.items.length) await saveWords(mergeWords(await getWords(), data.words));
+  if (Array.isArray(data.exams?.exams) && data.exams.exams.length) await saveExams(mergeExams(await getExams(), data.exams));
   const quotes = await listQuotes();
   const ids = new Set(quotes.map((q) => q.id));
   const newQuotes = (data.quotes ?? []).filter((q) => !ids.has(q.id));

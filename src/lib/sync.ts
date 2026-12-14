@@ -18,9 +18,11 @@ import {
   allProgress,
   getShelves,
   getWords,
+  getExams,
 } from './storage';
 import { mergeWords, sameWords, shareableWords, type WordList } from './words';
 import { NO_SHELVES, setOnShelf, type Shelves } from './shelves';
+import { NO_EXAMS, keepPrivateBooks, withoutBooks, type ExamList } from './exams';
 import { del, update } from 'idb-keyval';
 
 /**
@@ -160,6 +162,11 @@ async function localItems(): Promise<{ items: Map<string, Local>; owner: Owner }
       const v = await rawGet<WordList>(key);
       if (v) out.set(key, { stamp: v.updatedAt, value: async () => shareableWords(v, priv) });
     }
+    if (key === 'exams') {
+      // Books kept on this device only, and their tasks, stay off the shared copy.
+      const v = await rawGet<ExamList>(key);
+      if (v) out.set(key, { stamp: v.updatedAt, value: async () => withoutBooks(v, priv) });
+    }
   }
   for (const [key, t] of Object.entries(tombs)) {
     const cur = out.get(key);
@@ -193,7 +200,7 @@ async function applyRemote(key: string, value: unknown, stamp: number): Promise<
       const q = value as Quote;
       await update<Quote[]>('quotes', (l = []) => [...l.filter((x) => x.id !== id), q].sort((a, b) => b.createdAt - a.createdAt));
     }
-  } else if (['progress', 'summary', 'ai', 'bookmarks', 'journal', 'cover', 'shelves', 'essay', 'wantToRead', 'words'].includes(kind)) {
+  } else if (['progress', 'summary', 'ai', 'bookmarks', 'journal', 'cover', 'shelves', 'essay', 'wantToRead', 'words', 'exams'].includes(kind)) {
     if (gone) {
       await del(key);
       await remember(key, stamp);
@@ -202,12 +209,20 @@ async function applyRemote(key: string, value: unknown, stamp: number): Promise<
     if (kind === 'progress') await saveProgress(id, value as Progress);
     else if (kind === 'shelves') await rawSet(key, await keepPrivateShelves(value as Shelves));
     else if (kind === 'words') await rawSet(key, await mergeRemoteWords(value as WordList, stamp));
+    else if (kind === 'exams') await rawSet(key, await keepPrivateExams(value as ExamList));
     else await rawSet(key, value);
     if (kind === 'wantToRead' && typeof window !== 'undefined') window.dispatchEvent(new Event('matilda:want'));
     if (kind === 'words' && typeof window !== 'undefined') window.dispatchEvent(new Event('matilda:words'));
+    if (kind === 'exams' && typeof window !== 'undefined') window.dispatchEvent(new Event('matilda:exams'));
     if (kind === 'summary' || kind === 'ai') await setStamp(key, stamp);
     await forgetTombstone(key);
   }
+}
+
+/** Exams from another device, with this device's own books (kept here only) and their tasks left in. */
+async function keepPrivateExams(theirs: ExamList): Promise<ExamList> {
+  const priv = new Set((await listBooks()).filter((m) => m.confidential).map((m) => m.id));
+  return keepPrivateBooks({ ...NO_EXAMS, ...theirs }, await getExams(), priv);
 }
 
 /** Shelves from another device, with this device's own books (kept here only) left where they were. */

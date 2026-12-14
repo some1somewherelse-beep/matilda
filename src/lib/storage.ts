@@ -4,6 +4,7 @@ import { NO_SHELVES, chosenShelf, findShelf, pruneShelves, setOnShelf, type Shel
 import { tidyPlan, type EssayPlan } from './essay';
 import { NO_WANTS, matchWant, removeWant, type WantItem, type WantList } from './wantToRead';
 import { NO_WORDS, addLookUp, type LookUp, type WordList } from './words';
+import { NO_EXAMS, type ExamList } from './exams';
 
 const LIB = 'library';
 
@@ -354,4 +355,15 @@ export const saveWords = (list: WordList) => updateWords(() => list);
 export async function keepLookUp(l: LookUp): Promise<string | undefined> {
   const out = await updateWords((list) => addLookUp(list, l));
   return out.items[0]?.id;
+}
+
+/* ---- Exams and their revision timetables ---- */
+
+export const getExams = async (): Promise<ExamList> => (await get<ExamList>('exams')) ?? NO_EXAMS;
+export async function saveExams(list: ExamList): Promise<ExamList> {
+  const out = { ...list, updatedAt: Date.now() };
+  await set('exams', out);
+  changed();
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('matilda:exams'));
+  return out;
 }
