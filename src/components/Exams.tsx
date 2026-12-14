@@ -237,7 +237,7 @@ function ExamCard({
         {countdown(exam.name, s.daysLeft)}
       </h2>
       <p className="exam__date muted">
-        {s.past ? `It was on ${longDay(exam.date)}. I hope it went well.` : `Exam on ${longDay(exam.date)}`}
+        {s.past ? `It was on ${longDay(exam.date)}.` : `Exam on ${longDay(exam.date)}`}
         {!s.past && tt && tt.days.length > 0 && ` · ${Math.round(s.done * 100)}% of the timetable done`}
       </p>
       {!s.past && tt && (
