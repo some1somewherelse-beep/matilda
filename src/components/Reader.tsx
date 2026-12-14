@@ -865,7 +865,7 @@ export function Reader(p: Props) {
                       onOpenSettings={p.onOpenSettings}
                     />
                   )}
-                  <PageView book={tk} index={r.index} end={end} onPick={(i) => r.seek(i)} />
+                  <PageView book={tk} index={r.index} end={end} onPick={(i) => r.seek(i)} notes />
                   {plain !== null && plain === markAt && <Plainly book={book} tk={tk} start={plain} settings={settings} onClose={() => setPlain(null)} />}
                   {lookup && (
                     <DefineCard

@@ -4,6 +4,8 @@ import { walkHtml } from '../importers/html';
 import { buildNoteIndex, byId, NOTE_MARK, placeNotes } from '../importers/notes';
 import { finalize } from '../importers';
 import type { Para } from '../types';
+import { tokenize } from '../rsvp';
+import { notesByWord, searchNotes } from '../editionNotes';
 
 const o = { removeLineNumbers: true, removeFootnoteMarkers: true };
 const XHTML = (body: string) =>
@@ -114,5 +116,41 @@ describe('edition notes', () => {
     );
     const paras = walkHtml(bodyOf(d), o);
     expect(paras[0]).toMatchObject({ text: 'Chapter One', heading: true, notes: [{ at: 1, label: '*', text: 'Written in 1815.' }] });
+  });
+});
+
+describe('notes in the reader', () => {
+  const tk = tokenize([
+    {
+      title: 'One',
+      paras: [
+        { text: 'Tell me about a complicated man.', notes: [{ at: 5, label: '1', text: 'The Greek word is polytropos, “of many turns”.' }] },
+        {
+          text: 'Athena went to Ithaca.',
+          notes: [
+            { at: 0, label: '2', text: 'Goddess of wisdom.' },
+            { at: 3, label: '3', text: 'An island of many turns.' },
+          ],
+        },
+      ],
+    },
+  ]);
+  it('carries notes onto the tokenised paragraphs', () => {
+    expect(tk.paras[1].notes?.length).toBe(2);
+    expect(notesByWord(tk.paras[1].notes)).toEqual(
+      new Map([
+        [0, [0]],
+        [3, [1]],
+      ]),
+    );
+  });
+  it('searches the notes and points at the word that carries each one', () => {
+    const hits = searchNotes(tk, 'many turns');
+    expect(hits.map((h) => [h.label, tk.tokens[h.index].text])).toEqual([
+      ['1', 'man.'],
+      ['3', 'Ithaca.'],
+    ]);
+    expect(hits[0].hit).toBe('many turns');
+    expect(searchNotes(tk, 'xy')).toEqual([]);
   });
 });
