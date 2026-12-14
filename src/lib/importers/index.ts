@@ -5,6 +5,7 @@ import { parseHtmlString, walkHtml } from './html';
 import { autoChapters, chaptersFromHeadings, looksLikeHeading, mergeVerseLines, parasFromText, prettyTitle, wordCount } from './structure';
 import { docxEdition } from './edition';
 import { looksLikeMarkdown, pasteTitle } from '../paste';
+import { placeNotes, withoutMarks } from './notes';
 
 // Extensions plus MIME types: some phone file pickers (iOS in particular) grey out files matched only by extension.
 export const ACCEPT = [
@@ -260,8 +261,8 @@ export function pasteChapters(paras: Para[], title: string): Chapter[] {
 export function finalize(book: ParsedBook, format: string, o: CleanOptions): ImportResult {
   const chapters = (o.removeLineNumbers ? withoutPageNumbers(book.chapters) : book.chapters)
     .map((c) => ({
-      title: prettyTitle(normalizeChars(c.title)) || 'Untitled section',
-      paras: cleanParas(mergeVerseLines(markTitleLines(c.title, c.paras)), o),
+      title: prettyTitle(normalizeChars(withoutMarks(c.title))) || 'Untitled section',
+      paras: placeNotes(cleanParas(mergeVerseLines(markTitleLines(c.title, c.paras)), o)),
     }))
     .filter((c) => c.paras.length > 0);
   if (!chapters.length) throw new Error('No readable text was found in this file.');

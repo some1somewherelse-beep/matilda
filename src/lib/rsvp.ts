@@ -1,4 +1,4 @@
-import type { Chapter, Settings, Stop, Token } from './types';
+import type { Chapter, ParaNote, Settings, Stop, Token } from './types';
 
 export interface Tokenized {
   tokens: Token[];
@@ -7,7 +7,7 @@ export interface Tokenized {
   /** First token index of each global paragraph. */
   paraStart: number[];
   /** Paragraph texts in global order, with their chapter. */
-  paras: { text: string; chapter: number; verse: boolean; heading: boolean; page?: string }[];
+  paras: { text: string; chapter: number; verse: boolean; heading: boolean; page?: string; notes?: ParaNote[] }[];
 }
 
 const CLAUSE = /[,;:–—)\]]["'’”»)]*$|[-–—]{2}$/;
@@ -33,7 +33,7 @@ export function tokenize(chapters: Chapter[]): Tokenized {
     chapterStart.push(tokens.length);
     for (const p of ch.paras) {
       const pi = paras.length;
-      paras.push({ text: p.text, chapter: c, verse: !!p.verse, heading: !!p.heading, page: p.page });
+      paras.push({ text: p.text, chapter: c, verse: !!p.verse, heading: !!p.heading, page: p.page, ...(p.notes?.length ? { notes: p.notes } : {}) });
       paraStart.push(tokens.length);
       const lines = p.text.split('\n');
       let sentenceStart = true;

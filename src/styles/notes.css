@@ -1,0 +1,61 @@
+/* Styles for the notes work package: the edition's own footnotes and endnotes. */
+
+/* The marker after a word that carries a note, on the paused page. */
+.note-ref {
+  line-height: 0;
+  font-size: 0.68em;
+  vertical-align: super;
+  margin-left: 0.05em;
+}
+.note-ref__btn {
+  position: relative;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 0 0.15em;
+  margin: 0;
+  cursor: pointer;
+  border-radius: 3px;
+  line-height: 1;
+  text-indent: 0;
+}
+/* A larger target for fingers than the small figure itself. */
+.note-ref__btn::after {
+  content: '';
+  position: absolute;
+  inset: -0.7em -0.55em;
+}
+.note-ref__btn:hover,
+.note-ref__btn.is-open {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.note-ref__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* The note itself, below its paragraph, like the dictionary card. */
+.note-card {
+  margin: 0.2rem auto 1rem;
+  text-indent: 0;
+  font-style: normal;
+}
+.note-card .define__head h2 {
+  font-size: 1rem;
+  color: var(--soft);
+  font-weight: 600;
+}
+.note-card__text {
+  margin: 0.35rem 0 0;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Search results from the notes. */
+.note-hits__label {
+  color: var(--soft);
+  font-style: italic;
+}

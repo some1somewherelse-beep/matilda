@@ -3,6 +3,8 @@ import type { StoredBook } from '../lib/types';
 import type { Tokenized } from '../lib/rsvp';
 import { isSingleWord, searchBook, traceWord, type SearchHit } from '../lib/concord';
 import { termsOf } from '../lib/terms';
+import { searchNotes } from '../lib/editionNotes';
+import { NoteHits } from './EditionNotes';
 
 const PAGE = 100;
 const plural = (n: number, one: string, many = one + 's') => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
@@ -54,6 +56,7 @@ export function SearchPanel({
   }, [term, tk, romanPages]);
 
   const found = useMemo(() => (term.length >= 3 ? searchBook(tk, term) : { hits: [], more: false }), [term, tk]);
+  const noteHits = useMemo(() => searchNotes(tk, term), [term, tk]);
   const [shown, setShown] = useState(PAGE);
   useEffect(() => setShown(PAGE), [term]);
   const groups = useMemo(() => {
@@ -98,7 +101,7 @@ export function SearchPanel({
 
       {traced && traced.hits.length > 0 && <TraceView trace={traced} tk={tk} book={book} forms={forms} setForms={setForms} onJumpTo={onJumpTo} />}
 
-      {term.length >= 3 && found.hits.length === 0 && !pageHit && <p className="muted">No matches in this book.</p>}
+      {term.length >= 3 && found.hits.length === 0 && !noteHits.length && !pageHit && <p className="muted">No matches in this book.</p>}
       {found.hits.length > 0 && (
         <p className="muted search__count">
           {found.more ? `The first ${plural(found.hits.length, 'match', 'matches')}` : plural(found.hits.length, 'match', 'matches')}
@@ -131,6 +134,7 @@ export function SearchPanel({
           Show more matches
         </button>
       )}
+      <NoteHits hits={noteHits} tk={tk} chapterTitle={(c) => book.chapters[c]?.title ?? ''} onJumpTo={onJumpTo} />
 
       {!term && terms.length > 0 && (
         <section className="terms" aria-labelledby="terms-h">

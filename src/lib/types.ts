@@ -9,6 +9,17 @@ export interface Para {
   linePages?: (string | undefined)[];
   /** For verse: the printed line number of each line, when the edition numbers its lines. */
   lineNos?: (number | undefined)[];
+  /** The edition's own footnotes and endnotes: `at` is the word in the paragraph that carries the note. */
+  notes?: ParaNote[];
+}
+
+/** One of the edition's notes, kept out of the reading text and shown on the paused page. */
+export interface ParaNote {
+  /** Word offset in the paragraph (counted as the reader counts words) of the word the note marker follows. */
+  at: number;
+  text: string;
+  /** The edition's own marker: "1", "*", "a". */
+  label: string;
 }
 
 export interface Chapter {

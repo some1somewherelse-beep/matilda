@@ -1,5 +1,7 @@
-import { memo, useEffect, useLayoutEffect, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { splitAtPivot, type Tokenized } from '../lib/rsvp';
+import { notesByWord } from '../lib/editionNotes';
+import { NoteCard, NoteMarker } from './EditionNotes';
 
 interface Props {
   book: Tokenized;
@@ -70,14 +72,19 @@ export function PageView({
   index,
   end,
   onPick,
+  notes,
 }: {
   book: Tokenized;
   index: number;
   /** End of the word group on the stage, so the whole group is marked. */
   end?: number;
   onPick: (i: number) => void;
+  /** Show the edition's note markers (on the paused page, not while reading). */
+  notes?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // The note open below its paragraph: global paragraph and the note's place in its list.
+  const [openNote, setOpenNote] = useState<{ para: number; k: number } | null>(null);
   // Keep the current word in view, even inside a very long verse passage.
   useLayoutEffect(() => {
     const centre = () => {
@@ -95,7 +102,8 @@ export function PageView({
     let size = `${box.clientWidth}x${box.clientHeight}`;
     const ro = new ResizeObserver(() => {
       const now = `${box.clientWidth}x${box.clientHeight}`;
-      if (now !== size) centre();
+      // An open note grows the box: leave the reader where the note is.
+      if (now !== size && !box.querySelector('.note-card')) centre();
       size = now;
     });
     ro.observe(box);
@@ -125,8 +133,10 @@ export function PageView({
     }
     const words: React.ReactNode[] = [];
     let line: React.ReactNode[] = [];
+    const marks = notes ? notesByWord(para.notes) : undefined;
     for (let i = start; i < stop; i++) {
       const t = book.tokens[i];
+      const mine = marks?.get(i - book.paraStart[k]);
       line.push(
         <span
           key={i}
@@ -136,6 +146,15 @@ export function PageView({
         >
           {t.text}
         </span>,
+        ...(mine ?? []).map((n) => (
+          <NoteMarker
+            key={`n${i}-${n}`}
+            id={`${k}-${n}`}
+            note={para.notes![n]}
+            open={openNote?.para === k && openNote.k === n}
+            onToggle={() => setOpenNote((o) => (o?.para === k && o.k === n ? null : { para: k, k: n }))}
+          />
+        )),
         ' ',
       );
       // Verse lines are blocks with a hanging indent, so a wrapped line
@@ -156,6 +175,19 @@ export function PageView({
         {words}
       </p>,
     );
+    const open = notes && openNote?.para === k ? para.notes?.[openNote.k] : undefined;
+    if (open)
+      out.push(
+        <NoteCard
+          key={`note${k}`}
+          note={open}
+          onClose={() => {
+            const id = `${k}-${openNote!.k}`;
+            setOpenNote(null);
+            requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(`[data-note="${id}"]`)?.focus({ preventScroll: true }));
+          }}
+        />,
+      );
   }
   return (
     <div className="pv" ref={ref}>
