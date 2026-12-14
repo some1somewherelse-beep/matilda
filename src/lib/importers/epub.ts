@@ -4,6 +4,7 @@ import { walkHtml, type WalkOptions } from './html';
 import { chaptersFromHeadings, chaptersFromText, evenSections, pickStructure, wordCount } from './structure';
 import { epubAuthor, epubEdition } from './edition';
 import { buildNoteIndex, byId, onlyNotesLeft } from './notes';
+import { coverCandidates, imageType, pageImageRefs, type ManifestItem } from '../cover';
 
 interface TocEntry {
   title: string;
@@ -65,7 +66,7 @@ async function readToc(zip: JSZip, opf: Document, opfPath: string): Promise<TocE
   return [];
 }
 
-export async function parseEpub(data: ArrayBuffer, o: WalkOptions): Promise<ParsedBook> {
+export async function parseEpub(data: ArrayBuffer, o: WalkOptions): Promise<ParsedBook & { coverImages?: Blob[] }> {
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(data);
@@ -181,7 +182,48 @@ export async function parseEpub(data: ArrayBuffer, o: WalkOptions): Promise<Pars
     options.push(files, chaptersFromHeadings(allParas, 'Opening pages'));
   }
   const chapters = pickStructure(options);
-  return { title, author, edition, chapters: chapters.length >= 2 || wordCount(allParas) <= 3500 ? chapters : evenSections(allParas, title) };
+  // A cover is a nicety: a book whose cover can't be found or read still imports.
+  const coverImages = await findCover(zip, opf, opfPath, spine[0]?.href).catch(() => undefined);
+  return {
+    title,
+    author,
+    edition,
+    chapters: chapters.length >= 2 || wordCount(allParas) <= 3500 ? chapters : evenSections(allParas, title),
+    ...(coverImages?.length ? { coverImages } : {}),
+  };
+}
+
+/** The pictures that may be the book's cover, best first (at most three), read from the EPUB. */
+async function findCover(zip: JSZip, opf: Document, opfPath: string, firstPage?: string): Promise<Blob[]> {
+  const items: ManifestItem[] = Array.from(opf.getElementsByTagName('item')).map((i) => ({
+    id: i.getAttribute('id') ?? '',
+    href: resolve(opfPath, i.getAttribute('href') ?? ''),
+    type: i.getAttribute('media-type') ?? '',
+    properties: i.getAttribute('properties') ?? undefined,
+  }));
+  const metaCover = Array.from(opf.getElementsByTagName('meta'))
+    .find((m) => m.getAttribute('name') === 'cover')
+    ?.getAttribute('content')
+    ?.trim();
+  const ref = Array.from(opf.getElementsByTagName('reference')).find((r) => (r.getAttribute('type') ?? '').toLowerCase() === 'cover');
+  const guideHref = ref?.getAttribute('href') ? resolve(opfPath, ref.getAttribute('href')!) : undefined;
+  const imagesIn = async (page?: string) => {
+    const html = page && /\.x?html?$/i.test(page) ? await zip.file(page)?.async('string') : undefined;
+    return html ? pageImageRefs(html).map((src) => resolve(page!, src)) : [];
+  };
+  const guideImages = await imagesIn(guideHref);
+  const firstPageImages: { href: string; size: number }[] = [];
+  for (const href of (await imagesIn(firstPage)).slice(0, 8)) {
+    const bytes = await zip.file(href)?.async('uint8array');
+    if (bytes) firstPageImages.push({ href, size: bytes.byteLength });
+  }
+  const out: Blob[] = [];
+  for (const href of coverCandidates({ items, metaCover, guideHref, guideImages, firstPageImages }).slice(0, 3)) {
+    const bytes = await zip.file(href)?.async('uint8array');
+    const type = items.find((i) => i.href === href && /^image\//.test(i.type))?.type ?? imageType(href);
+    if (bytes?.byteLength) out.push(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }));
+  }
+  return out;
 }
 
 /** Notes across the book's files, loading any notes file that isn't in the reading order. */

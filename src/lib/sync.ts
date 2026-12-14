@@ -16,7 +16,9 @@ import {
   saveProgress,
   setStamp,
   allProgress,
+  getShelves,
 } from './storage';
+import { NO_SHELVES, setOnShelf, type Shelves } from './shelves';
 import { del, update } from 'idb-keyval';
 
 /**
@@ -137,9 +139,15 @@ async function localItems(): Promise<{ items: Map<string, Local>; owner: Owner }
     const key = String(k);
     if (owner(key)) continue;
     if (key.startsWith('summary:') || key.startsWith('ai:')) out.set(key, { stamp: stamps[key] ?? 1, value: () => rawGet(key) });
-    if (key.startsWith('bookmarks:') || key.startsWith('journal:')) {
+    if (key.startsWith('bookmarks:') || key.startsWith('journal:') || key.startsWith('cover:')) {
       const v = await rawGet<{ updatedAt: number }>(key);
       if (v) out.set(key, { stamp: v.updatedAt, value: async () => v });
+    }
+    if (key === 'shelves') {
+      // Books kept on this device only stay off the shared copy.
+      const v = await rawGet<Shelves>(key);
+      if (v)
+        out.set(key, { stamp: v.updatedAt, value: async () => ({ ...v, books: Object.fromEntries(Object.entries(v.books).filter(([id]) => !priv.has(id))) }) });
     }
   }
   for (const [key, t] of Object.entries(tombs)) {
@@ -174,17 +182,26 @@ async function applyRemote(key: string, value: unknown, stamp: number): Promise<
       const q = value as Quote;
       await update<Quote[]>('quotes', (l = []) => [...l.filter((x) => x.id !== id), q].sort((a, b) => b.createdAt - a.createdAt));
     }
-  } else if (kind === 'progress' || kind === 'summary' || kind === 'ai' || kind === 'bookmarks' || kind === 'journal') {
+  } else if (['progress', 'summary', 'ai', 'bookmarks', 'journal', 'cover', 'shelves'].includes(kind)) {
     if (gone) {
       await del(key);
       await remember(key, stamp);
       return;
     }
     if (kind === 'progress') await saveProgress(id, value as Progress);
+    else if (kind === 'shelves') await rawSet(key, await keepPrivateShelves(value as Shelves));
     else await rawSet(key, value);
     if (kind === 'summary' || kind === 'ai') await setStamp(key, stamp);
     await forgetTombstone(key);
   }
+}
+
+/** Shelves from another device, with this device's own books (kept here only) left where they were. */
+async function keepPrivateShelves(theirs: Shelves): Promise<Shelves> {
+  const mine = await getShelves();
+  let out: Shelves = { ...NO_SHELVES, ...theirs };
+  for (const m of await listBooks()) if (m.confidential) for (const n of mine.books[m.id] ?? []) out = setOnShelf(out, m.id, n, true);
+  return out;
 }
 
 export interface SyncResult {
@@ -205,7 +222,10 @@ async function doSync(sb: SupabaseClient): Promise<SyncResult> {
   if (!session.session) throw new Error('Sign in to sync.');
   const remote = new Map<string, number>();
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from(TABLE).select('key, updated_at').range(from, from + 999);
+    const { data, error } = await sb
+      .from(TABLE)
+      .select('key, updated_at')
+      .range(from, from + 999);
     if (error) throw new Error(friendly(error.message));
     for (const r of data as Row[]) remote.set(r.key, Number(r.updated_at));
     if (data.length < 1000) break;
