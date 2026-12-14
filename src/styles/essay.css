@@ -4,6 +4,12 @@
   margin: -0.4rem 0 0;
 }
 
+.qc__essay,
+.qc__pick select,
+.qc__actions select {
+  font-style: normal;
+}
+
 .qc__essay {
   min-height: 11rem;
 }

@@ -69,6 +69,7 @@ export function QuoteCheck({
   const [note, setNote] = useState('');
   const card = useRef<HTMLFormElement>(null);
   const resultsHead = useRef<HTMLHeadingElement>(null);
+  const focusResults = useRef(false);
   useDialog(card, true, 'textarea');
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -109,8 +110,13 @@ export function QuoteCheck({
     });
     setResults(out);
     setBusy(false);
-    window.setTimeout(() => resultsHead.current?.focus(), 0);
+    focusResults.current = true;
   };
+  // After a check, move to the results so a keyboard or screen reader user hears the outcome.
+  useEffect(() => {
+    if (results && focusResults.current) resultsHead.current?.focus();
+    focusResults.current = false;
+  }, [results]);
 
   const verified = results?.filter((r) => r.status !== 'missing' && r.saved) ?? [];
   const counts = results ? (['exact', 'close', 'missing'] as const).map((s) => results.filter((r) => r.status === s).length) : [0, 0, 0];
@@ -269,14 +275,6 @@ export function QuoteCheck({
               ))}
             </ol>
             <div className="row qc__actions">
-              <button
-                type="button"
-                className="btn"
-                disabled={!verified.length}
-                onClick={() => copy(withReferences(), 'Copied your essay with page references.')}
-              >
-                Copy with page references
-              </button>
               <select
                 className="field field--inline"
                 value={style}
@@ -286,6 +284,14 @@ export function QuoteCheck({
                 <option value="mla">MLA</option>
                 <option value="harvard">Harvard</option>
               </select>
+              <button
+                type="button"
+                className="btn"
+                disabled={!verified.length}
+                onClick={() => copy(withReferences(), 'Copied your essay with page references.')}
+              >
+                Copy with page references
+              </button>
               <button type="button" className="btn" disabled={!verified.length} onClick={save}>
                 Save to notebook
               </button>
