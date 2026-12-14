@@ -18,6 +18,7 @@ import { Interruption } from './Interruption';
 import { Rail } from './Rail';
 import { Shortcuts } from './Shortcuts';
 import { DefineCard } from './DefineCard';
+import { AskPanel } from './AskPanel';
 import { SPEED_PRESETS, hasAi } from '../lib/settings';
 
 interface Props {
@@ -46,6 +47,7 @@ export function Reader(p: Props) {
   const [awake, setAwake] = useState(true);
   const [help, setHelp] = useState(false);
   const [quiz, setQuiz] = useState<number | null>(null);
+  const [ask, setAsk] = useState(false);
   // Coming back after a couple of days away: offer a reminder of the story so far.
   const [recap, setRecap] = useState(() => p.initialIndex > 300 && !!book.lastOpened && Date.now() - book.lastOpened > 2 * 86_400_000);
   const awakeTimer = useRef<number | undefined>(undefined);
@@ -356,6 +358,9 @@ export function Reader(p: Props) {
         r.stop();
         setTabRequest((t) => ({ tab: 'search', n: (t?.n ?? 0) + 1 }));
         setDrawer(true);
+      } else if (k === 'a') {
+        r.stop();
+        setAsk(true);
       } else if (k === 'q') void saveQuote();
       else if (k === '?') setHelp((h) => !h);
       else if (k === 'Escape') {
@@ -587,6 +592,7 @@ export function Reader(p: Props) {
       )}
 
       {help && <Shortcuts onClose={() => setHelp(false)} />}
+      {ask && <AskPanel book={book} tk={tk} settings={settings} onClose={() => setAsk(false)} onJumpTo={(i) => r.seek(i)} />}
       {quiz !== null && (
         <Quiz
           book={book}
@@ -625,6 +631,11 @@ export function Reader(p: Props) {
         onQuiz={(c) => {
           setDrawer(false);
           setQuiz(c);
+        }}
+        onAsk={() => {
+          setDrawer(false);
+          r.stop();
+          setAsk(true);
         }}
         bookmarks={marks}
         onRemoveBookmark={async (m) => {

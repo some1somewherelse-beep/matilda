@@ -22,3 +22,65 @@
 .quiz__opt.is-wrong .quiz__tag {
   color: #a3283a;
 }
+
+/* Ask this document */
+.ask__form {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.ask__form .field {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-size: max(16px, 1rem);
+}
+.ask__how,
+.ask__note {
+  margin: 0;
+  font-size: var(--t-1, 0.9rem);
+}
+.ask__result {
+  display: grid;
+  gap: 0.8rem;
+}
+.ask__answer {
+  margin: 0;
+  line-height: 1.6;
+}
+.ask__n {
+  font-size: 0.7em;
+  color: var(--accent);
+  margin-left: 0.1em;
+}
+.ask__refs {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.7rem;
+}
+.ask__refs blockquote,
+.brief blockquote {
+  margin: 0;
+  font-style: italic;
+  line-height: 1.5;
+}
+.ask__where {
+  margin: 0.2rem 0 0;
+  font-size: var(--t-1, 0.9rem);
+  color: var(--soft);
+}
+.ask__recent h3 {
+  margin: 0 0 0.3rem;
+  font-size: var(--t0, 1rem);
+}
+.ask__recent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.2rem;
+}
+.ask__recent .link {
+  text-align: left;
+  min-height: 32px;
+}

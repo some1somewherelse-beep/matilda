@@ -428,3 +428,33 @@ export async function findPassages(k: Keys, book: BookRef, theme: string, chapte
   });
   return r.passages ?? [];
 }
+
+// ---- Ask the document --------------------------------------------------
+
+export interface DocAnswer {
+  answer: string;
+  found: boolean;
+  cites: { id: string; quote: string }[];
+}
+
+/** Answer a question from passages of the document only, citing each point by excerpt id and exact words. */
+export async function askDocument(k: Keys, book: BookRef, question: string, excerpts: { id: string; chapter: string; page?: string; text: string }[], signal?: AbortSignal) {
+  const body = excerpts.map((x) => `<excerpt id="${x.id}" chapter="${esc(x.chapter)}"${x.page ? ` page="${esc(x.page)}"` : ''}>\n${x.text}\n</excerpt>`).join('\n');
+  const r = await askClaude<DocAnswer>({
+    ...k,
+    signal,
+    system: `You answer questions about one document using only the excerpts from it that you are given. Write plainly, in British English, without preamble. Never use outside knowledge, never guess, and never fill gaps with what is usually true: if the excerpts don't answer the question, set "found" to false and say in one sentence that the document doesn't say.\n\n"answer" is two to five sentences. After each claim put a reference number in square brackets, like [1], pointing into "cites". Each cite gives the excerpt id and one short quotation copied exactly, word for word and character for character, from that excerpt (a sentence or part of one) that supports the claim. Never quote anything that isn't in the excerpts, and never change the wording inside a quotation.`,
+    prompt: `<document title="${esc(book.title)}"${book.author ? ` author="${esc(book.author)}"` : ''}>\n${body}\n</document>\n\nQuestion: ${question}`,
+    schema: {
+      type: 'object',
+      properties: {
+        answer: { type: 'string' },
+        found: { type: 'boolean' },
+        cites: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, quote: { type: 'string' } }, required: ['id', 'quote'], additionalProperties: false } },
+      },
+      required: ['answer', 'found', 'cites'],
+      additionalProperties: false,
+    },
+  });
+  return { answer: r.answer ?? '', found: r.found !== false, cites: Array.isArray(r.cites) ? r.cites.filter((c) => c && typeof c.quote === 'string') : [] };
+}
