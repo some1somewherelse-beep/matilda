@@ -711,7 +711,7 @@ export function emlBook(raw: string, fallbackTitle: string, now = Date.now()): P
   const found = findMessages(text, head);
   if (!found.length) throw new Error('This email has no readable text.');
   // The saved message itself is the newest, whatever the dates quoted in it say.
-  const own = found[0].from === head.from && found[0].dateText === head.date && !found[0].latest ? found[0] : undefined;
+  const own = head.date && found[0].from === head.from && found[0].dateText === head.date && !found[0].latest ? found[0] : undefined;
   const sorted = sortMessages(found);
   const thread: EmailThread = { subject: threadSubject(found), messages: own ? [...sorted.filter((m) => m !== own), own] : sorted };
   const book = threadBook(thread, fallbackTitle, now);
