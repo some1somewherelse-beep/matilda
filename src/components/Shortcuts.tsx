@@ -9,7 +9,10 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
     ['← →', 'Back or forward a sentence'],
     ['Shift ← →', 'Back or forward a word'],
     ['↑ ↓', 'Faster or slower'],
-    ['[ ]', 'Previous or next chapter'],
+    ['R', 'Back 15 seconds (or hold the back button)'],
+    ['[ ]', 'Start of the chapter (twice: previous chapter), or next chapter'],
+    ['G', 'Skim on or off: headings and the first sentence of each paragraph'],
+    ['T', 'Finish the chapter or the book in a set time'],
     ['C', 'Chapters'],
     ['F or /', 'Search the book, or go to a page'],
     ['Q', 'Save the current sentence as a quote'],
@@ -32,7 +35,10 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
             </div>
           ))}
         </dl>
-        <p className="muted">On a phone: tap the page to read or pause, swipe right to go back a sentence, swipe left to skip one.</p>
+        <p className="muted">
+          On a phone: tap the page to read or pause, swipe right to go back a sentence, swipe left to skip one. Hold the back button to go back 15 seconds, and
+          drag along the line under the page to move through the book.
+        </p>
         <button className="btn" onClick={onClose}>
           Close
         </button>

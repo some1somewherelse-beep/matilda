@@ -683,6 +683,7 @@ button {
 .reader {
   display: grid;
   grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   height: 100dvh;
   padding: env(safe-area-inset-top) clamp(0.6rem, 3vw, 2rem) 0;
   overflow: hidden;
@@ -721,6 +722,14 @@ button {
 .reader.is-quiet .sheet__folio,
 .reader.is-quiet .rail {
   opacity: 0.12;
+}
+
+/* Keyboard focus brings the controls back while reading. */
+.reader.is-quiet .reader__bar:focus-within,
+.reader.is-quiet .controls:focus-within,
+.reader.is-quiet .sheet__folio:focus-within,
+.reader.is-quiet .rail:focus-within {
+  opacity: 1;
 }
 
 .reader.is-quiet {
@@ -765,6 +774,7 @@ button {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  justify-content: safe center;
   min-height: 0;
   overflow: hidden;
   touch-action: pan-y;
@@ -773,7 +783,8 @@ button {
   cursor: pointer;
 }
 
-.reader.is-playing .sheet__body {
+.reader.is-playing .sheet__body,
+.reader.is-hold .sheet__body {
   touch-action: none;
 }
 
@@ -971,6 +982,10 @@ button {
 
 .pause-card {
   max-width: 32em;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   margin: 0 auto;
   text-align: center;
   cursor: auto;
@@ -1753,6 +1768,23 @@ button {
   .controls {
     grid-template-columns: auto minmax(0, 18rem);
     padding: 0.4rem 0;
+  }
+
+  /* The head is hidden, so the sheet has one row fewer. */
+  .sheet {
+    grid-template-rows: 1fr auto auto;
+    padding-top: 0.6rem;
+  }
+
+  /* Paused: the page gets the room, and the word is marked on it. */
+  .reader:not(.is-playing) .stage {
+    display: none;
+  }
+  .sheet__paused {
+    flex: 1 1 auto;
+    max-height: none;
+    margin-top: 0;
+    mask-image: linear-gradient(to bottom, transparent, #000 0.5rem, #000 calc(100% - 0.5rem), transparent);
   }
 
   .sheet__head,

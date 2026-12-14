@@ -3,7 +3,7 @@ import { useAiWork } from '../hooks/useAiWork';
 import { headword } from '../lib/define';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings, StoredBook } from '../lib/types';
-import { formatDuration, sentenceEndAfter, sentenceStartBefore, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
+import { formatDuration, rewindTarget, sentenceEndAfter, sentenceStartBefore, skimMs, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
 import { lineSpan } from '../lib/lines';
 import { addQuote, getBookmarks, getProgress, saveProgress, setBookmarks, today, uid, type Bookmark } from '../lib/storage';
 import { readingPlan } from '../lib/plan';
@@ -22,6 +22,8 @@ import { Toast } from './Toast';
 import { DefineCard } from './DefineCard';
 import { AskPanel } from './AskPanel';
 import { SPEED_PRESETS, hasAi } from '../lib/settings';
+import { TimeBox, timeBoxText, type TimeBoxState } from './TimeBox';
+import { PausedExtras } from './Sitting';
 
 interface Props {
   book: StoredBook;
@@ -54,10 +56,12 @@ export function Reader(p: Props) {
   const [recap, setRecap] = useState(() => p.initialIndex > 300 && !!book.lastOpened && Date.now() - book.lastOpened > 2 * 86_400_000);
   const awakeTimer = useRef<number | undefined>(undefined);
 
-  const chapter = r.chapterOf(r.index);
+  // At an end-of-chapter card the place is already the next chapter's first word, but the chapter
+  // being read is still the one that ended: next, previous and the footer work from that.
+  const chapter = r.interrupt?.kind === 'chapter-end' ? r.interrupt.chapter : r.chapterOf(r.index);
   const chStart = tk.chapterStart[chapter];
   const chEnd = tk.chapterStart[chapter + 1] ?? tk.tokens.length;
-  const chPct = Math.round(((r.index - chStart) / Math.max(1, chEnd - chStart)) * 100);
+  const chPct = r.interrupt?.kind === 'finished' ? 100 : Math.round(((r.index - chStart) / Math.max(1, chEnd - chStart)) * 100);
   const bookPct = (r.index / Math.max(1, tk.tokens.length - 1)) * 100;
   const prefix = useMemo(() => weightPrefix(tk.tokens, settings.pauseStrength), [tk, settings.pauseStrength]);
   const leftInChapter = spanMs(prefix, r.index, chEnd, settings.wpm);
@@ -72,11 +76,17 @@ export function Reader(p: Props) {
   // Save progress regularly and when leaving. Saves run one at a time so two can't race and lose stats,
   // and an idle reader doesn't re-stamp an old place (which would win over newer reading on another device).
   const saveChain = useRef<Promise<void>>(Promise.resolve());
+  /** A speed chosen while reading this book, still to be saved with its progress. */
+  const pendingWpm = useRef<number | undefined>(undefined);
+  const finished = r.interrupt?.kind === 'finished';
   const save = useCallback(() => {
     const run = async () => {
       const prev = await getProgress(book.id);
       const s = r.takeStats();
-      if (prev && prev.index === r.index && s.words === 0 && s.ms < 500) return;
+      const wpm = pendingWpm.current;
+      pendingWpm.current = undefined;
+      const newlyFinished = finished && !prev?.finishedAt;
+      if (prev && prev.index === r.index && s.words === 0 && s.ms < 500 && (wpm === undefined || wpm === prev.wpm) && !newlyFinished) return;
       const day = today();
       const daily = { ...(prev?.daily ?? {}) };
       daily[day] = (daily[day] ?? 0) + s.ms / 1000;
@@ -94,12 +104,14 @@ export function Reader(p: Props) {
         daily,
         dailyWords,
       };
+      if (wpm !== undefined) next.wpm = wpm;
+      if (newlyFinished) next.finishedAt = Date.now();
       await saveProgress(book.id, next);
       setProg(next);
     };
     saveChain.current = saveChain.current.then(run, run);
     return saveChain.current;
-  }, [book.id, r]);
+  }, [book.id, r, finished]);
   const saveRef = useRef(save);
   saveRef.current = save;
   // Optional: summarise a chapter as soon as the reader reaches its end.
@@ -130,6 +142,30 @@ export function Reader(p: Props) {
   useEffect(() => {
     if (!r.playing) void saveRef.current();
   }, [r.playing]);
+  useEffect(() => {
+    if (finished) void saveRef.current();
+  }, [finished]);
+
+  // Each book remembers its own speed: use it on opening, and keep any change made while reading it.
+  const bookSpeedReady = useRef(false);
+  const bookWpm = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void getProgress(book.id).then((pr) => {
+      if (!live) return;
+      bookWpm.current = pr?.wpm;
+      if (settings.bookSpeed && pr?.wpm && pr.wpm !== settings.wpm) p.update({ wpm: pr.wpm });
+      bookSpeedReady.current = true;
+    });
+    return () => {
+      live = false;
+    };
+  }, [book.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!settings.bookSpeed || !bookSpeedReady.current || settings.wpm === bookWpm.current) return;
+    bookWpm.current = settings.wpm;
+    pendingWpm.current = settings.wpm;
+  }, [settings.wpm, settings.bookSpeed]);
 
   // Save the final position before leaving so the shelf shows it.
   const exit = useCallback(async () => {
@@ -138,10 +174,13 @@ export function Reader(p: Props) {
     p.onExit();
   }, [r, p]);
 
+  const toastTimer = useRef<number | undefined>(undefined);
   const flash = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(''), 2200);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), 2200);
   };
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   const saveQuote = useCallback(async () => {
     if (pickedRef.current) return savePickedRef.current();
@@ -235,15 +274,25 @@ export function Reader(p: Props) {
     steps: number;
     since: number;
   } | null>(null);
+  const wpmNow = useRef(settings.wpm);
+  wpmNow.current = settings.wpm;
+  const [timeBox, setTimeBox] = useState<TimeBoxState | null>(null);
   useEffect(() => {
-    if (!r.playing || !settings.speedTraining || settings.listen) {
+    // A time limit sets its own speed, so training rests while one runs.
+    if (!r.playing || !settings.speedTraining || settings.listen || timeBox) {
       training.current = null;
       return;
     }
     training.current = { base: settings.wpm, steps: 0, since: Date.now() };
     const t = window.setInterval(() => {
       const tr = training.current;
-      if (!tr || tr.steps >= 5 || Date.now() - tr.since < 60_000) return;
+      if (!tr) return;
+      // The reader changed the speed: train up from their choice, not over it.
+      if (wpmNow.current !== Math.min(1000, tr.base + tr.steps * 20)) {
+        training.current = { base: wpmNow.current, steps: 0, since: Date.now() };
+        return;
+      }
+      if (tr.steps >= 5 || Date.now() - tr.since < 60_000) return;
       tr.steps++;
       tr.since = Date.now();
       const next = Math.min(1000, tr.base + tr.steps * 20);
@@ -251,7 +300,7 @@ export function Reader(p: Props) {
       flash(`Speed training: ${next} words a minute`);
     }, 5000);
     return () => window.clearInterval(t);
-  }, [r.playing, settings.speedTraining, settings.listen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [r.playing, settings.speedTraining, settings.listen, !!timeBox]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Bookmarks: places to come back to, kept at the start of a sentence.
   const [marks, setMarks] = useState<Bookmark[]>([]);
@@ -302,11 +351,65 @@ export function Reader(p: Props) {
     [settings.wpm, p],
   );
 
+  // Back about 15 seconds of reading, to a sentence start, never before the chapter start.
+  const back15 = useCallback(() => {
+    const to = rewindTarget(tk.tokens, prefix, r.index, 15000, settings.wpm, tk.chapterStart[chapter]);
+    r.seek(to, true);
+    flash(to < r.index ? 'Back 15 seconds' : 'Already at the start of the chapter');
+  }, [r, tk, prefix, settings.wpm, chapter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggleSkim = useCallback(() => {
+    const on = !r.skim;
+    r.setSkim(on);
+    flash(on ? 'Skimming: headings and the first sentence of each paragraph' : 'Skimming off');
+  }, [r]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Finish in a set time: the chooser, and the countdown it starts.
+  const [timeChooser, setTimeChooser] = useState(false);
+  const openTimeBox = useCallback(() => {
+    r.stop();
+    setTimeChooser(true);
+  }, [r]);
+  const endTimeBox = useCallback(() => {
+    setTimeBox((tb) => {
+      if (tb?.skim) r.setSkim(false);
+      return null;
+    });
+  }, [r]);
+  // The time limit ends when its chapter (or the book) is done.
+  useEffect(() => {
+    if (!timeBox) return;
+    const it = r.interrupt;
+    if (
+      it?.kind === 'finished' ||
+      (timeBox.target === 'chapter' && ((it?.kind === 'chapter-end' && it.chapter === timeBox.chapter) || r.chapterOf(r.index) !== timeBox.chapter))
+    )
+      endTimeBox();
+  }, [timeBox, r.interrupt, r.index]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!timeBox) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [timeBox]);
+
+  // Read for a set time.
+  const sit = useCallback(
+    (minutes: number) => {
+      p.update({ sittingMinutes: minutes });
+      r.startSitting(minutes);
+      r.play();
+    },
+    [r, p],
+  );
+
   // Keyboard shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (el.closest('input, textarea, select, [contenteditable]')) {
+      // The speed slider keeps its arrow keys; everything else still reaches the reader.
+      if (el.matches('input[type=range]') && /^(Arrow|Home|End|Page)/.test(e.key)) return;
+      if (el.closest('input:not([type=range]), textarea, select, [contenteditable]')) {
         // Esc in the chapter search box closes the panel.
         if (e.key === 'Escape' && el.closest('.drawer') && !el.closest('.drawer--settings')) {
           setDrawer(false);
@@ -326,15 +429,18 @@ export function Reader(p: Props) {
         return;
       }
       if (document.querySelector('.drawer--settings.is-open, .modal')) return;
-      if (drawer && k !== 'Escape') return;
+      if (drawer && k !== 'Escape' && k !== 'c') return;
       if (k === ' ' || k === 'k') r.toggle();
       else if (k === 'ArrowLeft') e.shiftKey ? r.step(-1) : r.prevSentence();
       else if (k === 'ArrowRight') e.shiftKey ? r.step(1) : r.nextSentence();
       else if (k === 'ArrowUp') nudgeSpeed(1);
       else if (k === 'ArrowDown') nudgeSpeed(-1);
-      else if (k === '[') r.goChapter(chapter - 1);
+      else if (k === '[') r.goChapter(r.index > chStart + 30 ? chapter : Math.max(0, chapter - 1));
       else if (k === ']') r.goChapter(chapter + 1);
       else if (k === 'b') void toggleMarkRef.current();
+      else if (k === 'r') back15();
+      else if (k === 'g') toggleSkim();
+      else if (k === 't') openTimeBox();
       else if (k === 's' && p.onStudy) {
         r.stop();
         void saveRef.current().then(() => p.onStudy!(r.index));
@@ -377,7 +483,7 @@ export function Reader(p: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [r, chapter, nudgeSpeed, saveQuote, drawer, help, exit, settings.listen, p, flash, tk]);
+  }, [r, chapter, chStart, nudgeSpeed, saveQuote, drawer, help, exit, settings.listen, p, flash, tk, back15, toggleSkim, openTimeBox]);
 
   // While reading, the controls fade back until the pointer moves.
   const wake = useCallback(() => {
@@ -395,9 +501,24 @@ export function Reader(p: Props) {
 
   // Touch: tap to play or pause, swipe for sentences, optional hold-to-read.
   const touch = useRef<{ x: number; y: number; t: number } | null>(null);
+  const hold = (e: React.PointerEvent) => settings.holdToRead && e.pointerType !== 'mouse';
   const onPointerDown = (e: React.PointerEvent) => {
     touch.current = { x: e.clientX, y: e.clientY, t: Date.now() };
-    if (settings.holdToRead && e.pointerType !== 'mouse') r.play();
+    if (hold(e)) {
+      // Keep the finger's events even if it drifts off the page.
+      try {
+        (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      } catch {
+        /* not supported */
+      }
+      r.play();
+    }
+  };
+  // The browser took over the touch (a scroll, a system gesture): in hold mode that is a lift.
+  const onPointerCancel = (e: React.PointerEvent) => {
+    const was = touch.current;
+    touch.current = null;
+    if (was && hold(e)) r.stop();
   };
   const onPointerUp = (e: React.PointerEvent) => {
     const s = touch.current;
@@ -418,9 +539,129 @@ export function Reader(p: Props) {
   const end = r.chunkEnd(r.index);
   const it = r.interrupt;
   const chapters = book.chapters;
+  const titles = useMemo(() => book.chapters.map((c) => c.title), [book]);
+
+  // A sheet over the page pauses reading: words read behind it are words missed.
+  const openSettings = () => {
+    r.stop();
+    p.onOpenSettings();
+  };
+  useEffect(() => {
+    if (drawer) r.stop();
+  }, [drawer]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Press and hold the back button to go back 15 seconds instead of a sentence.
+  const backHold = useRef<{ timer?: number; fired: boolean }>({ fired: false });
+  const backDown = () => {
+    window.clearTimeout(backHold.current.timer);
+    backHold.current = {
+      fired: false,
+      timer: window.setTimeout(() => {
+        backHold.current.fired = true;
+        back15();
+      }, 500),
+    };
+  };
+  const backUp = () => window.clearTimeout(backHold.current.timer);
+
+  // Footer: what's left, or the sitting, time limit or skim estimate.
+  const sittingLeft = r.sittingOn ? r.sittingLeft() : null;
+  const skimLeft = useMemo(
+    () => (r.skim ? skimMs(tk, prefix, r.index, r.playing ? chEnd : tk.tokens.length, settings.wpm) : 0),
+    [r.skim, tk, prefix, r.index, r.playing, chEnd, settings.wpm],
+  );
+  const short = (a: string, b: string) => (a.endsWith(' min') && b.endsWith(' min') ? b.slice(0, -4) : b);
+  const leftText =
+    sittingLeft !== null
+      ? `${formatDuration(sittingLeft)} left in this sitting`
+      : timeBox
+        ? timeBoxText(timeBox, now)
+        : r.skim
+          ? `Skimming: about ${formatDuration(skimLeft)} instead of ${short(formatDuration(skimLeft), formatDuration(r.playing ? leftInChapter : leftInBook))}`
+          : r.playing
+            ? `${formatDuration(leftInChapter)} left in chapter`
+            : plan && !plan.finished
+              ? `Today ${plan.todayMinutes} of ${plan.minutesPerDay} min`
+              : `${formatDuration(leftInBook)} left in book`;
+  const lastChapter = chapter >= chapters.length - 1;
+  // The drawer only changes with the chapter, not with every word (books can have a thousand chapters).
+  const canRecap = r.index > 300;
+  const drawerEl = useMemo(
+    () => (
+      <ChapterDrawer
+        open={drawer}
+        tabRequest={tabRequest}
+        onClose={() => setDrawer(false)}
+        book={book}
+        tk={tk}
+        prefix={prefix}
+        current={chapter}
+        settings={settings}
+        onJump={(c) => {
+          r.goChapter(c);
+          setDrawer(false);
+        }}
+        onJumpTo={(i) => {
+          r.seek(i);
+          setDrawer(false);
+        }}
+        onSummarise={p.onSummarise}
+        summaryFor={p.summaryFor}
+        summaryBusy={p.summaryBusy}
+        summaryError={p.summaryError}
+        onOpenSettings={p.onOpenSettings}
+        onQuiz={(c) => {
+          setDrawer(false);
+          setQuiz(c);
+        }}
+        onAsk={() => {
+          setDrawer(false);
+          r.stop();
+          setAsk(true);
+        }}
+        bookmarks={marks}
+        onRemoveBookmark={async (m) => {
+          const next = marks.filter((x) => x !== m);
+          setMarks(next);
+          await setBookmarks(book.id, next);
+        }}
+        onRecap={
+          canRecap
+            ? () => {
+                setDrawer(false);
+                r.stop();
+                setRecap(true);
+              }
+            : undefined
+        }
+      />
+    ),
+    [
+      drawer,
+      tabRequest,
+      book,
+      tk,
+      prefix,
+      chapter,
+      settings,
+      p.onSummarise,
+      p.summaryFor,
+      p.summaryBusy,
+      p.summaryError,
+      p.onOpenSettings,
+      marks,
+      r.goChapter,
+      r.seek,
+      r.stop,
+      canRecap,
+    ], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   return (
-    <div className={`reader ${r.playing ? 'is-playing' : ''} ${r.playing && !awake ? 'is-quiet' : ''}`} onPointerMove={r.playing ? wake : undefined}>
+    <div
+      className={`reader ${r.playing ? 'is-playing' : ''} ${r.playing && !awake ? 'is-quiet' : ''} ${settings.holdToRead ? 'is-hold' : ''}`}
+      onPointerMove={r.playing ? wake : undefined}
+    >
       <header className="reader__bar">
         <button className="btn btn--ghost" onClick={() => void exit()} aria-label="Back to your library">
           <Icon name="back" /> <span className="hide-sm">Library</span>
@@ -459,7 +700,7 @@ export function Reader(p: Props) {
           <button className="btn btn--ghost" onClick={() => setDrawer(true)} title="Chapters (C)">
             <Icon name="chapters" /> <span className="hide-sm">Chapters</span>
           </button>
-          <button className="btn btn--ghost" onClick={p.onOpenSettings} aria-label="Reading settings">
+          <button className="btn btn--ghost" onClick={openSettings} aria-label="Reading settings">
             <Icon name="settings" />
           </button>
         </div>
@@ -469,11 +710,24 @@ export function Reader(p: Props) {
         <h1 className="sr-only">{book.title}</h1>
         <p className="sheet__head">{chapters[r.interrupt?.kind === 'chapter-end' ? r.interrupt.chapter : chapter]?.title}</p>
 
-        <div className="sheet__body" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
+        <div
+          className="sheet__body"
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerCancel}
+          onLostPointerCapture={onPointerCancel}
+        >
           {it ? (
             <Interruption
               it={it}
-              chapters={chapters.map((c) => c.title)}
+              chapters={titles}
+              chapterLeftMs={it.kind === 'sitting' ? leftInChapter : undefined}
+              onSitting={(c) => {
+                if (it.kind !== 'sitting') return;
+                if (c === 'stop') return r.setInterrupt(null);
+                if (c === 'more') r.startSitting(5, it);
+                r.play();
+              }}
               onContinue={() => {
                 r.setInterrupt(null);
                 if (it.kind === 'finished') r.seek(0);
@@ -544,6 +798,15 @@ export function Reader(p: Props) {
                   {lookup && <DefineCard word={lookup.word} sentence={lookup.sentence} book={book} settings={settings} onClose={() => setLookup(null)} />}
                 </div>
               )}
+              {!r.playing && (
+                <PausedExtras
+                  remembered={settings.sittingMinutes}
+                  leftMs={sittingLeft}
+                  onSit={sit}
+                  onEndSitting={() => r.startSitting(0)}
+                  onShortcuts={() => setHelp(true)}
+                />
+              )}
             </>
           )}
         </div>
@@ -555,28 +818,37 @@ export function Reader(p: Props) {
               .filter(Boolean)
               .join(', ') || `${chPct}% through`}
           </span>
-          <span>
-            {r.playing
-              ? `${formatDuration(leftInChapter)} left in chapter`
-              : plan && !plan.finished
-                ? `Today ${plan.todayMinutes} of ${plan.minutesPerDay} min`
-                : `${formatDuration(leftInBook)} left in book`}
-          </span>
+          <button className="folio__time" onClick={openTimeBox} title="Finish in a set time (T)">
+            {leftText}
+          </button>
         </footer>
-        <Rail tk={tk} index={r.index} pct={bookPct} titles={chapters.map((c) => c.title)} onSeek={(i) => r.seek(i)} />
+        <Rail tk={tk} index={r.index} pct={bookPct} titles={titles} onSeek={r.seek} />
       </main>
 
       <div className="controls" role="region" aria-label="Reading controls">
         <div className="controls__buttons">
           <button
             className="btn btn--round"
-            onClick={() => r.goChapter(r.index > chStart + 30 ? chapter : chapter - 1)}
-            aria-label="Start of chapter"
-            title="Start of chapter ([)"
+            onClick={() => r.goChapter(r.index > chStart + 30 ? chapter : Math.max(0, chapter - 1))}
+            aria-label={r.index > chStart + 30 || chapter === 0 ? 'Start of chapter' : 'Previous chapter'}
+            title={r.index > chStart + 30 || chapter === 0 ? 'Start of chapter ([)' : 'Previous chapter ([)'}
           >
             <Icon name="chapter-back" />
           </button>
-          <button className="btn btn--round" onClick={r.prevSentence} aria-label="Back one sentence" title="Back one sentence (←)">
+          <button
+            className="btn btn--round btn--hold"
+            onClick={() => {
+              if (backHold.current.fired) backHold.current.fired = false;
+              else r.prevSentence();
+            }}
+            onPointerDown={backDown}
+            onPointerUp={backUp}
+            onPointerLeave={backUp}
+            onPointerCancel={backUp}
+            onContextMenu={(e) => e.preventDefault()}
+            aria-label="Back one sentence"
+            title="Back one sentence (←). Hold to go back 15 seconds (R)"
+          >
             <Icon name="rewind" />
           </button>
           <button className="btn btn--play" onClick={r.toggle} aria-label={r.playing ? 'Pause' : 'Read'}>
@@ -585,7 +857,7 @@ export function Reader(p: Props) {
           <button className="btn btn--round" onClick={r.nextSentence} aria-label="Forward one sentence" title="Forward one sentence (→)">
             <Icon name="forward" />
           </button>
-          <button className="btn btn--round" onClick={() => r.goChapter(chapter + 1)} aria-label="Next chapter" title="Next chapter (])">
+          <button className="btn btn--round" onClick={() => r.goChapter(chapter + 1)} disabled={lastChapter} aria-label="Next chapter" title="Next chapter (])">
             <Icon name="chapter-next" />
           </button>
         </div>
@@ -596,6 +868,31 @@ export function Reader(p: Props) {
 
       {help && <Shortcuts onClose={() => setHelp(false)} />}
       {ask && <AskPanel book={book} tk={tk} settings={settings} onClose={() => setAsk(false)} onJumpTo={(i) => r.seek(i)} />}
+      {timeChooser && (
+        <TimeBox
+          tk={tk}
+          prefix={prefix}
+          index={r.index}
+          chapterEnd={chEnd}
+          wpm={settings.wpm}
+          active={timeBox}
+          onClose={() => setTimeChooser(false)}
+          onCancel={() => {
+            endTimeBox();
+            setTimeChooser(false);
+            flash('Time limit stopped');
+          }}
+          onStart={(target, minutes, wpm, skim) => {
+            setTimeChooser(false);
+            p.update({ wpm });
+            const turnedOn = skim && !r.skim;
+            if (skim) r.setSkim(true);
+            setNow(Date.now());
+            setTimeBox({ target, chapter, minutes, deadline: Date.now() + minutes * 60000, skim: turnedOn });
+            flash(`${skim ? 'Skimming at' : 'Reading at'} ${wpm} words a minute to finish in ${minutes} min`);
+          }}
+        />
+      )}
       {quiz !== null && (
         <Quiz
           book={book}
@@ -609,53 +906,7 @@ export function Reader(p: Props) {
         />
       )}
 
-      <ChapterDrawer
-        open={drawer}
-        tabRequest={tabRequest}
-        onClose={() => setDrawer(false)}
-        book={book}
-        tk={tk}
-        prefix={prefix}
-        current={chapter}
-        settings={settings}
-        onJump={(c) => {
-          r.goChapter(c);
-          setDrawer(false);
-        }}
-        onJumpTo={(i) => {
-          r.seek(i);
-          setDrawer(false);
-        }}
-        onSummarise={p.onSummarise}
-        summaryFor={p.summaryFor}
-        summaryBusy={p.summaryBusy}
-        summaryError={p.summaryError}
-        onOpenSettings={p.onOpenSettings}
-        onQuiz={(c) => {
-          setDrawer(false);
-          setQuiz(c);
-        }}
-        onAsk={() => {
-          setDrawer(false);
-          r.stop();
-          setAsk(true);
-        }}
-        bookmarks={marks}
-        onRemoveBookmark={async (m) => {
-          const next = marks.filter((x) => x !== m);
-          setMarks(next);
-          await setBookmarks(book.id, next);
-        }}
-        onRecap={
-          r.index > 300
-            ? () => {
-                setDrawer(false);
-                r.stop();
-                setRecap(true);
-              }
-            : undefined
-        }
-      />
+      {drawerEl}
     </div>
   );
 }
