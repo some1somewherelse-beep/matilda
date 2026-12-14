@@ -315,7 +315,7 @@ interface Backup {
   progress: Record<string, Progress>;
   quotes: Quote[];
   settings: Partial<Settings>;
-  /** Bookmarks, chapter summaries, AI notes, quiz scores and journal entries, by their stored key. */
+  /** Bookmarks, chapter summaries, AI notes, quiz scores, journal entries and essay plans, by their stored key. */
   extras?: Record<string, unknown>;
   /** When each summary and AI note was written. */
   stamps?: Record<string, number>;
@@ -340,7 +340,7 @@ export async function makeBackup(settings: Settings): Promise<Blob> {
   const extras: Record<string, unknown> = {};
   for (const k of (await keys()).map(String)) {
     const id = bookOfKey(k);
-    if (EXTRA.test(k) && id && ids.has(id)) extras[k] = await get(k);
+    if ((EXTRA.test(k) && id && ids.has(id)) || k.startsWith('essay:')) extras[k] = await get(k);
   }
   const allStamps = await listStamps();
   const stamps = Object.fromEntries(Object.entries(allStamps).filter(([k]) => k in extras));
@@ -412,7 +412,7 @@ export async function restoreBackup(file: File): Promise<{ books: number; quotes
   const shelf = new Set([...existing, ...data.books.map((b) => b.id)]);
   for (const [k, v] of Object.entries(data.extras ?? {})) {
     const id = bookOfKey(k);
-    if (EXTRA.test(k) && id && shelf.has(id) && v !== undefined && v !== null) await mergeExtra(k, v, data.stamps?.[k]);
+    if (((EXTRA.test(k) && id && shelf.has(id)) || k.startsWith('essay:')) && v !== undefined && v !== null) await mergeExtra(k, v, data.stamps?.[k]);
   }
   if (data.shelves?.names?.length) await saveShelves(mergeShelves(await getShelves(), data.shelves));
   const quotes = await listQuotes();

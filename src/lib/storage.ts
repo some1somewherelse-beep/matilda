@@ -1,6 +1,7 @@
 import { del, delMany, get, keys, set, update } from 'idb-keyval';
 import type { BookMeta, Edition, Progress, Quote, StoredBook } from './types';
 import { NO_SHELVES, chosenShelf, findShelf, pruneShelves, setOnShelf, type Shelves } from './shelves';
+import { tidyPlan, type EssayPlan } from './essay';
 
 const LIB = 'library';
 
@@ -202,6 +203,23 @@ export async function saveJournal(bookId: string, chapter: number, text: string)
   });
   changedSoon();
   return out;
+}
+
+/* ---- Essay plans, kept under `essay:<id>` (not tied to one book) ---- */
+
+export async function listEssays(): Promise<EssayPlan[]> {
+  const ks = (await keys()).map(String).filter((k) => k.startsWith('essay:'));
+  const plans = (await Promise.all(ks.map((k) => get(k)))).map(tidyPlan).filter((p): p is EssayPlan => !!p);
+  return plans.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+export async function saveEssay(plan: EssayPlan): Promise<void> {
+  await set(`essay:${plan.id}`, plan);
+  await forgetTombstone(`essay:${plan.id}`);
+  changedSoon();
+}
+export async function deleteEssay(id: string): Promise<void> {
+  await del(`essay:${id}`);
+  await tombstone(`essay:${id}`);
 }
 
 /* ---- Sync bookkeeping ---- */
