@@ -179,4 +179,6 @@ export interface Settings {
   goalDays: number;
   /** Weekly goal: minutes that make a day count. */
   goalMinutes: number;
+  /** Stop at each chapter end with the names and rare words of the chapter ahead, unfolded. */
+  chapterPreview: boolean;
 }

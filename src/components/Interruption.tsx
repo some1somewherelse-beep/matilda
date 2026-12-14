@@ -29,6 +29,7 @@ export function Interruption({
   book,
   progress,
   onLibrary,
+  preview,
 }: {
   it: NonNullable<ReturnType<typeof useReader>['interrupt']>;
   chapters: string[];
@@ -45,6 +46,8 @@ export function Interruption({
   book?: { id: string; title: string; wordCount: number };
   progress?: Progress;
   onLibrary?: () => void;
+  /** "Before you start" the next chapter, under the chapter-end buttons. */
+  preview?: React.ReactNode;
 }) {
   const stop = (e: React.PointerEvent) => e.stopPropagation();
   // Screen readers: each card takes focus on its heading and says it.
@@ -137,6 +140,7 @@ export function Interruption({
           Quiz me
         </button>
       </div>
+      {preview}
       {book && <ChapterJournal key={`${book.id}:${it.chapter}`} bookId={book.id} chapter={it.chapter} />}
     </div>
   );

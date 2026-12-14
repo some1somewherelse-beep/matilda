@@ -170,6 +170,12 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
             <Toggle label="Show the sentence faintly beneath the word" checked={s.showContext} onChange={(showContext) => update({ showContext })} />
             <Toggle label="Stop at the end of each chapter" checked={s.pauseAtChapterEnd} onChange={(pauseAtChapterEnd) => update({ pauseAtChapterEnd })} />
             <Toggle
+              label="Preview each chapter before you start"
+              hint="Stops before each chapter with the names you’ll meet and its rarest words. A name marked new can give a little away."
+              checked={s.chapterPreview}
+              onChange={(chapterPreview) => update({ chapterPreview })}
+            />
+            <Toggle
               label="Hold to read (touch screens)"
               hint="Read only while your finger is on the page."
               checked={s.holdToRead}
