@@ -72,6 +72,26 @@ describe('findQuotations', () => {
     expect(findQuotations(essay).map((q) => q.text)).toEqual(['the minds of the surrounding families']);
   });
 
+  it('stops at the next opening quote when a quotation ends in s’ before a word', () => {
+    const essay =
+      "Homer calls Odysseus's crew ‘poor fools’ because they ‘ate the Sun God’s cattle’, and 'the deathless gods' and his complaint is that 'mortals blame the gods!' Yet he is 'sea all around him, sea on every sides' and that 'Poseidon's anger never ceased'.";
+    // ‘poor fools’ is found but, at two words, too short to check.
+    expect(findQuotations(essay).map((q) => q.text)).toEqual([
+      'ate the Sun God’s cattle',
+      'the deathless gods',
+      'mortals blame the gods!',
+      'sea all around him, sea on every sides',
+      "Poseidon's anger never ceased",
+    ]);
+  });
+
+  it('still reads past a possessive s’ when no quotation opens before the close', () => {
+    expect(findQuotations("He visits 'in Father Zeus' palace' and 'the Greeks' homecoming' too.").map((q) => q.text)).toEqual([
+      "in Father Zeus' palace",
+      "the Greeks' homecoming",
+    ]);
+  });
+
   it('keeps quotes inside quotes as part of the outer quotation', () => {
     const essay = 'Austen writes ‘his lady said “have you heard” to him’, and later “he said ‘my dear sir’ twice”.';
     expect(findQuotations(essay).map((q) => q.text)).toEqual(['his lady said “have you heard” to him', 'he said ‘my dear sir’ twice']);
@@ -252,6 +272,20 @@ describe('references', () => {
       qs.map((quote) => ({ quote, ref: '(Austen 1)' })),
     );
     expect(out).toBe('She says “in want of a wife” (Austen 1). Then “a single man” (Austen 1), he adds, and asks “is it let at last?” (Austen 1) too.');
+  });
+
+  it('keeps the full stop after the reference when a quotation ends in ! or ? or a nested ."', () => {
+    const essay =
+      "Zeus says 'mortals blame the gods!' In Wilson's version, Athena ‘looked at him and answered, “Father, he did deserve to die.”’ Zeus answers. She asks “is it let at last?” too, and “is it let at last?”\n\nNext.";
+    const qs = findQuotations(essay);
+    expect(qs).toHaveLength(4);
+    const out = addReferences(
+      essay,
+      qs.map((quote, i) => ({ quote, ref: `(Wilson ${i + 1})` })),
+    );
+    expect(out).toBe(
+      "Zeus says 'mortals blame the gods!' (Wilson 1). In Wilson's version, Athena ‘looked at him and answered, “Father, he did deserve to die”’ (Wilson 2). Zeus answers. She asks “is it let at last?” (Wilson 3) too, and “is it let at last?” (Wilson 4).\n\nNext.",
+    );
   });
 
   it('leaves quotations without a reference alone', () => {

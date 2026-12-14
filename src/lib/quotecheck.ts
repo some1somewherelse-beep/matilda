@@ -17,6 +17,8 @@ export interface Quotation {
 
 const OPEN_BEFORE = /[\s([{—–\-/“"]/;
 const CLOSE_AFTER = /[\s.,;:!?)\]}—–\-/”"…]/;
+// What may follow an opening single quote.
+const SINGLE_START = /[\p{L}\p{N}“"[(.…]/u;
 const isBlank = (s: string) => /\n[ \t]*\n/.test(s);
 
 /** Words in a quotation, not counting [insertions] or ellipses. */
@@ -43,7 +45,7 @@ export function findQuotations(essay: string): Quotation[] {
       close = essay.indexOf('”', i + 1);
     } else if (c === '"' && prevOk(i) && i + 1 < n && !/\s/.test(essay[i + 1])) {
       close = essay.indexOf('"', i + 1);
-    } else if ((c === '‘' || c === "'") && prevOk(i) && i + 1 < n && /[\p{L}\p{N}“"[(.…]/u.test(essay[i + 1])) {
+    } else if ((c === '‘' || c === "'") && prevOk(i) && i + 1 < n && SINGLE_START.test(essay[i + 1])) {
       mark = 'single';
       close = singleClose(essay, i, c === '‘' ? '’' : "'", nextOk);
     }
@@ -64,10 +66,13 @@ export function findQuotations(essay: string): Quotation[] {
  * paragraph is preferred; it is used only if nothing better comes before the next opening quote.
  */
 function singleClose(essay: string, open: number, mark: string, nextOk: (i: number) => boolean): number {
+  const opener = mark === '’' ? '‘' : "'";
   let fallback = -1;
   for (let j = open + 1; j < essay.length; j++) {
     const c = essay[j];
     if (c === '\n' && /^\n[ \t]*\n/.test(essay.slice(j))) break;
+    // The next quotation opens (‘poor fools’ because they ‘ate…’): the s’ before it closed this one.
+    if (fallback >= 0 && c === opener && OPEN_BEFORE.test(essay[j - 1]) && SINGLE_START.test(essay[j + 1] ?? '')) break;
     if (c !== mark || /\s/.test(essay[j - 1]) || !nextOk(j)) continue;
     const possessive = /s/i.test(essay[j - 1]) && /^\s+\p{L}/u.test(essay.slice(j + 1, j + 4));
     if (!possessive) return j;
@@ -629,10 +634,14 @@ export function addReferences(essay: string, refs: { quote: Quotation; ref?: str
     const rest = essay.slice(quote.end);
     const sentence = rest.slice(0, rest.search(/[.!?](?:\s|$)|\n/) + 1 || rest.length);
     if (sentence.includes(ref)) continue;
-    // MLA and Harvard put the reference before the full stop or comma: “…wife” (Austen 1).
-    const close = quote.end - 1;
-    const moved = /[^.][.,]$/.test(quote.text) && !/^[.,;:!?]/.test(rest) ? essay[close - 1] : '';
-    out += moved ? essay.slice(from, close - 1) + essay[close] + ' ' + ref + moved : essay.slice(from, quote.end) + ' ' + ref;
+    // MLA and Harvard put the reference before the full stop or comma: “…wife” (Austen 1), also
+    // when it sits inside a quote within the quote: ‘…to die.”’ becomes ‘…to die”’ (Wilson 45).
+    const inner = /[^.]([.,])([”’"']*)$/.exec(quote.text);
+    const at = quote.end - 1 - (inner?.[2].length ?? 0) - 1;
+    if (inner && !/^[.,;:!?]/.test(rest)) out += essay.slice(from, at) + essay.slice(at + 1, quote.end) + ' ' + ref + inner[1];
+    // A quotation that ends the sentence with its own ! or ? keeps it, and the reference gets the full stop: “…gods!” (Wilson 32).
+    else if (/[!?][”’"']*$/.test(quote.text) && /^(?:\s*$|\s*\n|\s+[“"‘'(]?\p{Lu})/u.test(rest)) out += essay.slice(from, quote.end) + ' ' + ref + '.';
+    else out += essay.slice(from, quote.end) + ' ' + ref;
     from = quote.end;
   }
   return out + essay.slice(from);
