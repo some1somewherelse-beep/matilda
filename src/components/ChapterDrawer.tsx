@@ -22,11 +22,12 @@ import { figuresOf } from '../lib/figures';
 import type { Speakers } from '../lib/drama';
 import { WhoSpeaks } from './Play';
 import { WordsLink } from './MyWords';
+import { PeopleTab } from './People';
 
 interface Props {
   open: boolean;
   /** Ask the drawer to show a tab (changes each time it's asked). */
-  tabRequest?: { tab: 'chapters' | 'search' | 'timeline'; n: number; q?: string };
+  tabRequest?: { tab: 'chapters' | 'search' | 'timeline' | 'tracker'; n: number; q?: string };
   onClose: () => void;
   book: StoredBook;
   tk: Tokenized;
@@ -301,9 +302,25 @@ export function ChapterDrawer(p: Props) {
           </div>
         ) : tab === 'tracker' ? (
           <div className="drawer__scroll">
-            {p.speakers && <WhoSpeaks speakers={p.speakers} tk={p.tk} titles={p.book.chapters.map((c) => c.title)} onJumpTo={p.onJumpTo} />}
-            <ThemeFinder book={p.book} tk={p.tk} current={p.current} settings={p.settings} onJumpTo={p.onJumpTo} />
-            <TrackerPanel book={p.book} current={p.current} settings={p.settings} onOpenSettings={p.onOpenSettings} />
+            <PeopleTab
+              book={p.book}
+              tk={p.tk}
+              speakers={p.speakers}
+              place={p.getPlace?.() ?? p.tk.chapterStart[p.current] ?? 0}
+              settings={p.settings}
+              onJumpTo={p.onJumpTo}
+              request={p.tabRequest?.tab === 'tracker' ? p.tabRequest : undefined}
+            >
+              {(person) => (
+                <>
+                  {p.speakers && (
+                    <WhoSpeaks speakers={p.speakers} tk={p.tk} titles={p.book.chapters.map((c) => c.title)} onJumpTo={p.onJumpTo} onPerson={person} />
+                  )}
+                  <ThemeFinder book={p.book} tk={p.tk} current={p.current} settings={p.settings} onJumpTo={p.onJumpTo} />
+                  <TrackerPanel book={p.book} current={p.current} settings={p.settings} onOpenSettings={p.onOpenSettings} onPerson={person} />
+                </>
+              )}
+            </PeopleTab>
           </div>
         ) : (
           <SearchPanel open={p.open} request={p.tabRequest?.tab === 'search' ? p.tabRequest : undefined} book={p.book} tk={p.tk} onJumpTo={p.onJumpTo} />

@@ -1,0 +1,275 @@
+/* Character profiles: the list of names and each person's card, in the drawer's People and themes tab. */
+
+.people,
+.person {
+  padding: 0.8rem 1.2rem 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+.people h3,
+.person h3 {
+  margin: 0 0 0.4rem;
+  font-size: var(--t0, 1rem);
+}
+.people__list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+}
+.people__list > li + li {
+  border-top: 1px solid var(--rule);
+}
+.people__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.1rem 1rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.45rem 0.25rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.people__who:hover .people__name {
+  color: var(--accent);
+}
+.people__who:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.people__name {
+  overflow-wrap: anywhere;
+}
+.people__count {
+  font-size: var(--t-1);
+  color: var(--soft);
+  font-variant-numeric: oldstyle-nums;
+}
+.people__more {
+  margin-top: 0.4rem;
+  min-height: 2.75rem;
+}
+.people__yours {
+  margin: 0.6rem 0 0;
+  font-size: var(--t-1);
+}
+.people__find {
+  margin-top: 0.8rem;
+}
+.people__find label {
+  display: block;
+  font-size: var(--t-1);
+  color: var(--soft);
+  margin-bottom: 0.25rem;
+}
+.people__find .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.people__find .field {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+/* One person's profile */
+.person__back {
+  margin: 0 0 0.4rem;
+}
+.person__back .link {
+  min-height: 2.75rem;
+}
+.person h3.person__name {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.person__name:focus {
+  outline: none;
+}
+.person__name:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.person__whole {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.person__whole + .hint {
+  margin-top: 0;
+}
+.person__facts {
+  margin: 0.8rem 0 0;
+}
+.person__facts > div {
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--rule);
+}
+.person__facts dt {
+  font-size: var(--t-1);
+  color: var(--soft);
+}
+.person__facts dd {
+  margin: 0.1rem 0 0;
+  overflow-wrap: anywhere;
+}
+.person__where {
+  font-style: italic;
+}
+.person__sec {
+  margin-top: 1.1rem;
+}
+.person__sec h4,
+.person__strip h4 {
+  margin: 0 0 0.3rem;
+  font-size: 1rem;
+}
+.person__sec h5 {
+  margin: 0.7rem 0 0.2rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+/* The strip: a thin bar for each chapter. */
+.person__strip {
+  margin: 1rem 0 0;
+}
+.person__strip svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: pan-y;
+}
+.person__base {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.person__bar {
+  fill: color-mix(in srgb, var(--accent) 55%, var(--paper));
+}
+.person__bar.is-here,
+.person__bar.is-on {
+  fill: var(--accent);
+}
+.person__none {
+  fill: var(--rule);
+}
+.person__here {
+  fill: var(--ink);
+}
+.person__strip figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  margin-top: 0.4rem;
+  font-size: var(--t-1);
+  color: var(--soft);
+}
+.person__strip figcaption strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.person__table td {
+  font-variant-numeric: oldstyle-nums;
+}
+
+.person__with {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.person__with li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+.person__with .link {
+  min-height: 2.75rem;
+}
+.person__with .muted {
+  font-size: var(--t-1);
+  font-variant-numeric: oldstyle-nums;
+}
+
+.person__notes .field {
+  width: 100%;
+  resize: vertical;
+}
+
+.person__quotes,
+.person__kind ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.person__quotes li,
+.person__kind li {
+  margin: 0.4rem 0;
+  overflow-wrap: anywhere;
+}
+.person__cite,
+.person__qnote {
+  display: block;
+  font-size: var(--t-1);
+  color: var(--soft);
+}
+.person__qnote {
+  font-style: italic;
+}
+.person__quote {
+  font-size: 0.95em;
+}
+.person__quote q {
+  font-style: italic;
+}
+.person__run {
+  margin: 0.6rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+}
+.person__run .hint {
+  margin: 0;
+  flex: 1 1 12rem;
+}
+.tracker__who {
+  font-weight: 600;
+  text-align: left;
+}
+.whospeaks__profile {
+  margin: 0 0 0.3rem;
+}
+
+@media (pointer: coarse) {
+  .person .link,
+  .whospeaks__profile .link {
+    min-height: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .person__bar,
+  .person__here {
+    fill: CanvasText;
+  }
+  .person__bar.is-here,
+  .person__bar.is-on {
+    fill: Highlight;
+  }
+  .person__none {
+    fill: GrayText;
+  }
+  .person__base {
+    stroke: GrayText;
+  }
+}

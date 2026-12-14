@@ -9,6 +9,7 @@ import { getAi } from '../lib/storage';
 import { earlierMentions, isName, nameCore, neverLowerCase, placeLabel, trackerNotes } from '../lib/mentions';
 import { termAt, termsOf } from '../lib/terms';
 import { useKeepWord } from './MyWords';
+import { personAt } from '../lib/people';
 
 /** A dictionary entry for one word picked on the paused page, with what the book itself says about it. */
 export function DefineCard({
@@ -21,6 +22,7 @@ export function DefineCard({
   at,
   onGo,
   onTrace,
+  onProfile,
 }: {
   word: string;
   sentence: string;
@@ -34,6 +36,8 @@ export function DefineCard({
   onGo?: (index: number) => void;
   /** Open search with this word filled in. */
   onTrace?: (word: string) => void;
+  /** Open this name's character profile. */
+  onProfile?: (name: string) => void;
 }) {
   const [st, setSt] = useState<{ def?: Definition | null; error?: string; of?: string }>({});
   const [ctx, setCtx] = useState<{
@@ -192,6 +196,13 @@ export function DefineCard({
                 ))}
               </ol>
             </>
+          )}
+          {onProfile && (
+            <p className="hint">
+              <button className="link" onClick={() => onProfile(at !== undefined ? personAt(tk, at) : name)}>
+                See {at !== undefined ? personAt(tk, at) : name}’s profile
+              </button>
+            </p>
           )}
           {notes.slice(0, 2).map((n) => (
             <p className="define__ctx" key={`${n.chapter}-${n.name}`}>

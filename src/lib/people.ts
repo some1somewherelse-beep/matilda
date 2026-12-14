@@ -232,6 +232,15 @@ export function bookNames(tk: Pick<Tokenized, 'tokens'>, limit = tk.tokens.lengt
     .slice(0, max);
 }
 
+/** The name at a token as a person: "Mr Darcy" when a title goes before it, else the name itself. */
+export function personAt(tk: Pick<Tokenized, 'tokens'>, i: number): string {
+  const ix = nameIndex(tk);
+  const c = ix.cap[i] || nameCore(tk.tokens[i]?.text ?? '');
+  const before = i > 0 ? ix.cap[i - 1] : '';
+  if (before && TITLES.has(before) && !ix.poss[i - 1] && !TITLES.has(c)) return `${before} ${c}`;
+  return c;
+}
+
 /** The words of a name as they are matched in the text, and whether it starts with a title. */
 export function nameWords(name: string): { words: string[]; titled: boolean } {
   const words = name

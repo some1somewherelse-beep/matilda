@@ -7,6 +7,7 @@ import {
   mentionsOfPerson,
   nameWords,
   parseProfileReply,
+  personAt,
   passagesFor,
   perChapter,
   personKey,
@@ -115,6 +116,17 @@ describe('names in the book', () => {
     expect(t.find((x) => x.name === 'Mr Bennet')!.count).toBe(1);
     // Up to the reader's place only.
     expect(together(tk, mentionsOfPerson(tk, 'Elizabeth'), tk.chapterStart[1]).map((x) => x.name)).toEqual(['Jane']);
+  });
+
+  it('reads a name with the title before it', () => {
+    const i = tk.tokens.findIndex((t) => t.text === 'Darcy,');
+    expect(personAt(tk, i)).toBe('Mr Darcy');
+    expect(
+      personAt(
+        tk,
+        tk.tokens.findIndex((t) => t.text === 'Elizabeth'),
+      ),
+    ).toBe('Elizabeth');
   });
 
   it('finds a notebook quote that mentions someone', () => {

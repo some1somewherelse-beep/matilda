@@ -273,7 +273,7 @@ export function Reader(p: Props) {
     at?: number;
   } | null>(null);
   const [tabRequest, setTabRequest] = useState<{
-    tab: 'chapters' | 'search' | 'timeline';
+    tab: 'chapters' | 'search' | 'timeline' | 'tracker';
     n: number;
     q?: string;
   }>();
@@ -937,6 +937,11 @@ export function Reader(p: Props) {
                       }}
                       onTrace={(q) => {
                         setTabRequest((t) => ({ tab: 'search', n: (t?.n ?? 0) + 1, q }));
+                        setDrawer(true);
+                      }}
+                      onProfile={(q) => {
+                        setLookup(null);
+                        setTabRequest((t) => ({ tab: 'tracker', n: (t?.n ?? 0) + 1, q }));
                         setDrawer(true);
                       }}
                     />

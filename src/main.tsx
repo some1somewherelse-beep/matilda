@@ -30,6 +30,7 @@ import './styles/lists.css';
 import './styles/vocab.css';
 import './styles/exams.css';
 import './styles/timeline.css';
+import './styles/people.css';
 import App from './App.tsx'
 import { isApplyingUpdate, watchForUpdates } from './lib/swUpdate'
 
