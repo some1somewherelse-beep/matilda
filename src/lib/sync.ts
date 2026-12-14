@@ -149,6 +149,10 @@ async function localItems(): Promise<{ items: Map<string, Local>; owner: Owner }
       if (v)
         out.set(key, { stamp: v.updatedAt, value: async () => ({ ...v, books: Object.fromEntries(Object.entries(v.books).filter(([id]) => !priv.has(id))) }) });
     }
+    if (key === 'wantToRead') {
+      const v = await rawGet<{ updatedAt: number }>(key);
+      if (v) out.set(key, { stamp: v.updatedAt, value: async () => v });
+    }
   }
   for (const [key, t] of Object.entries(tombs)) {
     const cur = out.get(key);
@@ -182,7 +186,7 @@ async function applyRemote(key: string, value: unknown, stamp: number): Promise<
       const q = value as Quote;
       await update<Quote[]>('quotes', (l = []) => [...l.filter((x) => x.id !== id), q].sort((a, b) => b.createdAt - a.createdAt));
     }
-  } else if (['progress', 'summary', 'ai', 'bookmarks', 'journal', 'cover', 'shelves'].includes(kind)) {
+  } else if (['progress', 'summary', 'ai', 'bookmarks', 'journal', 'cover', 'shelves', 'wantToRead'].includes(kind)) {
     if (gone) {
       await del(key);
       await remember(key, stamp);
@@ -191,6 +195,7 @@ async function applyRemote(key: string, value: unknown, stamp: number): Promise<
     if (kind === 'progress') await saveProgress(id, value as Progress);
     else if (kind === 'shelves') await rawSet(key, await keepPrivateShelves(value as Shelves));
     else await rawSet(key, value);
+    if (kind === 'wantToRead' && typeof window !== 'undefined') window.dispatchEvent(new Event('matilda:want'));
     if (kind === 'summary' || kind === 'ai') await setStamp(key, stamp);
     await forgetTombstone(key);
   }
