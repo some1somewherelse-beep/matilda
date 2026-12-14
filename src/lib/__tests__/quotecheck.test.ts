@@ -40,6 +40,7 @@ const chapters: Chapter[] = [
         lineNos: [1, 2, 3, 4, 5],
       },
       { text: 'The sea-nymph spoke to Telemachus about his father’s colour and honour.', page: '106' },
+      { text: 'All the other Greeks sailed safely home to their own wives—except this man alone. Poor fools, they ate the Sun God’s cattle.', page: '107' },
     ],
   },
 ];
@@ -185,6 +186,29 @@ describe('checkQuotation', () => {
   });
 });
 
+describe('the book’s wording', () => {
+  it('cuts a token at the passage’s edge', () => {
+    const q = 'All the other Greeks … to their own wives';
+    const r = check(q);
+    expect(r.status).toBe('exact');
+    expect(bookWording(wordingParts(idx, r, q))).toBe('All the other Greeks … to their own wives');
+    const q2 = 'except this man alone';
+    expect(bookWording(wordingParts(idx, check(q2), q2))).toBe('except this man alone.');
+  });
+
+  it('keeps the book’s last word when it differs', () => {
+    const q = 'poor fools, they ate the Sun God’s cows';
+    const r = check(q);
+    expect(r.status).toBe('close');
+    const parts = wordingParts(idx, r, q);
+    expect(bookWording(parts)).toBe('Poor fools, they ate the Sun God’s cattle.');
+    expect(parts.slice(-2)).toEqual([
+      { kind: 'essay', text: 'cows' },
+      { kind: 'differs', text: 'cattle.' },
+    ]);
+  });
+});
+
 describe('references', () => {
   const book = { id: 'b', title: 'Pride and Prejudice', author: 'Jane Austen', chapters };
   it('builds a quote with page, chapter and token', () => {
@@ -218,6 +242,16 @@ describe('references', () => {
     expect(out).toBe(
       'She is “a truth universally acknowledged” (Austen 1). Then “in want of a wife” (Austen 1). And “a single man” and “a good fortune” (Austen 1).',
     );
+  });
+
+  it('moves a full stop or comma inside the quote marks after the reference', () => {
+    const essay = 'She says “in want of a wife.” Then “a single man,” he adds, and asks “is it let at last?” too.';
+    const qs = findQuotations(essay);
+    const out = addReferences(
+      essay,
+      qs.map((quote) => ({ quote, ref: '(Austen 1)' })),
+    );
+    expect(out).toBe('She says “in want of a wife” (Austen 1). Then “a single man” (Austen 1), he adds, and asks “is it let at last?” (Austen 1) too.');
   });
 
   it('leaves quotations without a reference alone', () => {

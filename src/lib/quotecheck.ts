@@ -372,7 +372,8 @@ function align(idx: BookIndex, p: ParsedQuotation, lo: number, hi: number): { co
   let bestJ = -1;
   let cost = Infinity;
   for (let j = 1; j <= n; j++)
-    if (D[m * W + j] < cost) {
+    // On a tie, end on a word lined up with the book rather than on a word the book lacks.
+    if (D[m * W + j] < cost || (D[m * W + j] === cost && dptr[m * W + j] === 1 && dptr[m * W + bestJ] !== 1)) {
       cost = D[m * W + j];
       bestJ = j;
     }
@@ -479,6 +480,17 @@ export interface WordingPart {
   text: string;
 }
 
+/** Where each word of a token starts and ends, matching quoteWords() one for one. */
+function wordSpans(text: string): [number, number][] {
+  const out: [number, number][] = [];
+  for (const m of text.matchAll(/[\p{L}\p{N}'‘’`]+/gu)) {
+    const lead = m[0].length - m[0].replace(/^['‘’`]+/, '').length;
+    const core = m[0].replace(/^['‘’`]+|['‘’`]+$/g, '');
+    if (core) out.push([m.index + lead, m.index + lead + core.length]);
+  }
+  return out;
+}
+
 const LEAD = /^[“"‘'([{]+/;
 const TRAIL = /[”"’'),;:\]}]+$/;
 
@@ -532,6 +544,17 @@ export function wordingParts(idx: BookIndex, check: QuoteCheck, essayQuote: stri
       if (miss) push('essay', miss.join(' '));
     }
     let text = idx.tokens[t].text;
+    // A token can hold words outside the passage ("wives—except"): cut it at the passage's edge.
+    if (t === check.end) {
+      const last = ws.findLastIndex((w) => status.has(w));
+      const span = wordSpans(text)[last];
+      if (last >= 0 && last < ws.length - 1 && span) text = text.slice(0, span[1]);
+    }
+    if (t === check.start) {
+      const first = ws.findIndex((w) => status.has(w));
+      const span = wordSpans(text)[first];
+      if (first > 0 && span) text = text.slice(span[0]);
+    }
     if (t === check.start) text = text.replace(LEAD, '');
     if (t === check.end) text = text.replace(TRAIL, '');
     if (!text) continue;
@@ -606,7 +629,10 @@ export function addReferences(essay: string, refs: { quote: Quotation; ref?: str
     const rest = essay.slice(quote.end);
     const sentence = rest.slice(0, rest.search(/[.!?](?:\s|$)|\n/) + 1 || rest.length);
     if (sentence.includes(ref)) continue;
-    out += essay.slice(from, quote.end) + ' ' + ref;
+    // MLA and Harvard put the reference before the full stop or comma: “…wife” (Austen 1).
+    const close = quote.end - 1;
+    const moved = /[^.][.,]$/.test(quote.text) && !/^[.,;:!?]/.test(rest) ? essay[close - 1] : '';
+    out += moved ? essay.slice(from, close - 1) + essay[close] + ' ' + ref + moved : essay.slice(from, quote.end) + ' ' + ref;
     from = quote.end;
   }
   return out + essay.slice(from);

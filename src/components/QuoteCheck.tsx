@@ -151,7 +151,9 @@ export function QuoteCheck({
 
   const where = (r: Result) => {
     const s = r.saved!;
-    return [all ? r.book?.title : '', s.chapterTitle, s.page ? `p. ${s.page}` : '', s.lines ? `lines ${s.lines}` : ''].filter(Boolean).join(', ');
+    return [all ? r.book?.title : '', s.chapterTitle, s.page ? `p. ${s.page}` : '', s.lines ? `${/[–-]/.test(s.lines) ? 'lines' : 'line'} ${s.lines}` : '']
+      .filter(Boolean)
+      .join(', ');
   };
 
   return (
