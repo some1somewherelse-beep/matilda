@@ -8,16 +8,18 @@ const EXPLAIN = 'Never synced to your other devices, and never sent to Gemini or
 export function OnDeviceToggle({ checked, onChange, busy }: { checked: boolean; onChange: (on: boolean) => void; busy?: boolean }) {
   const hint = useId();
   return (
-    <label className="toggle ondevice">
-      <span>
-        <span className="ondevice__label">
+    <div className="ondevice">
+      <label className="toggle">
+        <span>
           <LockIcon /> Keep on this device only
         </span>
-        <small id={hint}>{EXPLAIN}</small>
-      </span>
-      <input type="checkbox" role="switch" checked={checked} disabled={busy} aria-describedby={hint} onChange={(e) => onChange(e.target.checked)} />
-      <span className="toggle__ui" aria-hidden="true" />
-    </label>
+        <input type="checkbox" role="switch" checked={checked} disabled={busy} aria-describedby={hint} onChange={(e) => onChange(e.target.checked)} />
+        <span className="toggle__ui" aria-hidden="true" />
+      </label>
+      <small className="hint" id={hint}>
+        {EXPLAIN}
+      </small>
+    </div>
   );
 }
 
