@@ -4,6 +4,7 @@ import { headword } from '../lib/define';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings, StoredBook } from '../lib/types';
 import { formatDuration, sentenceEndAfter, sentenceStartBefore, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
+import { lineSpan } from '../lib/lines';
 import { addQuote, getBookmarks, getProgress, saveProgress, setBookmarks, today, uid, type Bookmark } from '../lib/storage';
 import { readingPlan } from '../lib/plan';
 import type { Progress } from '../lib/types';
@@ -159,6 +160,7 @@ export function Reader(p: Props) {
       text,
       createdAt: Date.now(),
       page: tk.tokens[a].page,
+      lines: lineSpan(tk.tokens, a, b),
     });
     flash('Quote saved to your notebook');
   }, [tk, r.index, book, chapter]);
@@ -217,6 +219,7 @@ export function Reader(p: Props) {
       text,
       createdAt: Date.now(),
       page: tk.tokens[a].page,
+      lines: lineSpan(tk.tokens, a, b),
     });
     window.getSelection()?.removeAllRanges();
     setPicked(null);
@@ -541,7 +544,10 @@ export function Reader(p: Props) {
 
         <footer className="sheet__folio">
           <span>
-            Chapter {chapter + 1} of {chapters.length}, {tk.tokens[r.index]?.page ? `page ${tk.tokens[r.index].page}` : `${chPct}% through`}
+            Chapter {chapter + 1} of {chapters.length},{' '}
+            {[tk.tokens[r.index]?.page && `page ${tk.tokens[r.index].page}`, tk.tokens[r.index]?.line && `line ${tk.tokens[r.index].line}`]
+              .filter(Boolean)
+              .join(', ') || `${chPct}% through`}
           </span>
           <span>
             {r.playing
