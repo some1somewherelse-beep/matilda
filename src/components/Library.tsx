@@ -27,6 +27,7 @@ import { BookShelves, ShelfChips, useShelves } from './Shelves';
 import { CoverLinks, useCover } from './Cover';
 import { chooseShelf, chosenShelf, filterBooks, filtering, findShelf } from '../lib/shelves';
 import { FirstSteps, NotebookEmpty, ReadingLogEmpty } from './FirstSteps';
+import { WantToRead } from './WantToRead';
 
 const QuoteCheck = lazy(() => import('./QuoteCheck').then((m) => ({ default: m.QuoteCheck })));
 
@@ -233,6 +234,7 @@ export function Library(p: Props) {
             </div>
             <p className="muted small">Accepts {FORMATS_LABEL}. You can also drop files anywhere on this page. Books stay on this device.</p>
           </div>
+          <WantToRead books={p.books} />
         </section>
       ) : (
         <>
@@ -353,6 +355,7 @@ export function Library(p: Props) {
                 </span>
               )}
             </div>
+            <WantToRead books={p.books} />
           </section>
 
           {current && (

@@ -37,6 +37,8 @@ describe('matching a book to the want-to-read list', () => {
     expect(titleKey('Frankenstein; or, The Modern Prometheus')).toBe('frankenstein or the modern prometheus');
     expect(titleKey('Frankenstein: or, The Modern Prometheus')).toBe('frankenstein');
     expect(titleKey('Theory of Mind')).toBe('theory of mind');
+    expect(titleKey('The Odyssey (Penguin Classics) [Annotated]')).toBe('odyssey');
+    expect(titleKey('(Untitled)')).toBe('untitled');
   });
 
   it('finds the entry by title, and by author when both name one', () => {

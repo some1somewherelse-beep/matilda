@@ -21,6 +21,7 @@ import {
   saveSummary,
   setDeadline,
   shelveNewBook,
+  tickOffWant,
   setEdition,
   touchBook,
   uid,
@@ -46,6 +47,7 @@ import { applyComfort, mediaNow, pickTheme, watchMedia } from './lib/comfort';
 import { keepOnDevice } from './lib/onDevice';
 import { useBackLayer } from './hooks/useBackLayer';
 import { keepFileCover } from './lib/cover';
+import { putBackWant } from './components/WantToRead';
 
 // The study page is opt-in, so it loads only when opened.
 const Study = lazy(() => import('./components/Study').then((m) => ({ default: m.Study })));
@@ -245,6 +247,8 @@ export default function App() {
             continue;
           }
           await addBook(parsed);
+          const ticked = await tickOffWant(parsed.title, parsed.author);
+          if (ticked) setUndo({ label: `Ticked ${ticked.item.title} off your want-to-read list`, run: () => putBackWant(ticked.item, ticked.at) });
           if (books.some((b) => b.title === parsed.title))
             setNotice(`Added ${parsed.title} as a new book. One with the same title is already on your shelf, but the text is different.`);
         } catch (e) {

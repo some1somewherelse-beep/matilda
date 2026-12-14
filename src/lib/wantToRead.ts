@@ -25,10 +25,12 @@ const tidy = (s: string | undefined, max: number) => (s ?? '').replace(/\s+/g, '
 
 /**
  * A title reduced to what matters for matching: case, accents, punctuation and a leading
- * "The", "A" or "An" don't count, and nor does a subtitle after a colon.
+ * "The", "A" or "An" don't count, and nor do a subtitle after a colon or a note in brackets at the end.
  */
 export function titleKey(title: string): string {
-  return title
+  // "(Penguin Classics)", "[Annotated]" and the like at the end.
+  const bare = title.replace(/(\s*[([][^()[\]]*[)\]])+\s*$/, '');
+  return (bare.trim() ? bare : title)
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
