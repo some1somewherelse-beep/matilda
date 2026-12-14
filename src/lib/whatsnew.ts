@@ -3,6 +3,9 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
   {
     date: '14 December',
     items: [
+      'Read as a play: in plays, the speaker’s name sits above the word in small capitals and the name itself passes as a short beat. Who speaks lists each character’s speeches, with a jump to any of them.',
+      'First steps: a short list in your library that ticks itself off as you go: read for five minutes, save a quote, set a finish date, find your speed and add a free AI key. The empty notebook and reading log now say what they’re for.',
+      'Before you start a chapter: the end-of-chapter card can show the names you’ll meet (new ones marked) and the words rare in this book, each in its sentence. Tap a word to look it up.',
       'Set a kind weekly goal (say 4 days a week, 10 minutes a day): one busy day doesn’t break anything, and Matilda can add reminders to your calendar.',
       'Add a book’s reading plan to your calendar: a daily reminder until your finish date.',
       'Your year in reading: books finished, words, hours, your longest run, a line you kept and the milestones you passed.',
