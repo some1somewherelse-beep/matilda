@@ -3,6 +3,10 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
   {
     date: '14 December',
     items: [
+      'Check an essay’s quotes: paste your essay and Matilda finds every quotation in your copy of the book, with chapter and page, and marks wording that differs from your edition. Then copy it with MLA or Harvard references added. Works offline.',
+      'Your edition’s own footnotes and endnotes come with the book: pause and tap the little number after a word to read the note.',
+      'Key figures: a Figures tab in the chapters panel lists every sum of money, percentage, date and count in a report, with its sentence and page, and copies them as a table for Excel.',
+      'Your reading log looks back twelve weeks: time read each week, and how your average speed is changing.',
       'Ask the document (A): a question answered from the text itself, with every reference checked word for word.',
       'Skim (G): headings and the first sentence of each paragraph. Finish in a set time (T): Matilda sets the speed you need.',
       'Back 15 seconds (R, or hold the back button) when your mind wandered.',

@@ -18,6 +18,8 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 - **Library that keeps track.** Finished books, a date slip for each book, today’s reading across every finish date, one line a day from your notebook, find anything across all your books, and a chapter journal.
 - **Briefings, pasting and privacy for work.** Brief me gives the bottom line, actions and risks with checked quotations; Ctrl V on the shelf reads whatever you copied; any book can be kept on this device only, away from sync and cloud AI.
 - **References done properly.** Edition details (translator, publisher, year) feed a Works Cited, reference list or bibliography, and quotes can be shared as image cards.
+- **Essay help without AI.** Paste an essay to check every quotation against your copy of the book and add page references; your edition’s own footnotes are kept and shown on the page.
+- **Key figures.** Every sum of money, percentage, date and count in a report, listed with its sentence and page.
 - **Find my speed.** A one-minute reading test with three questions suggests a starting speed.
 - **Reading plan.** Set a finish date and Matilda gives you a daily target in minutes at your speed, with today's progress on the page.
 - **Listen along.** Your device's voice reads aloud while the words show, sentence by sentence.
