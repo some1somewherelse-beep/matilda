@@ -10,6 +10,7 @@ import { AiSettings } from './AiSettings';
 import { Icon } from './Icon';
 import { useDialog } from '../hooks/useDialog';
 import { QuickTagsEditor } from './QuickTagsEditor';
+import { markSpeedFound } from '../lib/firstSteps';
 
 interface Props {
   open: boolean;
@@ -27,6 +28,12 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const restoreInput = useRef<HTMLInputElement>(null);
   const [test, setTest] = useState(false);
+  // "Find your speed" from First steps opens Settings with the test running.
+  useEffect(() => {
+    const on = (e: Event) => (e as CustomEvent<string>).detail === 'settings-speed' && setTest(true);
+    window.addEventListener('matilda:open-settings', on);
+    return () => window.removeEventListener('matilda:open-settings', on);
+  }, []);
 
   useEffect(() => {
     if (!('speechSynthesis' in window)) return;
@@ -77,7 +84,7 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
         <div className="settings">
           <SyncSection sync={sync} settings={s} update={update} />
 
-          <section>
+          <section id="settings-speed">
             <h3>Speed</h3>
             <SpeedSlider value={s.wpm} onChange={(wpm) => update({ wpm })} />
             <p className="hint">
@@ -91,6 +98,7 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
                 onClose={() => setTest(false)}
                 onUse={(wpm) => {
                   update({ wpm });
+                  markSpeedFound();
                   setTest(false);
                 }}
               />

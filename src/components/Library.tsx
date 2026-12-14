@@ -24,6 +24,7 @@ import { OnDeviceLock, OnDeviceSwitch } from './OnDevice';
 import { BookShelves, ShelfChips, useShelves } from './Shelves';
 import { CoverLinks, useCover } from './Cover';
 import { chooseShelf, chosenShelf, filterBooks, filtering, findShelf } from '../lib/shelves';
+import { FirstSteps, NotebookEmpty, ReadingLogEmpty } from './FirstSteps';
 
 const QuoteCheck = lazy(() => import('./QuoteCheck').then((m) => ({ default: m.QuoteCheck })));
 
@@ -107,6 +108,19 @@ export function Library(p: Props) {
     setShelf('');
   };
   const cover = useCover(current?.id, p.books);
+  // Open a book's finish-date form and bring it into view.
+  const showPlan = (id: string) => {
+    clearFilters();
+    setSelected(id);
+    setPlanFor(id);
+    window.setTimeout(
+      () =>
+        document
+          .querySelector('.spread')
+          ?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
+      50,
+    );
+  };
 
   useEffect(() => {
     if (selected && !p.books.some((b) => b.id === selected)) setSelected(null);
@@ -220,24 +234,7 @@ export function Library(p: Props) {
         </section>
       ) : (
         <>
-          <TodayCard
-            books={p.books}
-            progress={p.progress}
-            wpm={p.settings.wpm}
-            onRead={(id) => p.onOpen(id)}
-            onNewDate={(id) => {
-              clearFilters();
-              setSelected(id);
-              setPlanFor(id);
-              window.setTimeout(
-                () =>
-                  document
-                    .querySelector('.spread')
-                    ?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
-                50,
-              );
-            }}
-          />
+          <TodayCard books={p.books} progress={p.progress} wpm={p.settings.wpm} onRead={(id) => p.onOpen(id)} onNewDate={showPlan} />
           <section className="shelf-wrap" aria-label="Your books">
             <ShelfChips books={p.books} shelves={shelves.shelves} chosen={activeShelf} onChoose={setShelf} onSave={shelves.save} />
             <div className="shelf">
@@ -319,8 +316,16 @@ export function Library(p: Props) {
                 {activeShelf && !find.trim() && show === 'all'
                   ? `No books on ${activeShelf} yet. Books you add now go onto it, or open one under All books and choose Add to a shelf.`
                   : 'No books match.'}{' '}
+                {activeShelf && !find.trim() && show === 'all' && (
+                  <>
+                    <button className="link" onClick={() => fileInput.current?.click()}>
+                      Add a book to {activeShelf}
+                    </button>
+                    {' · '}
+                  </>
+                )}
                 <button className="link" onClick={clearFilters}>
-                  Clear filters
+                  {activeShelf && !find.trim() && show === 'all' ? 'Show all books' : 'Clear filters'}
                 </button>
               </p>
             )}
@@ -365,12 +370,13 @@ export function Library(p: Props) {
               onPlanShown={() => setPlanFor(null)}
             />
           )}
+          <FirstSteps books={p.books} progress={p.progress} quotes={p.quotes.length} settings={p.settings} onOpen={(id) => p.onOpen(id)} onPlan={showPlan} />
         </>
       )}
 
       <DailyQuote quotes={p.quotes} />
 
-      <ReadingLog progress={p.progress} settings={p.settings} books={p.books} quotes={p.quotes} />
+      <ReadingLog progress={p.progress} settings={p.settings} books={p.books} quotes={p.quotes} empty={p.books.length > 0 && <ReadingLogEmpty />} />
 
       <Notebook
         quotes={p.quotes}
@@ -659,7 +665,7 @@ function Notebook({
     window.addEventListener('matilda:show-quote', on);
     return () => window.removeEventListener('matilda:show-quote', on);
   }, []);
-  if (!quotes.length) return null;
+  if (!quotes.length) return shelf.length ? <NotebookEmpty /> : null;
   const books = [...new Map(quotes.map((q) => [q.bookId, q.bookTitle])).entries()];
   const tags = [...new Set(quotes.flatMap((q) => q.tags ?? []))].sort((a, b) => a.localeCompare(b));
   // A filter whose book or tag has no quotes left switches itself off, so quotes never seem to vanish.

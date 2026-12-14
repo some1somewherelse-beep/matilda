@@ -1,0 +1,223 @@
+/* Styles for the onboard work package. */
+
+/* First steps: a quiet card under the open book. */
+.steps {
+  max-width: 46rem;
+  margin: 0 0 2.5rem;
+  padding: 0.9rem 1.2rem 0.7rem;
+  background: var(--paper);
+  border: 1px dashed var(--rule);
+  border-radius: 6px;
+}
+.steps__top {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem 0.8rem;
+  flex-wrap: wrap;
+}
+.steps__head {
+  font-size: var(--t1);
+  font-weight: 400;
+  font-style: italic;
+  margin: 0;
+}
+.steps__hide {
+  margin-left: auto;
+  font-size: var(--t-1);
+  min-height: 32px;
+}
+.steps__list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+}
+.steps__item {
+  border-top: 1px dotted var(--rule);
+}
+.steps__item:first-child {
+  border-top: 0;
+}
+.steps__go,
+.steps__done {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.35rem 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+}
+.steps__go {
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.steps__go > span:last-child {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.steps__go:hover > span:last-child {
+  text-decoration-thickness: 2px;
+}
+.steps__go:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.steps__ring {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px;
+  border: 1.5px solid var(--soft);
+  border-radius: 50%;
+}
+.steps__tick {
+  flex: none;
+}
+.steps__tick circle {
+  fill: var(--accent);
+}
+.steps__tick path {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.steps__item.is-done .steps__done {
+  color: var(--soft);
+}
+
+/* Empty notebook and reading log: what they're for. */
+.notebook--empty,
+.log--empty {
+  margin-bottom: 2.5rem;
+}
+.notebook--empty h2 {
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--rule);
+}
+.empty-hint {
+  margin: 0.8rem 0 0;
+  color: var(--soft);
+  max-width: 38rem;
+  line-height: 1.55;
+}
+
+/* Chapter preview on the chapter-end card. */
+.preview {
+  margin: 1.4rem auto 0;
+  max-width: 32em;
+  text-align: left;
+  border-top: 1px solid var(--rule);
+}
+.preview > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.4rem 0;
+  cursor: pointer;
+  list-style: none;
+  font-style: italic;
+}
+.preview > summary::-webkit-details-marker {
+  display: none;
+}
+.preview > summary::before {
+  content: '';
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+.preview[open] > summary::before {
+  transform: rotate(45deg);
+}
+.preview > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.preview__count {
+  margin-left: auto;
+  font-style: normal;
+  font-size: var(--t-1);
+  color: var(--soft);
+  white-space: nowrap;
+}
+.preview__sub {
+  margin: 0.8rem 0 0.4rem;
+  font-size: var(--t-1);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.preview__names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.preview__name {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+}
+.preview__new {
+  margin-left: 0.35rem;
+  font-size: 0.75em;
+  font-style: italic;
+  color: var(--accent);
+}
+.preview__words {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.preview__words li {
+  padding: 0.35rem 0;
+  border-top: 1px dotted var(--rule);
+}
+.preview__words li:first-child {
+  border-top: 0;
+}
+.preview__word {
+  min-height: 32px;
+  font-weight: 600;
+}
+.preview__sentence {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.92rem;
+  color: var(--soft);
+  line-height: 1.5;
+}
+.preview__none {
+  margin: 0.2rem 0 0;
+  color: var(--soft);
+  font-size: 0.92rem;
+}
+.preview .define {
+  margin: 0.8rem 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview > summary::before {
+    transition: none;
+  }
+}
+@media (max-width: 520px) {
+  .steps {
+    padding: 0.8rem 0.9rem 0.5rem;
+  }
+}
