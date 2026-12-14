@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { BookMeta, Progress, Quote } from '../lib/types';
-import { reviewYear, yearInReading } from '../lib/year';
+import { hoursFigure, reviewYear, yearInReading } from '../lib/year';
 import { useDialog } from '../hooks/useDialog';
 import { useBackLayer } from '../hooks/useBackLayer';
 import { Icon } from './Icon';
@@ -89,10 +89,8 @@ export function YearInReading({ books, progress, quotes, spines, onClose }: Prop
           )}
           {y.seconds >= 60 && (
             <section className="year__stat">
-              <p className="year__num">
-                {hours >= 1 ? (hours < 10 ? hours.toFixed(1).replace(/\.0$/, '') : Math.round(hours).toLocaleString('en-GB')) : minutes}
-              </p>
-              <h2>{hours >= 1 ? (hours.toFixed(1) === '1.0' ? 'hour' : 'hours') : minutes === 1 ? 'minute' : 'minutes'} of reading</h2>
+              <p className="year__num">{hours >= 1 ? hoursFigure(y.seconds) : minutes}</p>
+              <h2>{hours >= 1 ? (hoursFigure(y.seconds) === '1' ? 'hour' : 'hours') : minutes === 1 ? 'minute' : 'minutes'} of reading</h2>
               <p className="year__aside">
                 Across {y.readingDays} {y.readingDays === 1 ? 'day' : 'days'}.
               </p>

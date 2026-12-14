@@ -3,7 +3,7 @@ import type { BookMeta, Progress, Quote, Settings } from '../lib/types';
 import { readingLog, weeklyGoal, weeklyTrend } from '../lib/plan';
 import { WeeklyTrendView } from './WeeklyTrend';
 import { GoalWeek } from './GoalWeek';
-import { reviewYear } from '../lib/year';
+import { readInYear, reviewYear } from '../lib/year';
 import { themeById } from '../lib/themes';
 
 const YearInReading = lazy(() => import('./YearInReading').then((m) => ({ default: m.YearInReading })));
@@ -38,7 +38,7 @@ export function ReadingLog({
   const trend = weeklyTrend(progress);
   const goal = settings ? weeklyGoal(progress, { days: settings.goalDays, minutes: settings.goalMinutes }) : null;
   const review = reviewYear();
-  const readThisYear = Object.values(progress).some((p) => Object.keys(p?.daily ?? {}).some((d) => d.startsWith(`${review.year}-`)));
+  const readThisYear = readInYear(progress, review.year);
   if (!log.days.some((d) => d.minutes > 0) && !trend.weeks.some((w) => w.minutes > 0) && !goal && !readThisYear) return empty || null;
 
   const W = 14 * 22;

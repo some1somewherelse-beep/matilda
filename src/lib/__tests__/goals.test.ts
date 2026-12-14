@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { goalWeekdays, weeklyGoal } from '../plan';
-import { buildIcs, firstReadingDay, foldLine, icsText, planReminderIcs, weeklyReminderIcs } from '../ics';
+import { goalWeekdays, reminderDaysFor, weeklyGoal } from '../plan';
+import { buildIcs, firstReadingDay, foldLine, icsFileName, icsText, planReminderDays, planReminderIcs, weeklyReminderIcs } from '../ics';
 import type { Progress } from '../types';
 
 const p = (daily: Record<string, number>): Progress => ({ index: 0, updatedAt: 0, wordsRead: 0, secondsRead: 0, daily });
@@ -40,6 +40,14 @@ describe('weekly goal', () => {
     // A brand-new reader has nothing to start afresh from.
     expect(weeklyGoal({ a: p({ '2026-12-15': 60 }) }, goal, now)!.freshStart).toBe(false);
   });
+  it('only calls it a fresh start early in the week', () => {
+    const rows = { a: p({ '2026-12-01': 900, '2026-12-08': 900, '2026-12-14': 900 }) };
+    expect(weeklyGoal(rows, goal, new Date(2026, 11, 14, 9))!.freshStart).toBe(true);
+    expect(weeklyGoal(rows, goal, new Date(2026, 11, 16, 23))!.freshStart).toBe(true);
+    expect(weeklyGoal(rows, goal, new Date(2026, 11, 17, 9))!.freshStart).toBe(false);
+    expect(weeklyGoal(rows, goal, new Date(2026, 11, 19, 18))!.freshStart).toBe(false);
+    expect(weeklyGoal(rows, goal, new Date(2026, 11, 20, 23, 30))!.freshStart).toBe(false);
+  });
   it('a Sunday belongs to the week that began the Monday before', () => {
     const sunday = new Date(2026, 11, 20, 9);
     expect(weeklyGoal({}, goal, sunday)!.days[0].date).toBe('2026-12-14');
@@ -47,6 +55,15 @@ describe('weekly goal', () => {
   it('spreads reminder days through the week', () => {
     expect(goalWeekdays(3)).toEqual(['MO', 'WE', 'FR']);
     expect(goalWeekdays(7)).toHaveLength(7);
+  });
+  it('offers the saved reminder days only for the goal they were chosen for', () => {
+    expect(reminderDaysFor(3, { days: 'WE,SU', goal: '3' })).toEqual(['WE', 'SU']);
+    expect(reminderDaysFor(5, { days: 'WE,SU', goal: '3' })).toEqual(['MO', 'TU', 'WE', 'TH', 'FR']);
+    expect(reminderDaysFor(5, { days: null, goal: null })).toEqual(['MO', 'TU', 'WE', 'TH', 'FR']);
+    // Saved before the goal was kept with them: kept when the count still fits the goal.
+    expect(reminderDaysFor(2, { days: 'WE,SU' })).toEqual(['WE', 'SU']);
+    expect(reminderDaysFor(5, { days: 'WE,SU' })).toEqual(['MO', 'TU', 'WE', 'TH', 'FR']);
+    expect(reminderDaysFor(3, { days: 'XX', goal: '3' })).toEqual(['MO', 'WE', 'FR']);
   });
 });
 
@@ -110,5 +127,33 @@ describe('iCalendar', () => {
     expect(ics).toContain('SUMMARY:Read Emma\\, about 25 minutes\r\n');
     expect(ics).toContain('RRULE:FREQ=DAILY;COUNT=5\r\n');
     expect(ics).toContain('DTSTART:20261216T190000\r\n');
+  });
+  it('never starts in the past', () => {
+    // 22:30 on the finish date, with a 21:15 reminder: nothing left.
+    const late = new Date(2026, 11, 14, 22, 30);
+    expect(planReminderDays('2026-12-14', '21:15', late)).toBeNull();
+    expect(() => planReminderIcs({ title: 'Emma', minutes: 5, until: '2026-12-14', time: '21:15', url: '', now: late })).toThrow();
+    expect(planReminderDays('2026-12-14', '23:00', late)).toEqual({ start: '2026-12-14', count: 1 });
+    expect(planReminderDays('2026-12-13', '23:00', late)).toBeNull();
+    // Today's time has passed: start tomorrow, one fewer reminder.
+    expect(planReminderDays('2026-12-20', '21:15', late)).toEqual({ start: '2026-12-15', count: 6 });
+    const ics = planReminderIcs({ title: 'Emma', minutes: 5, until: '2026-12-20', time: '21:15', url: '', now: late });
+    expect(ics).toContain('DTSTART:20261215T211500\r\n');
+    expect(ics).toContain('RRULE:FREQ=DAILY;COUNT=6\r\n');
+    // The weekly reminder skips today once its time has passed (Monday 14 December, Mondays and Thursdays).
+    expect(firstReadingDay(['MO', 'TH'], late, '21:15')).toBe('2026-12-17');
+    expect(firstReadingDay(['MO', 'TH'], late, '23:15')).toBe('2026-12-14');
+    expect(firstReadingDay(['MO'], late, '21:15')).toBe('2026-12-21');
+    expect(weeklyReminderIcs({ days: ['MO'], time: '21:15', minutes: 10, url: '', now: late })).toContain('DTSTART:20261221T211500\r\n');
+  });
+  it('keeps accented letters in the file name as plain ones', () => {
+    expect(icsFileName('Sense, Sensibility; and Other Stories — édition établie, présentée et annotée par Zoë Ægisdóttir')).toBe(
+      'matilda-sense-sensibility-and-other-stories.ics',
+    );
+    expect(icsFileName('Zoë Ægisdóttir')).toBe('matilda-zoe-aegisdottir.ics');
+    expect(icsFileName('Œuvres complètes')).toBe('matilda-oeuvres-completes.ics');
+    expect(icsFileName('Emma')).toBe('matilda-emma.ics');
+    expect(icsFileName('Война и мир')).toBe('matilda-plan.ics');
+    expect(icsFileName('A'.repeat(60))).toBe(`matilda-${'a'.repeat(40)}.ics`);
   });
 });

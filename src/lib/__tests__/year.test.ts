@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reviewYear, yearInReading, yearLength } from '../year';
+import { readInYear, reviewYear, timeInWords, yearInReading, yearLength } from '../year';
 import type { Progress, Quote } from '../types';
 
 const books = [
@@ -49,7 +49,7 @@ describe('year in reading', () => {
     expect(y.mostQuoted).toEqual({ bookId: 'a', title: 'Emma', count: 2 });
     expect(y.lines).toHaveLength(2);
     expect(y.milestones.map((m) => m.what)).toContain('Your first book finished: Emma');
-    expect(y.thin).toBe('Four days, two hours and one book finished. A good start.');
+    expect(y.thin).toBe('Four days, 1.8 hours and one book finished. A good start.');
   });
 
   it('marks 100,000 words and 10 hours on the day they were passed', () => {
@@ -84,5 +84,60 @@ describe('year in reading', () => {
     expect(yearLength(150_000)).toBe('About two Frankensteins.');
     expect(yearLength(6000)).toBe('About as long as “The Yellow Wallpaper”.');
     expect(yearLength(10)).toBe('');
+  });
+
+  it('agrees with the stats when every day is under a minute', () => {
+    const progress: Record<string, Progress> = {
+      a: { index: 0, updatedAt: 0, wordsRead: 450, secondsRead: 90, finishedAt: new Date(2026, 1, 3).getTime(), daily: { '2026-02-02': 50, '2026-02-03': 40 } },
+    };
+    const y = yearInReading(books, progress, [], 2026);
+    expect(y.readingDays).toBe(2);
+    expect(y.seconds).toBe(90);
+    expect(y.months[1]).toBe(2);
+    expect(y.thin).toBe('Two days, two minutes and one book finished. A good start.');
+    expect(y.longestRun).toBeNull();
+  });
+
+  it('leaves the time out of the line when it is under a minute', () => {
+    const y = yearInReading(books, { a: { index: 0, updatedAt: 0, wordsRead: 100, secondsRead: 20, daily: { '2026-02-02': 20 } } }, [], 2026);
+    expect(y.thin).toBe('One day and one book begun. A good start.');
+  });
+
+  it('counts a year with a finished book and no logged time', () => {
+    const progress: Record<string, Progress> = {
+      a: { index: 0, updatedAt: 0, wordsRead: 9000, secondsRead: 1800, finishedAt: new Date(2026, 3, 2).getTime(), daily: { '2025-12-30': 1800 } },
+    };
+    expect(readInYear(progress, 2026)).toBe(true);
+    expect(readInYear(progress, 2025)).toBe(true);
+    expect(readInYear(progress, 2024)).toBe(false);
+    expect(readInYear({ a: { index: 0, updatedAt: 0, wordsRead: 0, secondsRead: 0, daily: { '2026-01-01': 0 } } }, 2026)).toBe(false);
+    const y = yearInReading(books, progress, [], 2026);
+    expect(y.finished).toHaveLength(1);
+    expect(y.thin).toBe('One book finished. A good start.');
+  });
+
+  it('says the time the way the stat shows it', () => {
+    expect(timeInWords(90)).toBe('two minutes');
+    expect(timeInWords(60)).toBe('one minute');
+    expect(timeInWords(3600)).toBe('one hour');
+    expect(timeInWords(5400)).toBe('1.5 hours');
+    expect(timeInWords(6600)).toBe('1.8 hours');
+    expect(timeInWords(7200)).toBe('two hours');
+    expect(timeInWords(9000)).toBe('2.5 hours');
+    const y = yearInReading(
+      books,
+      {
+        a: {
+          index: 0,
+          updatedAt: 0,
+          wordsRead: 0,
+          secondsRead: 0,
+          daily: Object.fromEntries([14, 15, 16, 17, 18, 19, 20].map((d) => [`2026-12-${d}`, 5400 / 7])),
+        },
+      },
+      [],
+      2026,
+    );
+    expect(y.thin).toBe('Seven days, 1.5 hours and one book begun. A good start.');
   });
 });
