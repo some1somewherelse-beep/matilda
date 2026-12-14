@@ -9,6 +9,7 @@ import { addQuote, getBookmarks, getProgress, saveProgress, setBookmarks, today,
 import { readingPlan } from '../lib/plan';
 import type { Progress } from '../lib/types';
 import { useReader } from '../hooks/useReader';
+import { useBackLayer } from '../hooks/useBackLayer';
 import { ContextLine, PageView, Stage } from './Stage';
 import { SpeedSlider } from './SpeedSlider';
 import { ChapterDrawer } from './ChapterDrawer';
@@ -30,6 +31,8 @@ import { PausedExtras } from './Sitting';
 interface Props {
   book: StoredBook;
   initialIndex: number;
+  /** Reading in context: the saved place to go back to. Progress isn't saved until the reader presses Read. */
+  peekFrom?: number;
   settings: Settings;
   update: (p: Partial<Settings>) => void;
   onExit: () => void;
@@ -55,7 +58,9 @@ export function Reader(p: Props) {
   const [quiz, setQuiz] = useState<number | null>(null);
   const [ask, setAsk] = useState(false);
   // Coming back after a couple of days away: offer a reminder of the story so far.
-  const [recap, setRecap] = useState(() => p.initialIndex > 300 && !!book.lastOpened && Date.now() - book.lastOpened > 2 * 86_400_000);
+  const [recap, setRecap] = useState(
+    () => p.peekFrom === undefined && p.initialIndex > 300 && !!book.lastOpened && Date.now() - book.lastOpened > 2 * 86_400_000,
+  );
   const awakeTimer = useRef<number | undefined>(undefined);
 
   // At an end-of-chapter card the place is already the next chapter's first word, but the chapter
@@ -81,8 +86,15 @@ export function Reader(p: Props) {
   /** A speed chosen while reading this book, still to be saved with its progress. */
   const pendingWpm = useRef<number | undefined>(undefined);
   const finished = r.interrupt?.kind === 'finished';
+  const [peekFrom, setPeekFrom] = useState(p.peekFrom);
+  const peekRef = useRef(peekFrom);
+  peekRef.current = peekFrom;
+  useEffect(() => {
+    if (r.playing) setPeekFrom(undefined);
+  }, [r.playing]);
   const save = useCallback(() => {
     const run = async () => {
+      if (peekRef.current !== undefined) return;
       const prev = await getProgress(book.id);
       const s = r.takeStats();
       const wpm = pendingWpm.current;
@@ -225,6 +237,7 @@ export function Reader(p: Props) {
       page: tk.tokens[a].page,
       lines: lineSpan(tk.tokens, a, b),
       ...(tag ? { tags: [tag] } : {}),
+      at: a,
     });
     flash(tag ? `Saved as ${tag}` : 'Quote saved to your notebook');
   }, [tk, r.index, book, chapter]);
@@ -307,6 +320,7 @@ export function Reader(p: Props) {
       page: tk.tokens[a].page,
       lines: lineSpan(tk.tokens, a, b),
       ...(tag ? { tags: [tag] } : {}),
+      at: a,
     });
     window.getSelection()?.removeAllRanges();
     setPicked(null);
@@ -539,6 +553,11 @@ export function Reader(p: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [r, chapter, chStart, nudgeSpeed, saveQuote, drawer, help, exit, settings.listen, settings.quickTags, p, flash, tk, back15, toggleSkim, openTimeBox]);
 
+  // The phone's Back button closes these first.
+  useBackLayer(drawer && 'drawer', () => setDrawer(false));
+  useBackLayer(help && 'shortcuts', () => setHelp(false));
+  useBackLayer(quiz !== null && 'quiz', () => setQuiz(null));
+
   // While reading, the controls fade back until the pointer moves.
   const wake = useCallback(() => {
     setAwake(true);
@@ -764,6 +783,19 @@ export function Reader(p: Props) {
       <main className="sheet" style={{ ['--scale' as string]: settings.textScale }}>
         <h1 className="sr-only">{book.title}</h1>
         <p className="sheet__head">{chapters[r.interrupt?.kind === 'chapter-end' ? r.interrupt.chapter : chapter]?.title}</p>
+        {peekFrom !== undefined && (
+          <p className="peek-back">
+            <button
+              className="btn btn--sm"
+              onClick={() => {
+                r.seek(peekFrom);
+                setPeekFrom(undefined);
+              }}
+            >
+              <Icon name="back" size={16} /> Back to where you were
+            </button>
+          </p>
+        )}
 
         <div
           className="sheet__body"

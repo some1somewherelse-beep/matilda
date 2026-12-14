@@ -91,7 +91,7 @@ describe('removing a book', () => {
     expect(await getSummary('b2', 0)).toBe('Keep me');
     expect((await listQuotes()).length).toBe(1);
     const tombs = (await get<Record<string, number>>('tombstones'))!;
-    expect(Object.keys(tombs).sort()).toEqual(['ai:tracker:b1:0', 'book:b1', 'bookmarks:b1', 'progress:b1', 'summary:b1:0']);
+    expect(Object.keys(tombs).sort()).toEqual(['ai:tracker:b1:0', 'book:b1', 'bookmarks:b1', 'journal:b1', 'progress:b1', 'summary:b1:0']);
   });
 
   it('stops pulling a deleted book’s progress on every sync (A22)', async () => {

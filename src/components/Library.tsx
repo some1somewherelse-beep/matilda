@@ -14,6 +14,7 @@ import { TodayCard } from './TodayCard';
 import { DailyQuote } from './DailyQuote';
 import { DateSlip } from './DateSlip';
 import { today } from '../lib/storage';
+import { FindButton } from './FindAnything';
 
 interface Props {
   books: BookMeta[];
@@ -25,7 +26,7 @@ interface Props {
   onImport: (files: FileList | File[]) => void;
   onPaste: () => void;
   onSample: () => void;
-  onOpen: (id: string, chapter?: number) => void;
+  onOpen: (id: string, chapter?: number, at?: number) => void;
   onDelete: (id: string) => void;
   onRename: (id: string, title: string, author?: string) => void;
   onSetDeadline: (id: string, deadline?: string) => void;
@@ -36,6 +37,9 @@ interface Props {
   onProgressChanged?: () => void;
   onStudy?: (id: string) => void;
   onDismissError: () => void;
+  onFind?: () => void;
+  onReadQuote?: (q: Quote) => void;
+  onShareQuote?: (q: Quote) => void;
   syncAvailable?: boolean;
   syncStatus?: { busy: boolean; lastSynced: number | null; error: string; online: boolean } | null;
 }
@@ -122,6 +126,7 @@ export function Library(p: Props) {
                     : 'Sync on'}
             </button>
           )}
+          {p.onFind && p.books.length > 0 && <FindButton onClick={p.onFind} />}
           <button className="btn btn--ghost" onClick={p.onOpenSettings}>
             <Icon name="settings" /> Settings
           </button>
@@ -306,7 +311,7 @@ export function Library(p: Props) {
 
       <ReadingLog progress={p.progress} />
 
-      <Notebook quotes={p.quotes} onRemove={p.onRemoveQuote} onChanged={p.onQuotesChanged} />
+      <Notebook quotes={p.quotes} onRemove={p.onRemoveQuote} onChanged={p.onQuotesChanged} onRead={p.onReadQuote} onShare={p.onShareQuote} />
     </main>
   );
 }
@@ -511,7 +516,19 @@ function OpenBook({
   );
 }
 
-function Notebook({ quotes, onRemove, onChanged }: { quotes: Quote[]; onRemove: (id: string) => void; onChanged: () => void }) {
+function Notebook({
+  quotes,
+  onRemove,
+  onChanged,
+  onRead,
+  onShare,
+}: {
+  quotes: Quote[];
+  onRemove: (id: string) => void;
+  onChanged: () => void;
+  onRead?: (q: Quote) => void;
+  onShare?: (q: Quote) => void;
+}) {
   const [copied, setCopied] = useState('');
   const [book, setBook] = useState('');
   const [find, setFind] = useState('');
@@ -641,6 +658,16 @@ function Notebook({ quotes, onRemove, onChanged }: { quotes: Quote[]; onRemove: 
               <button className="btn btn--ghost btn--sm" onClick={() => copy(cite(q), q.id)} aria-label="Copy with citation">
                 <Icon name="copy" size={16} /> {copied === q.id ? 'Copied' : 'Copy'}
               </button>
+              {onRead && (
+                <button className="btn btn--ghost btn--sm" onClick={() => onRead(q)}>
+                  <Icon name="text" size={16} /> Read in context
+                </button>
+              )}
+              {onShare && (
+                <button className="btn btn--ghost btn--sm" onClick={() => onShare(q)}>
+                  <Icon name="download" size={16} /> Share as image
+                </button>
+              )}
               <button className="btn btn--ghost btn--sm" onClick={() => onRemove(q.id)} aria-label="Delete quote">
                 <Icon name="trash" size={16} />
               </button>
