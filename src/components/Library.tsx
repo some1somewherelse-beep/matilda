@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { BookMeta, Progress, Quote, Settings, StoredBook } from '../lib/types';
+import type { BookMeta, Edition, Progress, Quote, Settings, StoredBook } from '../lib/types';
 import { themeById } from '../lib/themes';
 import { ACCEPT, FORMATS_LABEL } from '../lib/importers';
 import { loadBook, setFinished, updateQuote } from '../lib/storage';
@@ -17,6 +17,8 @@ import { DailyQuote } from './DailyQuote';
 import { DateSlip } from './DateSlip';
 import { today } from '../lib/storage';
 import { FindButton } from './FindAnything';
+import { CopyWorksCited, EditionFields } from './EditionDetails';
+import { tidyEdition } from '../lib/importers/edition';
 
 interface Props {
   books: BookMeta[];
@@ -32,6 +34,7 @@ interface Props {
   onDelete: (id: string) => void;
   onRename: (id: string, title: string, author?: string) => void;
   onSetDeadline: (id: string, deadline?: string) => void;
+  onSetEdition?: (id: string, edition?: Edition) => void;
   onRemoveQuote: (id: string) => void;
   onOpenSettings: () => void;
   onQuotesChanged: () => void;
@@ -300,6 +303,7 @@ export function Library(p: Props) {
               onDelete={p.onDelete}
               onRename={p.onRename}
               onSetDeadline={p.onSetDeadline}
+              onSetEdition={p.onSetEdition}
               onStudy={p.onStudy}
               onProgressChanged={p.onProgressChanged}
               editPlan={planFor === current.id}
@@ -313,7 +317,7 @@ export function Library(p: Props) {
 
       <ReadingLog progress={p.progress} />
 
-      <Notebook quotes={p.quotes} onRemove={p.onRemoveQuote} onChanged={p.onQuotesChanged} onRead={p.onReadQuote} onShare={p.onShareQuote} />
+      <Notebook quotes={p.quotes} books={p.books} onRemove={p.onRemoveQuote} onChanged={p.onQuotesChanged} onRead={p.onReadQuote} onShare={p.onShareQuote} />
     </main>
   );
 }
@@ -326,6 +330,7 @@ function OpenBook({
   onDelete,
   onRename,
   onSetDeadline,
+  onSetEdition,
   onStudy,
   onProgressChanged,
   editPlan,
@@ -338,6 +343,7 @@ function OpenBook({
   onDelete: Props['onDelete'];
   onRename: Props['onRename'];
   onSetDeadline: Props['onSetDeadline'];
+  onSetEdition?: Props['onSetEdition'];
   onStudy: Props['onStudy'];
   onProgressChanged?: () => void;
   editPlan?: boolean;
@@ -347,6 +353,7 @@ function OpenBook({
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(meta.title);
   const [author, setAuthor] = useState(meta.author ?? '');
+  const [edition, setEdition] = useState<Edition>(meta.edition ?? {});
   const [confirm, setConfirm] = useState(false);
   const [briefing, setBriefing] = useState(false);
 
@@ -384,6 +391,8 @@ function OpenBook({
             onSubmit={(e) => {
               e.preventDefault();
               onRename(meta.id, title.trim() || meta.title, author.trim() || undefined);
+              const ed = tidyEdition(edition);
+              if (JSON.stringify(ed) !== JSON.stringify(meta.edition)) onSetEdition?.(meta.id, ed);
               setEditing(false);
               setTitle(title.trim() || meta.title);
             }}
@@ -396,6 +405,7 @@ function OpenBook({
               Author
               <input className="field" value={author} onChange={(e) => setAuthor(e.target.value)} />
             </label>
+            {onSetEdition && <EditionFields title={title} author={author} value={edition} onChange={setEdition} />}
             <div className="row">
               <button className="btn btn--primary" type="submit">
                 Save
@@ -407,6 +417,7 @@ function OpenBook({
                   // Forget the unsaved text, so Edit title starts from the saved details next time.
                   setTitle(meta.title);
                   setAuthor(meta.author ?? '');
+                  setEdition(meta.edition ?? {});
                   setEditing(false);
                 }}
               >
@@ -496,7 +507,7 @@ function OpenBook({
                 </button>
               )}
               <button className="link" onClick={() => setEditing(true)}>
-                Edit title
+                Edit title and details
               </button>
               {confirm ? (
                 <span>
@@ -536,12 +547,14 @@ function OpenBook({
 
 function Notebook({
   quotes,
+  books: shelf = [],
   onRemove,
   onChanged,
   onRead,
   onShare,
 }: {
   quotes: Quote[];
+  books?: BookMeta[];
   onRemove: (id: string) => void;
   onChanged: () => void;
   onRead?: (q: Quote) => void;
@@ -582,7 +595,7 @@ function Notebook({
     .filter((q) => !activeBook || q.bookId === activeBook)
     .filter((q) => !activeTag || q.tags?.includes(activeTag))
     .filter((q) => !needle || [q.text, q.note, q.chapterTitle, ...(q.tags ?? [])].some((x) => x?.toLowerCase().includes(needle)));
-  const cite = (q: Quote) => citeAs(q, style);
+  const cite = (q: Quote) => citeAs(q, style, shelf.find((b) => b.id === q.bookId)?.edition);
   const copy = async (text: string, id: string) => {
     await navigator.clipboard.writeText(text);
     setCopied(id);
@@ -623,10 +636,11 @@ function Notebook({
           <button className="link" onClick={() => copy(shown.map(cite).join('\n\n'), 'all')}>
             {copied === 'all' ? 'Copied' : 'Copy with citations'}
           </button>
-          <button className="link" onClick={async () => download(await quotesDocx(shown), name('docx'))}>
+          <CopyWorksCited quotes={shown} books={shelf} style={style} />
+          <button className="link" onClick={async () => download(await quotesDocx(shown, style, shelf), name('docx'))}>
             Export to Word
           </button>
-          <button className="link" onClick={() => download(new Blob([quotesMarkdown(shown)], { type: 'text/markdown' }), name('md'))}>
+          <button className="link" onClick={() => download(new Blob([quotesMarkdown(shown, style, shelf)], { type: 'text/markdown' }), name('md'))}>
             Export to Markdown
           </button>
         </div>

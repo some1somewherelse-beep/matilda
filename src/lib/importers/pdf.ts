@@ -3,6 +3,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { Chapter, ParsedBook, Para } from '../types';
 import { hyphenWords, joinBroken, stripRunningHeads, type HyphenWords } from '../clean';
 import { autoChapters, parasFromLines } from './structure';
+import { pdfEdition } from './edition';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -115,7 +116,7 @@ export async function parsePdf(data: ArrayBuffer, fallbackTitle: string, onProgr
 
 async function readPdf(doc: pdfjs.PDFDocumentProxy, fallbackTitle: string, onProgress?: (f: number) => void): Promise<ParsedBook> {
   const meta = await doc.getMetadata().catch(() => null);
-  const info = (meta?.info ?? {}) as { Title?: string; Author?: string };
+  const info = (meta?.info ?? {}) as { Title?: string; Author?: string; Custom?: Record<string, unknown> };
 
   const pages: Line[][] = [];
   for (let i = 1; i <= doc.numPages; i++) {
@@ -165,6 +166,7 @@ async function readPdf(doc: pdfjs.PDFDocumentProxy, fallbackTitle: string, onPro
   return {
     title,
     author,
+    edition: pdfEdition(meta?.metadata, info.Custom),
     chapters:
       chapters ??
       autoChapters(

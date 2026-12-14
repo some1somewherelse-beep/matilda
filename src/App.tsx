@@ -20,6 +20,7 @@ import {
   saveBook,
   saveSummary,
   setDeadline,
+  setEdition,
   touchBook,
   uid,
 } from './lib/storage';
@@ -170,6 +171,7 @@ export default function App() {
       chapterCount: parsed.chapters.length,
       hue: Math.floor(Math.random() * 6),
       chapters: parsed.chapters,
+      edition: parsed.edition,
     };
     await saveBook(book);
     keepData();
@@ -213,6 +215,8 @@ export default function App() {
               chapters: parsed.chapters,
               wordCount: parsed.wordCount,
               chapterCount: parsed.chapters.length,
+              // Edition details typed on the shelf win over what the file says.
+              edition: twin.edition ?? parsed.edition,
               updatedAt: Date.now(),
             });
             setNotice(`${twin.title} was already on your shelf, so it has been refreshed`);
@@ -443,6 +447,10 @@ export default function App() {
           }}
           onSetDeadline={async (id, d) => {
             await setDeadline(id, d);
+            await refresh();
+          }}
+          onSetEdition={async (id, e) => {
+            await setEdition(id, e);
             await refresh();
           }}
           onRemoveQuote={async (id) => {

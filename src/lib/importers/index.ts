@@ -3,6 +3,7 @@ import { cleanParas, hyphenWords, normalizeChars, pageNumberLines, type CleanOpt
 import { decodeText, rtfToText } from './decode';
 import { parseHtmlString, walkHtml } from './html';
 import { autoChapters, chaptersFromHeadings, looksLikeHeading, mergeVerseLines, parasFromText, prettyTitle, wordCount } from './structure';
+import { docxEdition } from './edition';
 
 // Extensions plus MIME types: some phone file pickers (iOS in particular) grey out files matched only by extension.
 export const ACCEPT = [
@@ -152,14 +153,18 @@ export async function importFile(file: File, o: CleanOptions, onProgress?: (f: n
       book = htmlBook(res.value, file.name, o);
       // The document's own title and author, when Word has them.
       const { default: JSZip } = await import('jszip');
-      const core = await JSZip.loadAsync(await file.arrayBuffer())
-        .then((z) => z.file('docProps/core.xml')?.async('string'))
-        .catch(() => undefined);
-      const meta = core ? new DOMParser().parseFromString(core, 'application/xml') : null;
+      const zip = await JSZip.loadAsync(await file.arrayBuffer()).catch(() => undefined);
+      const props = async (path: string) => {
+        const entry = zip?.file(path);
+        const text = entry ? await entry.async('string').catch(() => undefined) : undefined;
+        return text ? new DOMParser().parseFromString(text, 'application/xml') : null;
+      };
+      const meta = await props('docProps/core.xml');
       const metaTitle = meta?.getElementsByTagName('dc:title')[0]?.textContent?.trim();
       const metaAuthor = meta?.getElementsByTagName('dc:creator')[0]?.textContent?.trim();
       book.title = metaTitle && metaTitle.length > 1 ? metaTitle : titleFromName(file.name);
       if (metaAuthor) book.author = metaAuthor;
+      book.edition = docxEdition(meta, await props('docProps/custom.xml'));
       break;
     }
     case 'html':

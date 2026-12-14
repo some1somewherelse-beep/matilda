@@ -1,5 +1,5 @@
 import { del, delMany, get, keys, set, update } from 'idb-keyval';
-import type { BookMeta, Progress, Quote, StoredBook } from './types';
+import type { BookMeta, Edition, Progress, Quote, StoredBook } from './types';
 
 const LIB = 'library';
 
@@ -151,6 +151,12 @@ export async function updateQuote(id: string, patch: Partial<Quote>): Promise<vo
 export async function setDeadline(id: string, deadline?: string): Promise<void> {
   changedSoon();
   await update<BookMeta[]>(LIB, (list = []) => list.map((b) => (b.id === id ? { ...b, deadline, updatedAt: Date.now() } : b)));
+}
+
+/** Publication details for references; undefined clears them. */
+export async function setEdition(id: string, edition?: Edition): Promise<void> {
+  changedSoon();
+  await update<BookMeta[]>(LIB, (list = []) => list.map((b) => (b.id === id ? { ...b, edition, updatedAt: Date.now() } : b)));
 }
 
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
