@@ -131,6 +131,9 @@
 
 .ep__picker {
   display: grid;
+  /* A long tag or book title in the filters wraps inside the card rather than widening it. */
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 0.5rem;
   padding: 0.6rem;
   border: 1px dashed var(--rule);
@@ -149,8 +152,11 @@
 }
 
 .ep__filters select {
+  flex: 1 1 8rem;
+  width: auto;
   min-width: 0;
   max-width: 100%;
+  text-overflow: ellipsis;
 }
 
 .ep__choices {
