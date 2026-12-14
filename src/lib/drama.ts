@@ -109,14 +109,14 @@ function lineStarts(tokens: Token[], from: number, to: number): number[] {
 }
 
 export interface DetectOptions {
-  /** The reader switched play mode on: find labels even if the book doesn't clearly look like a play. */
+  /** The reader switched play mode on: accept fewer labels (a play with a long introduction). */
   force?: boolean;
 }
 
 /**
- * Find the speakers in a play. Returns null for books that aren't plays (labels must recur at
- * least three times and start a clear share of paragraphs), or with `force`, null only when no
- * labels can be found at all.
+ * Find the speakers in a play. Returns null for books that aren't plays: at least two names must
+ * each label three or more speeches, and labels must start a clear share of the paragraphs (a
+ * quarter; with `force`, when the reader asked for play mode, a twentieth).
  */
 export function detectSpeakers(tk: Pick<Tokenized, 'tokens' | 'paraStart' | 'paras'>, o: DetectOptions = {}): Speakers | null {
   const { tokens, paraStart, paras } = tk;
@@ -161,8 +161,7 @@ export function detectSpeakers(tk: Pick<Tokenized, 'tokens' | 'paraStart' | 'par
     else m.plain++;
     count.set(f.c.key, m);
   }
-  const min = o.force ? 2 : 3;
-  const recurring = [...count].filter(([, m]) => m.caps + m.plain >= min);
+  const recurring = [...count].filter(([, m]) => m.caps + m.plain >= 3);
   const capsOcc = recurring.reduce((a, [, m]) => a + m.caps, 0);
   const plainOcc = recurring.reduce((a, [, m]) => a + m.plain, 0);
   // Plays set their labels one way: all in capitals, or names on their own line in ordinary type.
@@ -174,7 +173,9 @@ export function detectSpeakers(tk: Pick<Tokenized, 'tokens' | 'paraStart' | 'par
   const labelParas = new Set(labels.filter((f) => isRecurring.has(f.c.key)).map((f) => tokens[f.at].para)).size;
   const names = new Set(labels.filter((f) => isRecurring.has(f.c.key)).map((f) => f.c.key)).size;
   if (!labels.length) return null;
-  if (!o.force && (names < 2 || labelParas < 6 || labelParas / Math.max(1, textParas) < 0.25)) return null;
+  // Asked for, a play with a long introduction still counts; on its own, Matilda wants labels on a quarter of the paragraphs.
+  const [minParas, minShare] = o.force ? [4, 0.05] : [6, 0.25];
+  if (names < 2 || labelParas < minParas || labelParas / Math.max(1, textParas) < minShare) return null;
 
   // Second pass: give each token its speaker.
   const ids = new Map<string, number>();

@@ -1,31 +1,38 @@
 /* Styles for the play work package: play mode (who is speaking). */
 
-/* The speaker above the word. It sits in the stage's top padding, so the word stays where it always is. */
+/* The speaker above the word, in small capitals. Always the same height, so the word never jumps when the speaker changes. */
 .speaker {
-  position: relative;
-  z-index: 1;
-  height: 1.5rem;
-  margin: 0 0 -1.5rem;
+  height: 1.6em;
+  margin: 0;
   overflow: hidden;
   text-align: center;
-  font-size: calc(var(--t-1) * var(--scale, 1));
-  line-height: 1.5rem;
+  font-size: calc(var(--t0) * var(--scale, 1));
+  line-height: 1.6em;
   font-variant: small-caps;
   font-variant-caps: all-small-caps;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   color: var(--soft);
   white-space: nowrap;
   text-overflow: ellipsis;
   pointer-events: none;
 }
 
+/* The moment a new speech begins (the label's beat), the name is marked. */
 .speaker.is-new {
   color: var(--accent);
 }
 
-/* The guide rule above the word leaves room for the speaker. */
-.speaker + .stage--guides::before {
-  top: 1.5rem;
+/* Where the paused page takes the room from the word, the speaker goes too (the page shows the label). */
+@media (max-height: 34em) and (orientation: portrait), (max-height: 560px) and (orientation: landscape) {
+  .reader:not(.is-playing) .speaker {
+    display: none;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .speaker {
+    height: 1.3em;
+    line-height: 1.3em;
+  }
 }
 
 .context__who {
@@ -52,19 +59,20 @@
 
 /* Who speaks, in the People and themes tab. */
 .whospeaks {
-  margin-bottom: 1.5rem;
+  padding: 0.8rem 1.2rem 1rem;
+  border-bottom: 1px solid var(--rule);
 }
 .whospeaks h3 {
   margin: 0 0 0.5rem;
+  font-size: var(--t0, 1rem);
 }
 .whospeaks__cast {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--rule);
 }
-.whospeaks__cast > li {
-  border-bottom: 1px solid var(--rule);
+.whospeaks__cast > li + li {
+  border-top: 1px solid var(--rule);
 }
 .whospeaks__who {
   display: flex;
@@ -146,4 +154,9 @@
   .whospeaks__who.is-open .whospeaks__name {
     color: Highlight;
   }
+}
+
+/* During a speaker label's beat the word space is empty: keep its height so nothing moves. */
+.speaker + .stage .stage__word {
+  min-height: 1.2em;
 }

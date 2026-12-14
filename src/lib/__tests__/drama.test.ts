@@ -232,10 +232,16 @@ describe('detectSpeakers', () => {
     const tk = fromText(`NOTE. This report covers the year.\n\nSUMMARY. Costs rose.\n\nNOTE. See below.\n\n${NOVEL}\n\nNOTE. The end.`);
     expect(detectSpeakers(tk)).toBeNull();
   });
-  it('with the switch on, finds labels in a short scene', () => {
-    const tk = fromText('MACBETH. Is this a dagger?\n\nBANQUO. It is.\n\nMACBETH. I see it.\n\nBANQUO. Good.');
+  it('with the switch on, finds the play after a long introduction', () => {
+    const intro = Array.from({ length: 30 }, (_, i) => `The play was first printed in 1623, and this is note ${i + 1} on it.`).join('\n\n');
+    const scene = 'MACBETH. Is this a dagger?\n\nBANQUO. It is.\n\nMACBETH. I see it.\n\nBANQUO. Good.\n\nMACBETH. Come.\n\nBANQUO. I go.';
+    const tk = fromText(`${intro}\n\n${scene}`);
     expect(detectSpeakers(tk)).toBeNull();
     expect(detectSpeakers(tk, { force: true })?.names).toEqual(['Macbeth', 'Banquo']);
+    // A name that recurs only twice is never enough.
+    expect(
+      detectSpeakers(fromText(`${intro}\n\nMACBETH. Is this a dagger?\n\nBANQUO. It is.\n\nMACBETH. I see it.\n\nBANQUO. Good.`), { force: true }),
+    ).toBeNull();
   });
 });
 
