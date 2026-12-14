@@ -51,8 +51,8 @@ describe('edition notes', () => {
     const paras = walk(ch, index);
     expect(paras[0].text).toBe('The wine-dark sea lay calm.');
     expect(paras[0].notes).toEqual([{ at: 2, label: '1', text: 'A Homeric epithet.' }]);
-    // Only the heading is left of the notes file.
-    expect(walk(notesDoc, index).map((p) => p.text)).toEqual(['Notes']);
+    // Nothing is left of the notes file, not even its heading.
+    expect(walk(notesDoc, index).map((p) => p.text)).toEqual([]);
   });
 
   it('reads Gutenberg [1] footnotes and drops the FOOTNOTES block', () => {

@@ -186,8 +186,17 @@ export function buildNoteIndex(docs: Document[], resolve: NoteResolver = sameDoc
       skip.add(cur);
     }
   }
+
+  // 6. A "Notes" heading straight before the notes (with nothing else between) isn't a chapter of its own.
+  for (const body of Array.from(skip)) {
+    let prev = body.previousSibling;
+    while (prev && (!isEl(prev) ? !(prev.nodeValue ?? '').trim() : skip.has(prev))) prev = prev.previousSibling;
+    if (isEl(prev) && /^H[1-6]$/.test(tagOf(prev)) && NOTES_HEADING.test(prev.textContent ?? '')) skip.add(prev);
+  }
   return { refs, skip };
 }
+
+const NOTES_HEADING = /^[\s\p{P}]*((foot|end)?notes?|(explanatory|editor[’']?s|textual|translator[’']?s) notes)[\s\p{P}]*$/iu;
 
 /** Text of an element outside the skipped parts. */
 function restText(el: Element, skip: Set<Element>): string {
