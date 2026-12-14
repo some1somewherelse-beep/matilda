@@ -7,6 +7,7 @@ import { mergeWords, type WordList } from './words';
 import { mergeShelves, type Shelves } from './shelves';
 import { mergeWants, type WantList } from './wantToRead';
 import { mergeExams, type ExamList } from './exams';
+import { mergePractice, samePractice, tidyPractice } from './practice';
 import { get, keys, set } from 'idb-keyval';
 
 /** "Homer, The Odyssey, Book 1: The Boy and the Goddess, p. 102" */
@@ -320,7 +321,7 @@ interface Backup {
   progress: Record<string, Progress>;
   quotes: Quote[];
   settings: Partial<Settings>;
-  /** Bookmarks, chapter summaries, AI notes, quiz scores, journal entries, timelines, character notes and essay plans, by their stored key. */
+  /** Bookmarks, chapter summaries, AI notes, quiz scores, journal entries, timelines, character notes, practice answers and essay plans, by their stored key. */
   extras?: Record<string, unknown>;
   /** When each summary and AI note was written. */
   stamps?: Record<string, number>;
@@ -342,7 +343,7 @@ export function withoutSecrets(s: Partial<Settings>): Partial<Settings> {
   return out;
 }
 
-const EXTRA = /^(bookmarks|summary|ai|quizscores|journal|timeline|people|cover):/;
+const EXTRA = /^(bookmarks|summary|ai|quizscores|journal|timeline|people|practice|cover):/;
 
 export async function makeBackup(settings: Settings): Promise<Blob> {
   const metas = await listBooks();
@@ -399,6 +400,10 @@ async function mergeExtra(key: string, theirs: unknown, theirStamp: number | und
       await set(key, theirs);
       await setStamp(key, theirStamp!);
     }
+  } else if (kind === 'practice') {
+    // Attempt by attempt, so practice written on either device is kept.
+    const out = mergePractice(mine, theirs);
+    if (!samePractice(out, tidyPractice(mine))) await set(key, { ...out, updatedAt: Date.now() });
   } else if (newer(theirs, mine)) await set(key, theirs);
 }
 

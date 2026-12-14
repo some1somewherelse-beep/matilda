@@ -7,6 +7,7 @@ import { NO_WORDS, addLookUp, type LookUp, type WordList } from './words';
 import { NO_EXAMS, type ExamList } from './exams';
 import { tidyTimeline, type Timeline } from './timeline';
 import { tidyPeople, type People } from './people';
+import { tidyPractice, type Practice } from './practice';
 
 const LIB = 'library';
 
@@ -47,9 +48,9 @@ export async function deleteBook(id: string): Promise<void> {
 }
 
 /** Kinds of record kept for one book, keyed `<kind>:<bookId>…`. AI results are `ai:<tool>:<bookId>:<scope>`. */
-const PER_BOOK = ['progress', 'summary', 'bookmarks', 'quizscores', 'journal', 'cover', 'timeline', 'people'];
+const PER_BOOK = ['progress', 'summary', 'bookmarks', 'quizscores', 'journal', 'cover', 'timeline', 'people', 'practice'];
 /** Of those, the ones that travel through sync. */
-export const SYNCED_PER_BOOK = ['progress', 'summary', 'bookmarks', 'ai', 'journal', 'cover', 'timeline', 'people'];
+export const SYNCED_PER_BOOK = ['progress', 'summary', 'bookmarks', 'ai', 'journal', 'cover', 'timeline', 'people', 'practice'];
 
 /** The book a stored key belongs to (not counting quotes), or undefined. */
 export function bookOfKey(key: string): string | undefined {
@@ -101,6 +102,8 @@ export async function setConfidential(id: string, on: boolean): Promise<void> {
   if (tl) await set(`timeline:${id}`, { ...tl, updatedAt: later });
   const ppl = await get<People>(`people:${id}`);
   if (ppl) await set(`people:${id}`, { ...ppl, updatedAt: later });
+  const pr = await get<Practice>(`practice:${id}`);
+  if (pr) await set(`practice:${id}`, { ...pr, updatedAt: later });
   await update<Record<string, number>>(STAMPS, (s = {}) => ({
     ...s,
     ...Object.fromEntries(mine.filter((k) => /^(summary|ai):/.test(k)).map((k) => [k, later])),
@@ -228,6 +231,17 @@ export const getPeople = async (bookId: string): Promise<People> => tidyPeople(a
 export async function savePeople(bookId: string, p: People): Promise<void> {
   await set(`people:${bookId}`, p);
   changedSoon();
+}
+
+/* ---- Timed essay practice, kept under `practice:<bookId>` ---- */
+
+export const getPractice = async (bookId: string): Promise<Practice> => tidyPractice(await get(`practice:${bookId}`));
+/** Change a book's practice attempts in one step, so a quick autosave can't overwrite a delete. */
+export async function updatePractice(bookId: string, fn: (p: Practice) => Practice): Promise<Practice> {
+  let out = tidyPractice(undefined);
+  await update(`practice:${bookId}`, (v) => (out = fn(tidyPractice(v))));
+  changedSoon();
+  return out;
 }
 
 /* ---- Essay plans, kept under `essay:<id>` (not tied to one book) ---- */
