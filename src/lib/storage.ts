@@ -235,12 +235,11 @@ async function tombstone(...keys: string[]) {
   await update<Record<string, number>>('tombstones', (t = {}) => ({ ...t, ...Object.fromEntries(keys.map((k) => [k, at])) }));
   changed();
 }
-export const forgetTombstone = (key: string) =>
-  update<Record<string, number>>('tombstones', (t = {}) => {
-    const { [key]: _gone, ...rest } = t;
-    void _gone;
-    return rest;
-  });
+export const forgetTombstone = (key: string) => update<Record<string, number>>('tombstones', (t = {}) => {
+  const { [key]: _gone, ...rest } = t;
+  void _gone;
+  return rest;
+});
 
 const listeners = new Set<() => void>();
 /** Called whenever something worth syncing changes on this device. */

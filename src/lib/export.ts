@@ -465,10 +465,7 @@ export async function summariesDocx(
   const { Document, Packer, Paragraph, TextRun, HeadingLevel } = await import('docx');
   const anyAi = book.chapters.some((_, i) => summaryFor(i));
   const children = [
-    new Paragraph({
-      heading: HeadingLevel.TITLE,
-      children: [new TextRun({ text: book.title, italics: true }), new TextRun(book.author ? `, ${book.author}` : '')],
-    }),
+    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: book.title, italics: true }), new TextRun(book.author ? `, ${book.author}` : '')] }),
     new Paragraph({ children: [new TextRun({ text: anyAi ? 'Chapter summaries' : 'Chapter notes', size: 28 })] }),
   ];
   book.chapters.forEach((c, i) => {
@@ -491,9 +488,7 @@ export async function summariesDocx(
   if (anyAi)
     children.push(
       new Paragraph({
-        children: [
-          new TextRun({ text: 'Summaries written by AI from the text. Check anything you quote or rely on.', italics: true, size: 18, color: '777777' }),
-        ],
+        children: [new TextRun({ text: 'Summaries written by AI from the text. Check anything you quote or rely on.', italics: true, size: 18, color: '777777' })],
       }),
     );
   const doc = new Document({ styles: { default: { document: { run: { font: 'Calisto MT', size: 24 } } } }, sections: [{ children }] });
