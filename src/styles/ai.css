@@ -1,1 +1,209 @@
 /* Styles for the ai work package. */
+
+/* The People and themes tab scrolls as one: theme finder results, then the tracker. */
+.drawer__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Quiz: right and wrong said in words, not colour alone. */
+.quiz__tag {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: var(--t-1, 0.9rem);
+  font-weight: 600;
+}
+.quiz__opt.is-right .quiz__tag {
+  color: #2f7a4a;
+}
+.quiz__opt.is-wrong .quiz__tag {
+  color: #a3283a;
+}
+
+/* Ask this document */
+.ask__form {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.ask__form .field {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-size: max(16px, 1rem);
+}
+.ask__how,
+.ask__note {
+  margin: 0;
+  font-size: var(--t-1, 0.9rem);
+}
+.ask__result {
+  display: grid;
+  gap: 0.8rem;
+}
+.ask__answer {
+  margin: 0;
+  line-height: 1.6;
+}
+.ask__n {
+  font-size: 0.7em;
+  color: var(--accent);
+  margin-left: 0.1em;
+}
+.ask__refs {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.7rem;
+}
+.ask__refs blockquote,
+.brief blockquote {
+  margin: 0;
+  font-style: italic;
+  line-height: 1.5;
+}
+.ask__where {
+  margin: 0.2rem 0 0;
+  font-size: var(--t-1, 0.9rem);
+  color: var(--soft);
+}
+.ask__recent h3 {
+  margin: 0 0 0.3rem;
+  font-size: var(--t0, 1rem);
+}
+.ask__recent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.2rem;
+}
+.ask__recent .link {
+  text-align: left;
+  min-height: 32px;
+}
+
+/* Learn by heart */
+.learn {
+  display: grid;
+  gap: 0.9rem;
+}
+.learn__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.4rem;
+}
+.learn__step {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  font: inherit;
+  font-size: var(--t-1, 0.9rem);
+  color: inherit;
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  cursor: pointer;
+}
+.learn__step.is-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.learn__n {
+  font-weight: 600;
+  margin-right: 0.2rem;
+}
+.learn__cue {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.learn__cut {
+  color: var(--accent);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.learn__type {
+  width: 100%;
+  font: inherit;
+  font-size: max(16px, 1rem);
+  line-height: 1.5;
+  resize: vertical;
+}
+.learn__result {
+  display: grid;
+  gap: 0.6rem;
+}
+.learn__result:focus {
+  outline: none;
+}
+.learn__score {
+  margin: 0;
+}
+.learn__marked {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.8;
+}
+.lm--missing {
+  color: #a3283a;
+  font-style: italic;
+}
+.lm--wrong s,
+.lm--extra s {
+  color: #a3283a;
+}
+.lm__want {
+  color: #2f7a4a;
+  font-weight: 600;
+}
+.learn__key {
+  margin: 0;
+  font-size: var(--t-1, 0.9rem);
+}
+
+/* Study page on a phone held sideways: the passage gets the whole height once scrolled to. */
+@media (max-height: 560px) {
+  .study__page {
+    max-height: calc(100dvh - 0.5rem);
+    min-height: min(18rem, calc(100dvh - 0.5rem));
+  }
+}
+
+/* Revision pack link line */
+.spread__pack {
+  margin: 0.6rem 0 0;
+}
+.pack__msg {
+  display: block;
+  margin-top: 0.2rem;
+}
+
+/* Critical lens */
+.lens__pick {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.lens__own {
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.lens__own .field {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.lens__save {
+  display: block;
+  margin-top: 0.3rem;
+}
+.lens h4 {
+  margin: 1.1rem 0 0.4rem;
+}

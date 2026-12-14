@@ -8,6 +8,9 @@ import { useAi } from '../hooks/useAi';
 import { getAi } from '../lib/storage';
 import { chapterText } from '../lib/rsvp';
 
+/** Who does the work, named as the reader chose it. */
+const AI_NAME: Record<string, string> = { gemini: 'Gemini', claude: 'Claude', local: 'The model on this device', ollama: 'Your Ollama model' };
+
 /** Characters and themes, chapter by chapter, with a running whole-book view. */
 export function TrackerPanel({ book, current, settings }: { book: StoredBook; current: number; settings: Settings; onOpenSettings?: () => void }) {
   const work = useAiWork(settings.aiProvider);
@@ -93,7 +96,9 @@ export function TrackerPanel({ book, current, settings }: { book: StoredBook; cu
             </button>
           ) : (
             <>
-              <p className="muted">Claude notes who appears in this chapter and what themes run through it. Notes are kept with the book.</p>
+              <p className="muted">
+                {AI_NAME[settings.aiProvider] ?? 'Matilda’s AI'} notes who appears in this chapter and what themes run through it. Notes are kept with the book.
+              </p>
               <button className="btn" disabled={ai.busy} onClick={() => void ai.start()}>
                 {ai.busy ? (work ?? 'Reading the chapter…') : 'Track this chapter'}
               </button>

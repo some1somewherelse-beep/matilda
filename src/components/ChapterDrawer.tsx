@@ -8,6 +8,7 @@ import { Icon } from './Icon';
 import { useDialog } from '../hooks/useDialog';
 import { TrackerPanel } from './TrackerPanel';
 import { ThemeFinder } from './ThemeFinder';
+import { RevisionPack } from './RevisionPack';
 import { firstRealChapter } from '../lib/study';
 import { download, summariesDocx, summariesMarkdown } from '../lib/export';
 
@@ -33,6 +34,8 @@ interface Props {
   onOpenSettings: () => void;
   onQuiz: (chapter: number) => void;
   onRecap?: () => void;
+  /** Open the question box for this document. */
+  onAsk?: () => void;
   bookmarks: Bookmark[];
   onRemoveBookmark: (b: Bookmark) => void;
 }
@@ -137,6 +140,13 @@ export function ChapterDrawer(p: Props) {
             </button>
           </p>
         )}
+        {tab === 'chapters' && p.onAsk && hasAi(p.settings) && (
+          <p className="toc__recap">
+            <button className="link" onClick={p.onAsk}>
+              Ask a question about this document
+            </button>
+          </p>
+        )}
         {tab === 'chapters' && hasAi(p.settings) && missing.length > 1 && (
           <p className="toc__recap">
             {p.summaryBusy !== null ? (
@@ -164,6 +174,7 @@ export function ChapterDrawer(p: Props) {
             </button>
           </p>
         )}
+        {tab === 'chapters' && <RevisionPack book={p.book} />}
         {tab === 'chapters' && p.bookmarks.length > 0 && (
           <div className="marks">
             <h3>Bookmarks</h3>
@@ -224,10 +235,10 @@ export function ChapterDrawer(p: Props) {
             })}
           </ol>
         ) : tab === 'tracker' ? (
-          <>
+          <div className="drawer__scroll">
             <ThemeFinder book={p.book} tk={p.tk} current={p.current} settings={p.settings} onJumpTo={p.onJumpTo} />
             <TrackerPanel book={p.book} current={p.current} settings={p.settings} onOpenSettings={p.onOpenSettings} />
-          </>
+          </div>
         ) : (
           <div className="search">
             <input
