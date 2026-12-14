@@ -3,6 +3,7 @@ import type { BookMeta, Edition, Progress, Quote, StoredBook } from './types';
 import { NO_SHELVES, chosenShelf, findShelf, pruneShelves, setOnShelf, type Shelves } from './shelves';
 import { tidyPlan, type EssayPlan } from './essay';
 import { NO_WANTS, matchWant, removeWant, type WantItem, type WantList } from './wantToRead';
+import { NO_EXAMS, type ExamList } from './exams';
 
 const LIB = 'library';
 
@@ -234,11 +235,12 @@ async function tombstone(...keys: string[]) {
   await update<Record<string, number>>('tombstones', (t = {}) => ({ ...t, ...Object.fromEntries(keys.map((k) => [k, at])) }));
   changed();
 }
-export const forgetTombstone = (key: string) => update<Record<string, number>>('tombstones', (t = {}) => {
-  const { [key]: _gone, ...rest } = t;
-  void _gone;
-  return rest;
-});
+export const forgetTombstone = (key: string) =>
+  update<Record<string, number>>('tombstones', (t = {}) => {
+    const { [key]: _gone, ...rest } = t;
+    void _gone;
+    return rest;
+  });
 
 const listeners = new Set<() => void>();
 /** Called whenever something worth syncing changes on this device. */
@@ -332,4 +334,15 @@ export async function tickOffWant(title: string, author?: string): Promise<{ ite
   const at = list.items.indexOf(item);
   await saveWantToRead(removeWant(list, item.id));
   return { item, at };
+}
+
+/* ---- Exams and their revision timetables ---- */
+
+export const getExams = async (): Promise<ExamList> => (await get<ExamList>('exams')) ?? NO_EXAMS;
+export async function saveExams(list: ExamList): Promise<ExamList> {
+  const out = { ...list, updatedAt: Date.now() };
+  await set('exams', out);
+  changed();
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('matilda:exams'));
+  return out;
 }

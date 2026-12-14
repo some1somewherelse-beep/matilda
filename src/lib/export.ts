@@ -1,9 +1,10 @@
 import type { BookMeta, Edition, Progress, Quote, Settings, StoredBook } from './types';
 import { divisions } from './lines';
 import { allProgress, bookOfKey, getShelves, listBooks, listQuotes, listStamps, loadBook, saveBook, saveProgress, saveShelves, setStamp } from './storage';
-import { getWantToRead, saveWantToRead } from './storage';
+import { getWantToRead, saveWantToRead, getExams, saveExams } from './storage';
 import { mergeShelves, type Shelves } from './shelves';
 import { mergeWants, type WantList } from './wantToRead';
+import { mergeExams, type ExamList } from './exams';
 import { get, keys, set } from 'idb-keyval';
 
 /** "Homer, The Odyssey, Book 1: The Boy and the Goddess, p. 102" */
@@ -325,6 +326,8 @@ interface Backup {
   shelves?: Shelves;
   /** Books the reader wants to read. */
   wantToRead?: WantList;
+  /** Exams and their revision timetables. */
+  exams?: ExamList;
 }
 
 /** Keys, sync details and anything else secret never go in a backup, and a backup never replaces them. */
@@ -360,6 +363,7 @@ export async function makeBackup(settings: Settings): Promise<Blob> {
     stamps,
     shelves: await getShelves(),
     wantToRead: await getWantToRead(),
+    exams: await getExams(),
   };
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
 }
@@ -421,6 +425,7 @@ export async function restoreBackup(file: File): Promise<{ books: number; quotes
   }
   if (data.shelves?.names?.length) await saveShelves(mergeShelves(await getShelves(), data.shelves));
   if (Array.isArray(data.wantToRead?.items) && data.wantToRead.items.length) await saveWantToRead(mergeWants(await getWantToRead(), data.wantToRead));
+  if (Array.isArray(data.exams?.exams) && data.exams.exams.length) await saveExams(mergeExams(await getExams(), data.exams));
   const quotes = await listQuotes();
   const ids = new Set(quotes.map((q) => q.id));
   const newQuotes = (data.quotes ?? []).filter((q) => !ids.has(q.id));
@@ -459,7 +464,10 @@ export async function summariesDocx(
   const { Document, Packer, Paragraph, TextRun, HeadingLevel } = await import('docx');
   const anyAi = book.chapters.some((_, i) => summaryFor(i));
   const children = [
-    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: book.title, italics: true }), new TextRun(book.author ? `, ${book.author}` : '')] }),
+    new Paragraph({
+      heading: HeadingLevel.TITLE,
+      children: [new TextRun({ text: book.title, italics: true }), new TextRun(book.author ? `, ${book.author}` : '')],
+    }),
     new Paragraph({ children: [new TextRun({ text: anyAi ? 'Chapter summaries' : 'Chapter notes', size: 28 })] }),
   ];
   book.chapters.forEach((c, i) => {
@@ -482,7 +490,9 @@ export async function summariesDocx(
   if (anyAi)
     children.push(
       new Paragraph({
-        children: [new TextRun({ text: 'Summaries written by AI from the text. Check anything you quote or rely on.', italics: true, size: 18, color: '777777' })],
+        children: [
+          new TextRun({ text: 'Summaries written by AI from the text. Check anything you quote or rely on.', italics: true, size: 18, color: '777777' }),
+        ],
       }),
     );
   const doc = new Document({ styles: { default: { document: { run: { font: 'Calisto MT', size: 24 } } } }, sections: [{ children }] });
