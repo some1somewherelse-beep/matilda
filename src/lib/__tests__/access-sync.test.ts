@@ -66,6 +66,7 @@ describe('bookOfKey', () => {
     expect(bookOfKey('bookmarks:b1')).toBe('b1');
     expect(bookOfKey('quizscores:b1')).toBe('b1');
     expect(bookOfKey('journal:b1')).toBe('b1');
+    expect(bookOfKey('timeline:b1')).toBe('b1');
     expect(bookOfKey('book:b1')).toBeUndefined();
     expect(bookOfKey('quotes')).toBeUndefined();
     expect(bookOfKey('tombstones')).toBeUndefined();
@@ -73,7 +74,7 @@ describe('bookOfKey', () => {
 });
 
 describe('removing a book', () => {
-  it('removes its bookmarks, summaries, AI notes, quiz scores and journal, but keeps quotes', async () => {
+  it('removes its bookmarks, summaries, AI notes, quiz scores, journal and timeline, but keeps quotes', async () => {
     await clear();
     await saveBook(book);
     await saveBook({ ...book, id: 'b2' });
@@ -83,6 +84,7 @@ describe('removing a book', () => {
     await setBookmarks('b1', [{ index: 1, label: 'x', createdAt: 1 }]);
     await saveQuizScore('b1', 0, 2, 3);
     await rawSet('journal:b1', [{ text: 'Thoughts' }]);
+    await rawSet('timeline:b1', { updatedAt: 1, events: [], built: [] });
     await saveSummary('b2', 0, 'Keep me');
     await addQuote({ id: 'q1', bookId: 'b1', bookTitle: 'The Odyssey', chapterTitle: 'Book 1', text: 'Tell me', createdAt: 2000 });
     await deleteBook('b1');
@@ -91,7 +93,7 @@ describe('removing a book', () => {
     expect(await getSummary('b2', 0)).toBe('Keep me');
     expect((await listQuotes()).length).toBe(1);
     const tombs = (await get<Record<string, number>>('tombstones'))!;
-    expect(Object.keys(tombs).sort()).toEqual(['ai:tracker:b1:0', 'book:b1', 'bookmarks:b1', 'journal:b1', 'progress:b1', 'summary:b1:0']);
+    expect(Object.keys(tombs).sort()).toEqual(['ai:tracker:b1:0', 'book:b1', 'bookmarks:b1', 'journal:b1', 'progress:b1', 'summary:b1:0', 'timeline:b1']);
   });
 
   it('stops pulling a deleted book’s progress on every sync (A22)', async () => {
@@ -224,5 +226,34 @@ describe('keep on this device only', () => {
     expect((rows.get('progress:b1')!.value as { index: number }).index).toBe(2);
     expect(rows.get('book:b1')!.value).not.toEqual({ deleted: true });
     expect(await getProgress('b1')).toBeDefined();
+  });
+});
+
+describe('timeline sync', () => {
+  it('sends the timeline to another device, and keeps a confidential book’s timeline here', async () => {
+    const { getTimeline, saveTimeline } = await import('../storage');
+    await clear();
+    const { sb, rows } = fakeSupabase();
+    await saveBook(book);
+    const tl = { updatedAt: Date.now(), built: [], events: [{ id: 'e1', at: 1, chapter: 0, text: 'Telemachus speaks', source: 'mine' as const }] };
+    await saveTimeline('b1', tl);
+    await syncNow(sb);
+    expect(rows.get('timeline:b1')!.value).toEqual(tl);
+    // another device
+    await clear();
+    await saveBook(book);
+    await syncNow(sb);
+    expect((await getTimeline('b1')).events.map((e) => e.text)).toEqual(['Telemachus speaks']);
+    await setConfidential('b1', true);
+    await syncNow(sb);
+    expect(rows.get('timeline:b1')!.value).toEqual({ deleted: true });
+    await tick();
+    await saveTimeline('b1', { ...tl, updatedAt: Date.now() + 10, events: [] });
+    await syncNow(sb);
+    expect(rows.get('timeline:b1')!.value).toEqual({ deleted: true });
+    // Back to syncing: this device's copy goes up again.
+    await setConfidential('b1', false);
+    await syncNow(sb);
+    expect(rows.get('timeline:b1')!.value).toMatchObject({ events: [] });
   });
 });

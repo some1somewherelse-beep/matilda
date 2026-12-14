@@ -73,3 +73,29 @@ describe('revision pack', () => {
     expect(md).not.toContain('Chapter 2: 3 of 3');
   });
 });
+
+describe('revision pack: timeline', () => {
+  it('lists events chapter by chapter, marking the reader’s own when AI found the rest', () => {
+    const s = revisionPack({
+      ...base,
+      timeline: [
+        { chapter: 0, page: '3', text: 'Emma meets Harriet', mine: false },
+        { chapter: 0, text: 'I think Emma is lonely', mine: true },
+        { chapter: 2, text: 'Mr Elton proposes', mine: false },
+      ],
+    });
+    expect(s).toHaveLength(1);
+    expect(s[0]).toMatchObject({ heading: 'Timeline of events', ai: true });
+    const md = packMarkdown({ ...base, timeline: [{ chapter: 0, page: '3', text: 'Emma meets Harriet', mine: false }] });
+    expect(md).toContain('## Timeline of events\n\n_Written by AI');
+    expect(md).toContain('### Volume I, Chapter 1\n\n- p. 3: Emma meets Harriet');
+    const mine = revisionPack({ ...base, timeline: [{ chapter: 1, text: 'My event', mine: true }] });
+    expect(mine[0]).toMatchObject({
+      ai: false,
+      blocks: [
+        { kind: 'h3', text: 'Volume I, Chapter 2' },
+        { kind: 'li', text: 'My event' },
+      ],
+    });
+  });
+});
