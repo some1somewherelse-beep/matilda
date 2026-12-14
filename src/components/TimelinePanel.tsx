@@ -127,11 +127,11 @@ export function TimelinePanel({
     setWhole(on);
   };
 
-  // Any change ends the Undo offer for an earlier Remove.
-  const save = (next: Timeline) => {
+  // A change the reader makes ends the Undo offer for an earlier Remove; a chapter the AI finishes doesn't.
+  const save = (next: Timeline, keepUndo = false) => {
     tlRef.current = next;
     setTl(next);
-    setUndo(null);
+    if (!keepUndo) setUndo(null);
     void saveTimeline(book.id, next);
   };
 
@@ -176,7 +176,7 @@ export function TimelinePanel({
             busy: true,
             step: `Chapter ${s.n} of ${s.of}: ${book.chapters[s.chapter].title}${s.parts > 1 ? `, part ${s.part} of ${s.parts}` : ''}`,
           }),
-        onChapter: (c, events) => save(setChapterEvents(tlRef.current, c, events)),
+        onChapter: (c, events) => save(setChapterEvents(tlRef.current, c, events), true),
       });
       setBuild({
         msg:
