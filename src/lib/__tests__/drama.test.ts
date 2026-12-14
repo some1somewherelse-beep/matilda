@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { castList, detectSpeakers, displayName, labelAt, labelEnd, openingWords } from '../drama';
-import { frameDelay, tokenize, type Tokenized } from '../rsvp';
+import { LABEL_BEAT_MS, castList, detectSpeakers, displayName, labelAt, labelEnd, openingWords } from '../drama';
+import { frameDelay, spanMs, tokenize, weightPrefix, weight, type Tokenized } from '../rsvp';
 import { finalize, textBook } from '../importers';
 import type { Chapter } from '../types';
 
@@ -302,5 +302,30 @@ describe('label timing', () => {
     // Unchanged for ordinary words.
     expect(frameDelay(tk.tokens, lady, lady + 2, { wpm: 300, pauseStrength: 1 })).toBeGreaterThan(400);
     expect(labelEnd(s.label, lady)).toBe(lady + 2);
+  });
+});
+
+describe('time left in a play', () => {
+  it('costs each speaker label one beat, with no pause or blink gap after it', () => {
+    const tk: Tokenized = fromText(MACBETH);
+    const s = detectSpeakers(tk)!;
+    const wpm = 400;
+    const labelUnits = (LABEL_BEAT_MS * wpm) / 60000;
+    const pace = { gap: 0.5, labels: s.label, labelUnits };
+    const prefix = weightPrefix(tk.tokens, 1, pace);
+    const lady = tk.tokens.findIndex((t) => t.text === 'LADY');
+    // "LADY MACBETH." passes in one beat, however many words and whatever its stop.
+    expect(spanMs(prefix, lady, lady + 2, wpm)).toBeCloseTo(LABEL_BEAT_MS, 5);
+    // The words of the speech are costed as before.
+    const plain = weightPrefix(tk.tokens, 1, { gap: 0.5 });
+    expect(prefix[lady + 3] - prefix[lady + 2]).toBeCloseTo(plain[lady + 3] - plain[lady + 2], 10);
+    // The whole text: the player's time (beats for labels, frame time and gap for the rest).
+    let played = 0;
+    for (let i = 0; i < tk.tokens.length; i++) {
+      if (s.label[i] === 1) played += LABEL_BEAT_MS;
+      else if (!s.label[i]) played += (60000 / wpm) * (weight(tk.tokens[i], 1) + (tk.tokens[i].stop >= 2 ? 0.5 : 0));
+    }
+    expect(spanMs(prefix, 0, tk.tokens.length, wpm)).toBeCloseTo(played, 5);
+    expect(spanMs(plain, 0, tk.tokens.length, wpm)).toBeGreaterThan(played * 1.05);
   });
 });

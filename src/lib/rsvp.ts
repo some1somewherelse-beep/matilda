@@ -90,6 +90,10 @@ export function splitAtPivot(word: string): [string, string, string] {
 export interface Pace {
   mult?: ArrayLike<number> | null;
   gap?: number;
+  /** Play mode: speaker labels as in lib/drama.ts (1 first word, 2 later words), which pass as one short beat. */
+  labels?: ArrayLike<number> | null;
+  /** That beat in plain-word units (LABEL_BEAT_MS at the reading speed). */
+  labelUnits?: number;
 }
 
 /** How many times longer than a plain word this token stays on screen. `mult` scales the word's own time, not its pause. */
@@ -248,8 +252,12 @@ export function frameDelay(tokens: Token[], start: number, end: number, s: Pick<
 }
 
 /** A token's weight with the book's pace extras: its own time, and any blink gap after it. */
-const paced = (tokens: Token[], i: number, pauseStrength: number, pace?: Pace) =>
-  weight(tokens[i], pauseStrength, pace?.mult?.[i] ?? 1) + (pace?.gap && tokens[i].stop >= 2 ? pace.gap : 0);
+const paced = (tokens: Token[], i: number, pauseStrength: number, pace?: Pace) => {
+  // A speaker label is one beat, with no pause or blink after it, as the player shows it.
+  const l = pace?.labels?.[i];
+  if (l) return l === 1 ? (pace?.labelUnits ?? 0) : 0;
+  return weight(tokens[i], pauseStrength, pace?.mult?.[i] ?? 1) + (pace?.gap && tokens[i].stop >= 2 ? pace.gap : 0);
+};
 
 /** Estimated reading time in ms for a span of tokens. */
 export function estimateMs(tokens: Token[], from: number, to: number, s: Pick<Settings, 'wpm' | 'pauseStrength'>, pace?: Pace): number {

@@ -469,11 +469,11 @@ function OpenBook({
   const tk = useMemo(() => (book ? tokenize(book.chapters) : null), [book]);
   // A book that remembers its own speed is timed at that speed.
   const wpm = (settings.bookSpeed && progress?.wpm) || settings.wpm;
-  const prefix = useWeightPrefix(tk, { ...settings, wpm });
+  const play = usePlay(meta.id, tk);
+  const prefix = useWeightPrefix(tk, { ...settings, wpm }, play.speakers?.label);
   const leftMs = tk && prefix ? spanMs(prefix, idx, tk.tokens.length, wpm) : ((meta.wordCount - idx) / wpm) * 60000 * 1.18;
   const currentChapter = tk ? Math.max(0, tk.chapterStart.filter((s) => s <= idx).length - 1) : 0;
   const cover = useCover(meta.id, meta);
-  const play = usePlay(meta.id, tk);
 
   return (
     <section className="spread" aria-label={meta.title}>

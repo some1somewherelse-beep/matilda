@@ -89,7 +89,7 @@ export function Reader(p: Props) {
   const chEnd = tk.chapterStart[chapter + 1] ?? tk.tokens.length;
   const chPct = r.interrupt?.kind === 'finished' ? 100 : Math.round(((r.index - chStart) / Math.max(1, chEnd - chStart)) * 100);
   const bookPct = (r.index / Math.max(1, tk.tokens.length - 1)) * 100;
-  const prefix = useWeightPrefix(tk, settings);
+  const prefix = useWeightPrefix(tk, settings, play.speakers?.label);
   const leftInChapter = spanMs(prefix, r.index, chEnd, settings.wpm);
   const leftInBook = spanMs(prefix, r.index, tk.tokens.length, settings.wpm);
 
