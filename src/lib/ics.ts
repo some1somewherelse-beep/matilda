@@ -98,13 +98,64 @@ export function buildIcs(events: IcsEvent[], now = new Date()): string {
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const newUid = (what: string, now: Date) => `${what}-${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 10)}@matilda`;
 
-/** The first of the chosen weekdays on or after `now`'s day. */
-export function firstReadingDay(days: Weekday[], now = new Date()): string {
-  for (let i = 0; i < 7; i++) {
+/** "21:15" is at or before `now`'s clock time today. */
+const timePassed = (time: string, now: Date) => {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + (m || 0) <= now.getHours() * 60 + now.getMinutes();
+};
+
+/** The first of the chosen weekdays on or after `now`'s day; with a time (HH:MM), today only counts if that time is still to come. */
+export function firstReadingDay(days: Weekday[], now = new Date(), time?: string): string {
+  const skipToday = !!time && timePassed(time, now);
+  for (let i = skipToday ? 1 : 0; i < 8; i++) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
     if (days.includes(WEEKDAYS[(d.getDay() + 6) % 7])) return ymd(d);
   }
   return ymd(now);
+}
+
+/** When a book's daily reminders start and how many there are: from today, or tomorrow once today's time has passed, to the finish date. Null when none are left. */
+export function planReminderDays(until: string, time: string, now = new Date()): { start: string; count: number } | null {
+  const first = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (timePassed(time, now) ? 1 : 0));
+  const [y, m, d] = until.split('-').map(Number);
+  const count = Math.round((new Date(y, m - 1, d).getTime() - first.getTime()) / 86_400_000) + 1;
+  return count >= 1 ? { start: ymd(first), count } : null;
+}
+
+const SPELLED: Record<string, string> = {
+  æ: 'ae',
+  Æ: 'AE',
+  œ: 'oe',
+  Œ: 'OE',
+  ø: 'o',
+  Ø: 'O',
+  ß: 'ss',
+  ð: 'd',
+  Ð: 'D',
+  þ: 'th',
+  Þ: 'Th',
+  ł: 'l',
+  Ł: 'L',
+  đ: 'd',
+  Đ: 'D',
+  ı: 'i',
+};
+
+/** A file name for a book's calendar file: accents become plain letters ("Zoë" to "zoe"), cut at a word under 40 characters. */
+export function icsFileName(title: string): string {
+  let slug = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[æÆœŒøØßðÐþÞłŁđĐı]/g, (c) => SPELLED[c])
+    .replace(/[^\w\s-]+/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase();
+  if (slug.length > 40) {
+    const cut = slug.slice(0, 41).lastIndexOf('-');
+    slug = cut > 0 ? slug.slice(0, cut) : slug.slice(0, 40);
+  }
+  return `matilda-${slug || 'plan'}.ics`;
 }
 
 /** A weekly reading reminder on the chosen weekdays at `time` (HH:MM). */
@@ -116,7 +167,7 @@ export function weeklyReminderIcs(o: { days: Weekday[]; time: string; minutes: n
     [
       {
         uid: o.uid ?? newUid('reading-days', now),
-        date: firstReadingDay(days, now),
+        date: firstReadingDay(days, now, o.time),
         time: o.time,
         minutes: o.minutes,
         summary: `Read for ${o.minutes} minutes`,
@@ -130,15 +181,13 @@ export function weeklyReminderIcs(o: { days: Weekday[]; time: string; minutes: n
   );
 }
 
-/** Daily reminders to read a book from today until its finish date (YYYY-MM-DD), both days included. */
+/** Daily reminders to read a book until its finish date (YYYY-MM-DD), both days included: from today, or tomorrow if today's time has passed. Throws when none are left. */
 export function planReminderIcs(o: { title: string; minutes: number; until: string; time: string; url: string; now?: Date; uid?: string }): string {
   const now = o.now ?? new Date();
-  const start = ymd(now);
+  const days = planReminderDays(o.until, o.time, now);
+  if (!days) throw new Error('There’s nothing left to remind you about.');
+  const { start, count } = days;
   const [y, m, d] = o.until.split('-').map(Number);
-  const count = Math.max(
-    1,
-    Math.round((new Date(y, m - 1, d).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000) + 1,
-  );
   const summary = `Read ${o.title}, about ${o.minutes === 1 ? '1 minute' : `${o.minutes} minutes`}`;
   return buildIcs(
     [

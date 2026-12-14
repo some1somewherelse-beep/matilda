@@ -296,7 +296,7 @@ export interface WeeklyGoal {
   done: boolean;
   /** Weeks in a row that met the goal, counting this week once it's met. */
   weeksInRow: number;
-  /** Last week fell short, after earlier reading: this week is a fresh start. */
+  /** Early in the week (Monday to Wednesday), after a week that fell short following earlier reading: this week is a fresh start. */
   freshStart: boolean;
 }
 
@@ -332,7 +332,9 @@ export function weeklyGoal(
     past++;
   }
   const lastWeek = weekDays(1);
-  const freshStart = !done && !!first && first <= lastWeek[6] && metIn(lastWeek) < target;
+  // Only said near the start of the week: by Thursday it's no longer new.
+  const early = (now.getDay() + 6) % 7 <= 2;
+  const freshStart = early && !done && !!first && first <= lastWeek[6] && metIn(lastWeek) < target;
   return { days, met, target, minutes: need, done, weeksInRow: past + (done ? 1 : 0), freshStart };
 }
 
@@ -344,4 +346,17 @@ export function goalWeekdays(n: number): ('MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA
   if (n === 3) return ['MO', 'WE', 'FR'];
   if (n === 2) return ['TU', 'SA'];
   return ['SU'];
+}
+
+/**
+ * The reminder days to offer: the days saved last time if they were chosen for this same goal, otherwise the goal's own spread.
+ * Days saved before the goal was recorded with them still count when there are as many as the goal suggests.
+ */
+export function reminderDaysFor(goalDays: number, saved: { days?: string | null; goal?: string | null }): ReturnType<typeof goalWeekdays> {
+  const suggested = goalWeekdays(goalDays);
+  const all = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
+  const days = (saved.days ?? '').split(',').filter((d): d is (typeof all)[number] => (all as readonly string[]).includes(d));
+  if (!days.length) return suggested;
+  const sameGoal = saved.goal ? Number(saved.goal) === goalDays : days.length === suggested.length;
+  return sameGoal ? days : suggested;
 }

@@ -94,7 +94,17 @@ function headerBlock(lines: string[], i: number): { head: Head; end: number } | 
   if (!fields.from || !('sent' in fields || 'date' in fields) || !('to' in fields || 'subject' in fields)) return null;
   // Outlook's "Sent:", or an address, says it's an email rather than a memo's heading.
   const sure = 'sent' in fields || fields.from.includes('@') || undefined;
+  // Otherwise the lines must read like a header, not like prose that happens to start "From:" and "Date:":
+  // a short sender that isn't a sentence, and a date that can be read or has a time in it.
+  if (!sure && !plausibleHeader(fields.from, fields.date ?? '')) return null;
   return { head: { from: personName(fields.from), date: fields.sent || fields.date || undefined, subject: fields.subject || undefined, sure }, end: j };
+}
+
+/** A From and Date pair that reads like a mail header: "Priya Shah" and "3 December 2024 at 09:14", not "the window of the train, I watched…". */
+function plausibleHeader(from: string, date: string): boolean {
+  const who = from.trim();
+  if (!who || who.split(/\s+/).length > 6 || /[.!?…:;]["”’]?$/.test(who) || /,\s*(i|we|he|she|they|it)\b/i.test(who)) return false;
+  return parseEmailDate(date) !== undefined || (date.match(TIME)?.length ?? 0) > 0;
 }
 
 /** An "On Tue, 3 Dec 2024 at 09:14, Priya Shah <priya@example.com> wrote:" line, perhaps wrapped over three lines. */
@@ -355,12 +365,20 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** The zone of a date with an offset or GMT/UTC, in minutes east of UTC ("+0100" is 60), else undefined. */
+export function zoneOffset(raw: string): number | undefined {
+  const m = raw.match(/(?:\b|\s)([+-])(\d{2}):?(\d{2})\b/);
+  if (m && /\b\d{4}\b/.test(raw.replace(m[0], ''))) return (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]);
+  return /\b(GMT|UTC)\b/.test(raw) ? 0 : undefined;
+}
+
 /**
  * When an email was sent, from the many ways mail apps write it ("Tuesday, 3 December 2024 09:14",
- * "Tue, Dec 3, 2024 at 9:14 AM", "3 Dec 2024, at 09:14", "03/12/2024 09:14"). Read as the reader's own time,
- * except a date with a zone offset ("+0000"), as in a saved email's own header. Undefined when it can't be read.
+ * "Tue, Dec 3, 2024 at 9:14 AM", "3 Dec 2024, at 09:14", "03/12/2024 09:14"). A date with a zone offset ("+0000"),
+ * as in a saved email's own header, keeps it; one without is read in `zone` (minutes east of UTC) when given,
+ * else as the reader's own time. Undefined when it can't be read.
  */
-export function parseEmailDate(raw: string): number | undefined {
+export function parseEmailDate(raw: string, zone?: number): number | undefined {
   const s = raw.replace(/\s+/g, ' ').trim();
   if (!s) return undefined;
   if (/[+-]\d{4}\b|\bGMT\b|\bUTC\b/.test(s) && /\b\d{4}\b/.test(s)) {
@@ -409,7 +427,7 @@ export function parseEmailDate(raw: string): number | undefined {
     d = +day[1];
   }
   if (y === undefined || d === undefined || mo < 0 || mo > 11 || d < 1 || d > 31 || h > 23 || mi > 59) return undefined;
-  const t = new Date(y, mo, d, h, mi).getTime();
+  const t = zone === undefined ? new Date(y, mo, d, h, mi).getTime() : Date.UTC(y, mo, d, h, mi) - zone * 60_000;
   return Number.isNaN(t) ? undefined : t;
 }
 
@@ -438,6 +456,8 @@ const ZERO_WIDTH = new RegExp('[\\u200b-\\u200d\\ufeff]', 'g');
 
 /** Every message found in the text, tidied, in the order found (newest first), with repeats and empty ones gone. `head` is the first message's own header, as in a saved email. */
 export function findMessages(text: string, head?: Head): EmailMessage[] {
+  // A saved email's own date carries its zone ("+0100"); the dates quoted below it were written by the same mail app, in the same zone.
+  const zone = head?.date ? zoneOffset(head.date) : undefined;
   const lines = text.replace(/\r\n?/g, '\n').replace(/ /g, ' ').replace(ZERO_WIDTH, '').split('\n');
   const raws: Raw[] = [];
   walk(lines, head, raws);
@@ -452,7 +472,7 @@ export function findMessages(text: string, head?: Head): EmailMessage[] {
     const key = `${from.toLowerCase()}|${norm(body)}`;
     if (seen.has(key)) return;
     seen.add(key);
-    const when = r.head?.date ? parseEmailDate(r.head.date) : undefined;
+    const when = r.head?.date ? parseEmailDate(r.head.date, zone) : undefined;
     out.push({ from, when, dateText: r.head?.date, subject: r.head?.subject, body, latest: r.head ? undefined : true, sure: r.head?.sure });
   });
   // "Sam" signing the newest message is the "Sam Field" of the headers.
@@ -690,7 +710,10 @@ export function emlBook(raw: string, fallbackTitle: string, now = Date.now()): P
   const head: Head = { from: personName(headers.from ?? ''), date: headers.date, subject: headers.subject };
   const found = findMessages(text, head);
   if (!found.length) throw new Error('This email has no readable text.');
-  const thread: EmailThread = { subject: threadSubject(found), messages: sortMessages(found) };
+  // The saved message itself is the newest, whatever the dates quoted in it say.
+  const own = head.date && found[0].from === head.from && found[0].dateText === head.date && !found[0].latest ? found[0] : undefined;
+  const sorted = sortMessages(found);
+  const thread: EmailThread = { subject: threadSubject(found), messages: own ? [...sorted.filter((m) => m !== own), own] : sorted };
   const book = threadBook(thread, fallbackTitle, now);
   return { ...book, author: head.from || undefined };
 }

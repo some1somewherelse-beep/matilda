@@ -1,10 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { download } from '../lib/export';
-import { WEEKDAYS, WEEKDAY_NAMES, planReminderIcs, weeklyReminderIcs, type Weekday } from '../lib/ics';
-import { goalWeekdays } from '../lib/plan';
+import { WEEKDAYS, WEEKDAY_NAMES, icsFileName, planReminderDays, planReminderIcs, weeklyReminderIcs, type Weekday } from '../lib/ics';
+import { reminderDaysFor } from '../lib/plan';
+import { today } from '../lib/storage';
 
 const TIME_KEY = 'matilda:remind-time';
 const DAYS_KEY = 'matilda:remind-days';
+/** The goal the saved days were chosen for, so a changed goal suggests its own days again. */
+const GOAL_KEY = 'matilda:remind-goal';
+const savedDays = (goalDays: number) => reminderDaysFor(goalDays, { days: localStorage.getItem(DAYS_KEY), goal: localStorage.getItem(GOAL_KEY) });
 const appUrl = () => new URL(import.meta.env.BASE_URL, location.origin).href;
 const savedTime = () => localStorage.getItem(TIME_KEY) || '19:00';
 /** Focus moves into the form when it opens, and back to its button when it closes. */
@@ -47,11 +51,15 @@ function TimeField({ value, onChange }: { value: string; onChange: (v: string) =
 export function ReadingDaysReminder({ goalDays, minutes }: { goalDays: number; minutes: number }) {
   const { open, setOpen, button, first } = useDisclosure();
   const [time, setTime] = useState(savedTime);
-  const [days, setDays] = useState<Weekday[]>(() => {
-    const saved = (localStorage.getItem(DAYS_KEY) ?? '').split(',').filter((d): d is Weekday => (WEEKDAYS as string[]).includes(d));
-    return saved.length ? saved : goalWeekdays(goalDays);
-  });
+  const [days, setDays] = useState<Weekday[]>(() => savedDays(goalDays));
   const [done, setDone] = useState(false);
+  // The goal can change in Settings while this stays on screen: offer the new goal's days.
+  const [forGoal, setForGoal] = useState(goalDays);
+  if (forGoal !== goalDays) {
+    setForGoal(goalDays);
+    setDays(savedDays(goalDays));
+    setDone(false);
+  }
   const id = useId();
   if (!open) {
     return (
@@ -75,6 +83,7 @@ export function ReadingDaysReminder({ goalDays, minutes }: { goalDays: number; m
         if (!days.length || !time) return;
         localStorage.setItem(TIME_KEY, time);
         localStorage.setItem(DAYS_KEY, days.join(','));
+        localStorage.setItem(GOAL_KEY, String(goalDays));
         saveIcs(weeklyReminderIcs({ days, time, minutes, url: appUrl() }), 'matilda-reading.ics');
         setDone(true);
       }}
@@ -114,6 +123,11 @@ export function ReadingDaysReminder({ goalDays, minutes }: { goalDays: number; m
   );
 }
 
+const startDay = (d: string) => {
+  const [y, m, day] = d.split('-').map(Number);
+  return new Date(y, m - 1, day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+};
+
 const listDays = (days: Weekday[]) => {
   if (days.length === 7) return 'day';
   const names = days.map((d) => WEEKDAY_NAMES[d]);
@@ -132,22 +146,18 @@ export function PlanCalendar({ title, minutes, until }: { title: string; minutes
       </button>
     );
   }
-  const slug =
-    title
-      .replace(/[^\w ]+/g, '')
-      .trim()
-      .replace(/\s+/g, '-')
-      .toLowerCase()
-      .slice(0, 40) || 'plan';
+  const name = icsFileName(title);
+  // Today's reminder is left out once its time has passed; with nothing left before the finish date, there's no file to make.
+  const left = time ? planReminderDays(until, time) : null;
   return (
     <form
       className="remind remind--open remind--plan"
       aria-label="Add to my calendar"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!time) return;
+        if (!time || !planReminderDays(until, time)) return;
         localStorage.setItem(TIME_KEY, time);
-        saveIcs(planReminderIcs({ title, minutes, until, time, url: appUrl() }), `matilda-${slug}.ics`);
+        saveIcs(planReminderIcs({ title, minutes, until, time, url: appUrl() }), name);
         setDone(true);
       }}
     >
@@ -162,15 +172,20 @@ export function PlanCalendar({ title, minutes, until }: { title: string; minutes
             setTime(v);
           }}
         />
-        <button className="btn btn--primary" type="submit" disabled={!time}>
+        <button className="btn btn--primary" type="submit" disabled={!left}>
           Download calendar file
         </button>
         <button className="btn btn--ghost" type="button" onClick={() => setOpen(false)}>
           Close
         </button>
       </div>
+      {time && !left && (
+        <p className="remind__note">
+          {until < today() ? 'Your finish date has passed' : 'Today is your finish date and that time has passed'}, so there’s nothing left to remind you about.
+        </p>
+      )}
       <p role="status" className="remind__done">
-        {done ? `Saved matilda-${slug}.ics.` : ''}
+        {done ? `Saved ${name}${left ? `: ${left.count === 1 ? 'one reminder' : `${left.count} reminders`}, starting ${startDay(left.start)}` : ''}.` : ''}
       </p>
       <AndroidNote />
     </form>

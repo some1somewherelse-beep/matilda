@@ -34,7 +34,7 @@ export interface YearInReading {
   wpm: number;
   /** Minutes read in each month, January first. */
   months: number[];
-  /** Days with at least a minute of reading. */
+  /** Days with any reading at all. */
   readingDays: number;
   longestRun: { days: number; from: string; to: string } | null;
   /** Books read at all this year. */
@@ -90,12 +90,30 @@ const dayNum = (d: string) => {
   return Math.round(new Date(y, m - 1, day).getTime() / DAY);
 };
 
-const timeInWords = (seconds: number) => {
-  const m = Math.round(seconds / 60);
-  if (m < 60) return m === 1 ? 'one minute' : `${inWords(Math.max(1, m))} minutes`;
-  const h = Math.round(m / 60);
-  return h === 1 ? 'one hour' : `${inWords(h)} hours`;
+/** Hours as the year page's stat shows them: one decimal under ten hours ("1.5"), whole hours above. */
+export const hoursFigure = (seconds: number) => {
+  const h = seconds / 3600;
+  return h < 10 ? h.toFixed(1).replace(/\.0$/, '') : Math.round(h).toLocaleString('en-GB');
 };
+
+/** Reading time in words, matching the figure in the time stat: "two minutes", "two hours", "1.5 hours". */
+export const timeInWords = (seconds: number) => {
+  const m = Math.round(seconds / 60);
+  if (seconds < 3600) return m === 1 ? 'one minute' : `${inWords(Math.max(1, m))} minutes`;
+  const fig = hoursFigure(seconds);
+  if (fig === '1') return 'one hour';
+  if (/^\d+$/.test(fig)) return `${inWords(Number(fig))} hours`;
+  return `${fig} hours`;
+};
+
+/** Whether there's anything to look back on in this year: a day's reading or a book finished. */
+export function readInYear(progress: Record<string, Progress | undefined>, year: number): boolean {
+  return Object.values(progress).some(
+    (p) =>
+      !!p &&
+      ((p.finishedAt && new Date(p.finishedAt).getFullYear() === year) || Object.entries(p.daily ?? {}).some(([d, s]) => d.startsWith(`${year}-`) && s > 0)),
+  );
+}
 
 const WORD_MARKS = [100_000, 500_000, 1_000_000];
 const HOUR_MARKS = [10, 50, 100];
@@ -186,13 +204,18 @@ export function yearInReading(
   }
   milestones.sort((a, b) => a.date.localeCompare(b.date));
 
-  const readingDays = reading.length;
+  // Every day with any reading counts here, so the line agrees with the words and minutes shown below it.
+  const readingDays = days.length;
   let thin = '';
-  if (!readingDays) thin = 'Nothing read here yet this year. The first page is waiting whenever you are.';
+  if (!readingDays && !finished.length) thin = 'Nothing read here yet this year. The first page is waiting whenever you are.';
   else if (readingDays < 10 && finished.length <= 1) {
-    const dayPart = `${inWords(readingDays)} ${readingDays === 1 ? 'day' : 'days'}`;
-    const bookPart = finished.length ? 'one book finished' : `${inWords(Math.max(1, booksRead))} ${booksRead > 1 ? 'books' : 'book'} begun`;
-    thin = `${capital(dayPart)}, ${timeInWords(seconds)} and ${bookPart}. A good start.`;
+    const parts: string[] = [];
+    if (readingDays) parts.push(`${inWords(readingDays)} ${readingDays === 1 ? 'day' : 'days'}`);
+    // The time stat only shows from a minute up, so the line leaves it out below that too.
+    if (Math.round(seconds) >= 60) parts.push(timeInWords(seconds));
+    parts.push(finished.length ? 'one book finished' : `${inWords(Math.max(1, booksRead))} ${booksRead > 1 ? 'books' : 'book'} begun`);
+    const line = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+    thin = `${capital(line)}. A good start.`;
   }
 
   return {
@@ -201,7 +224,7 @@ export function yearInReading(
     words: yearWords,
     seconds: Math.round(seconds),
     wpm: seconds >= 600 ? Math.round(yearWords / (seconds / 60)) : 0,
-    months: months.map((m) => Math.floor(m)),
+    months: months.map((m) => Math.round(m)),
     readingDays,
     longestRun,
     booksRead,
