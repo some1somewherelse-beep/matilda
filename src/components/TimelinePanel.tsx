@@ -269,8 +269,10 @@ export function TimelinePanel({
             {whole ? '' : ' up to your place'} and finds the key events.
           </span>
         </p>
-      ) : aiCount === 0 && !whole ? (
-        <p className="muted">There’s nothing long enough to build from yet. Read on a little.</p>
+      ) : tl.built.length === 0 && aiCount === 0 ? (
+        <p className="muted">
+          {whole ? 'There’s no chapter long enough to build a timeline from.' : 'There’s nothing long enough to build from yet. Read on a little.'}
+        </p>
       ) : null}
       {build.error && <p className="hint hint--error">{build.error}</p>}
       {build.msg && (
@@ -291,7 +293,11 @@ export function TimelinePanel({
 
       {groups.length === 0 ? (
         <p className="muted">
-          {items.length ? 'All the events so far come after your place.' : 'No events yet. Add one at your place, or build the timeline with AI.'}
+          {items.length
+            ? 'All the events so far come after your place.'
+            : canAdd
+              ? 'No events yet. Add one at your place, or build the timeline with AI.'
+              : 'No events yet. Build the timeline with AI, or add events as you read: press E, or open Chapters › Timeline.'}
         </p>
       ) : (
         <ol className="timeline__list">

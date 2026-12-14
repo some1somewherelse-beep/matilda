@@ -145,3 +145,6 @@
   margin: 0.3rem 0 0;
   font-size: var(--t-1);
 }
+.timeline-dialog .timeline h3 {
+  display: none;
+}
