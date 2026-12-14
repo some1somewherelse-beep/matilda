@@ -8,6 +8,8 @@ import { CITE_STYLES, citeAs, download, quotesDocx, quotesMarkdown, surname, typ
 import { Icon } from './Icon';
 import { Wordmark } from './Wordmark';
 import { RevisionPack } from './RevisionPack';
+import { BriefPanel } from './Brief';
+import { hasAi } from '../lib/settings';
 import { ReadingLog } from './ReadingLog';
 import { formatDeadline, longDay, minutes, readingPlan, readingState, type ReadingState } from '../lib/plan';
 import { TodayCard } from './TodayCard';
@@ -346,6 +348,7 @@ function OpenBook({
   const [title, setTitle] = useState(meta.title);
   const [author, setAuthor] = useState(meta.author ?? '');
   const [confirm, setConfirm] = useState(false);
+  const [briefing, setBriefing] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -453,6 +456,11 @@ function OpenBook({
                   <Icon name="study" /> Study
                 </button>
               )}
+              {book && hasAi(settings) && (
+                <button className="btn" onClick={() => setBriefing(true)}>
+                  Brief me
+                </button>
+              )}
             </div>
             {progress?.finishedAt ? (
               <p className="spread__finished">
@@ -471,6 +479,16 @@ function OpenBook({
               onEditingShown={onPlanShown}
             />
             {book && <RevisionPack book={book} className="spread__pack" />}
+            {briefing && book && tk && (
+              <BriefPanel
+                book={book}
+                tk={tk}
+                settings={settings}
+                onClose={() => setBriefing(false)}
+                onSection={(c) => onOpen(meta.id, c)}
+                onQuote={(i) => onOpen(meta.id, undefined, i)}
+              />
+            )}
             <div className="spread__minor">
               {!progress?.finishedAt && (
                 <button className="link" onClick={() => void markFinished(Date.now())}>

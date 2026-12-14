@@ -207,3 +207,51 @@
 .lens h4 {
   margin: 1.1rem 0 0.4rem;
 }
+
+/* Brief me */
+.brief__body {
+  display: grid;
+  gap: 1rem;
+}
+.brief h3 {
+  margin: 0 0 0.35rem;
+  font-size: var(--t0, 1rem);
+}
+.brief__bottom {
+  margin: 0;
+  font-size: 1.08em;
+  line-height: 1.6;
+}
+.brief__basis {
+  margin: 0;
+  font-style: italic;
+  color: var(--soft);
+}
+.brief__list {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.7rem;
+}
+.brief__list p {
+  margin: 0;
+  line-height: 1.55;
+}
+.brief__list blockquote {
+  margin: 0.3rem 0 0;
+}
+.brief__read .link {
+  text-align: left;
+  min-height: 32px;
+}
+.brief__note {
+  margin: 0;
+  font-size: var(--t-1, 0.9rem);
+}
+.brief__actions {
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.modal__card .brief__actions .btn {
+  justify-self: auto;
+}

@@ -22,6 +22,7 @@ import { Shortcuts } from './Shortcuts';
 import { Toast } from './Toast';
 import { DefineCard } from './DefineCard';
 import { AskPanel } from './AskPanel';
+import { BriefPanel } from './Brief';
 import { Plainly } from './Plainly';
 import { placeLabel } from '../lib/mentions';
 import { SPEED_PRESETS, hasAi } from '../lib/settings';
@@ -57,6 +58,7 @@ export function Reader(p: Props) {
   const [help, setHelp] = useState(false);
   const [quiz, setQuiz] = useState<number | null>(null);
   const [ask, setAsk] = useState(false);
+  const [brief, setBrief] = useState(false);
   // Coming back after a couple of days away: offer a reminder of the story so far.
   const [recap, setRecap] = useState(
     () => p.peekFrom === undefined && p.initialIndex > 300 && !!book.lastOpened && Date.now() - book.lastOpened > 2 * 86_400_000,
@@ -692,6 +694,11 @@ export function Reader(p: Props) {
           r.stop();
           setAsk(true);
         }}
+        onBrief={() => {
+          setDrawer(false);
+          r.stop();
+          setBrief(true);
+        }}
         bookmarks={marks}
         onRemoveBookmark={async (m) => {
           const next = marks.filter((x) => x !== m);
@@ -1008,6 +1015,9 @@ export function Reader(p: Props) {
 
       {help && <Shortcuts onClose={() => setHelp(false)} />}
       {ask && <AskPanel book={book} tk={tk} settings={settings} onClose={() => setAsk(false)} onJumpTo={(i) => r.seek(i)} />}
+      {brief && (
+        <BriefPanel book={book} tk={tk} settings={settings} onClose={() => setBrief(false)} onSection={(c) => jumpTo(tk.chapterStart[c])} onQuote={jumpTo} />
+      )}
       {timeChooser && (
         <TimeBox
           tk={tk}

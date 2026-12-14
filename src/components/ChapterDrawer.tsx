@@ -38,6 +38,8 @@ interface Props {
   onRecap?: () => void;
   /** Open the question box for this document. */
   onAsk?: () => void;
+  /** Open a briefing on this document. */
+  onBrief?: () => void;
   bookmarks: Bookmark[];
   onRemoveBookmark: (b: Bookmark) => void;
 }
@@ -115,6 +117,13 @@ export function ChapterDrawer(p: Props) {
           <p className="toc__recap">
             <button className="link" onClick={p.onRecap}>
               Remind me of the story so far
+            </button>
+          </p>
+        )}
+        {tab === 'chapters' && p.onBrief && hasAi(p.settings) && (
+          <p className="toc__recap">
+            <button className="link" onClick={p.onBrief}>
+              Brief me on this document
             </button>
           </p>
         )}
