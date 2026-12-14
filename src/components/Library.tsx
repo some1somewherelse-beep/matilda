@@ -28,6 +28,7 @@ import { BookShelves, ShelfChips, useShelves } from './Shelves';
 import { CoverLinks, useCover } from './Cover';
 import { chooseShelf, chosenShelf, filterBooks, filtering, findShelf } from '../lib/shelves';
 import { FirstSteps, NotebookEmpty, ReadingLogEmpty } from './FirstSteps';
+import { EssayTools, openCompare, openEssayPlanner } from './EssayTools';
 
 const QuoteCheck = lazy(() => import('./QuoteCheck').then((m) => ({ default: m.QuoteCheck })));
 
@@ -395,6 +396,7 @@ export function Library(p: Props) {
           <QuoteCheck books={p.books} quotes={p.quotes} onClose={() => setChecking(false)} onQuotesChanged={p.onQuotesChanged} />
         </Suspense>
       )}
+      <EssayTools books={p.books} quotes={p.quotes} settings={p.settings} />
     </main>
   );
 }
@@ -553,6 +555,9 @@ function OpenBook({
                   <Icon name="text" /> Brief me
                 </button>
               )}
+              <button className="btn" onClick={() => openEssayPlanner(meta.id)}>
+                <Icon name="edit" /> Plan an essay
+              </button>
             </div>
             {progress?.finishedAt ? (
               <p className="spread__finished">
@@ -734,6 +739,12 @@ function Notebook({
               Check an essay’s quotes
             </button>
           )}
+          <button className="link" onClick={() => openEssayPlanner()}>
+            Plan an essay
+          </button>
+          <button className="link" onClick={() => openCompare()}>
+            Compare two passages
+          </button>
         </div>
       </div>
       {(quotes.length > 5 || needle) && (
@@ -807,6 +818,9 @@ function Notebook({
                   <Icon name="download" size={16} /> Share as image
                 </button>
               )}
+              <button className="btn btn--ghost btn--sm" onClick={() => openCompare(q.id)}>
+                Compare with…
+              </button>
               <button className="btn btn--ghost btn--sm" onClick={() => onRemove(q.id)} aria-label="Delete quote">
                 <Icon name="trash" size={16} />
               </button>
