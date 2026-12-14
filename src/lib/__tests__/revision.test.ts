@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { packMarkdown, revisionPack, type PackData } from '../revision';
+import { packMarkdown, packPeople, packTimeline, revisionPack, type PackData } from '../revision';
+import type { TimelineEvent } from '../timeline';
 
 const base: PackData = {
   title: 'Emma',
@@ -126,5 +127,41 @@ describe('revision pack: characters', () => {
     ]);
     expect(revisionPack({ ...base, people: [{ name: 'Mr Knightley', note: 'Kind' }] })[0].ai).toBe(false);
     expect(packMarkdown({ ...base, people: [{ name: 'Mr Knightley', note: 'Kind' }] })).toContain('## Characters\n\n### Mr Knightley\n\nYour notes: Kind');
+  });
+});
+
+describe('revision pack: no spoilers', () => {
+  const ev = (id: string, at: number, source: 'mine' | 'ai'): TimelineEvent => ({ id, at, chapter: at < 100 ? 0 : 1, text: id, source });
+  const events = [ev('early ai', 10, 'ai'), ev('mine later', 150, 'mine'), ev('late ai', 160, 'ai')];
+  it('leaves out AI timeline events after the reader’s place, and says so', () => {
+    const t = packTimeline(events, 50, false);
+    expect(t.timeline.map((e) => e.text)).toEqual(['early ai', 'mine later']);
+    expect(t.hidden).toBe(1);
+    expect(packTimeline(events, 50, true).timeline).toHaveLength(3);
+    expect(packTimeline(events, Infinity, false).hidden).toBe(0);
+    const md = packMarkdown({ ...base, timeline: t.timeline, timelineHidden: t.hidden });
+    expect(md).not.toContain('late ai');
+    expect(md).toContain('1 later event found by AI is left out, so nothing is spoiled.');
+    // Only hidden events: the note still says why the timeline is empty.
+    const none = packTimeline([ev('late ai', 160, 'ai')], 50, false);
+    expect(packMarkdown({ ...base, timeline: none.timeline, timelineHidden: none.hidden })).toContain('## Timeline of events');
+  });
+  it('leaves out an AI profile written from further on than the reader’s place, keeping the reader’s notes', () => {
+    const ai = (upTo: number) => ({ writtenAt: 1, whole: false, upTo, dropped: 0, points: [{ kind: 'role' as const, text: 'Hero', at: 5, quote: 'x' }] });
+    const people = {
+      updatedAt: 1,
+      people: {
+        emma: { name: 'Emma', note: 'Clever', ai: ai(300), updatedAt: 1 },
+        harriet: { name: 'Harriet', ai: ai(40), updatedAt: 1 },
+      },
+    };
+    const p = packPeople(people, 50, false);
+    expect(p.hidden).toBe(1);
+    expect(p.people).toEqual([
+      { name: 'Emma', note: 'Clever', points: undefined },
+      { name: 'Harriet', note: undefined, points: ai(40).points },
+    ]);
+    expect(packPeople(people, 50, true).hidden).toBe(0);
+    expect(packMarkdown({ ...base, people: p.people, peopleHidden: p.hidden })).toContain('1 AI profile was written from further on than your place');
   });
 });

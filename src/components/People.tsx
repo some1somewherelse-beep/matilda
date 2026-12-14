@@ -25,9 +25,10 @@ import {
   type PersonAi,
   type PointKind,
 } from '../lib/people';
+import { wholePeople } from '../lib/spoilers';
 
 // "Use the whole book", per book, kept while the app is open.
-const wholeBook = new Set<string>();
+const wholeBook = wholePeople;
 // The last profile request each open book has answered.
 const handled = new WeakMap<Tokenized, number>();
 

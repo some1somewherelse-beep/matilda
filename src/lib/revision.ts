@@ -1,8 +1,10 @@
 import { keys } from 'idb-keyval';
 import type { Allusion, ContextCard, Gloss, SeminarBrief, Tracker } from './ai';
 import type { Quote } from './types';
-import { getAi, getJournal, getPeople, getQuizScores, getSummary, getTimeline, listQuotes, rawGet, type QuizScores } from './storage';
-import type { PersonPoint } from './people';
+import { getAi, getJournal, getPeople, getProgress, getQuizScores, getSummary, getTimeline, listQuotes, rawGet, type QuizScores } from './storage';
+import type { PersonPoint, People } from './people';
+import type { TimelineEvent } from './timeline';
+import { wholePeople, wholeTimeline } from './spoilers';
 
 /**
  * A revision pack: everything already saved for one book, gathered into one
@@ -25,8 +27,37 @@ export interface PackData {
   journal?: Record<number, string>;
   /** Timeline events in book order: the reader's own and ones found by AI. */
   timeline?: { chapter: number; page?: string; text: string; mine: boolean }[];
+  /** AI timeline events after the reader's place, left out so nothing is spoiled. */
+  timelineHidden?: number;
   /** Character profiles: the reader's notes and AI profiles, by name. */
   people?: { name: string; note?: string; points?: PersonPoint[] }[];
+  /** AI profiles written from further on than the reader's place, left out so nothing is spoiled. */
+  peopleHidden?: number;
+}
+
+/**
+ * Spoiler safety, as on screen: AI timeline events after the reader's place are left out unless they chose to see
+ * the whole book; their own events always go in.
+ */
+export function packTimeline(events: TimelineEvent[], place: number, whole: boolean): { timeline: NonNullable<PackData['timeline']>; hidden: number } {
+  const shown = whole ? events : events.filter((e) => e.source !== 'ai' || e.at <= place);
+  return {
+    timeline: shown.map((e) => ({ chapter: e.chapter, page: e.page, text: e.text, mine: e.source === 'mine' })),
+    hidden: events.length - shown.length,
+  };
+}
+
+/** Character notes for the pack: an AI profile written from further on than the reader's place is left out unless they chose the whole book. */
+export function packPeople(people: People, place: number, whole: boolean): { people: NonNullable<PackData['people']>; hidden: number } {
+  let hidden = 0;
+  const out = Object.values(people.people)
+    .map((x) => {
+      const ahead = !!x.ai && !whole && x.ai.upTo > place + 1;
+      if (ahead) hidden++;
+      return { name: x.name, note: x.note, points: ahead ? undefined : x.ai?.points };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return { people: out, hidden };
 }
 
 export type Block =
@@ -72,6 +103,10 @@ export async function loadPackData(book: { id: string; title: string; author?: s
     getTimeline(book.id),
     getPeople(book.id),
   ]);
+  const progress = await getProgress(book.id);
+  const place = progress?.finishedAt ? Infinity : (progress?.index ?? 0);
+  const tl = packTimeline(timeline.events, place, wholeTimeline.has(book.id));
+  const ppl = packPeople(people, place, wholePeople.has(book.id));
   return {
     title: book.title,
     author: book.author,
@@ -85,12 +120,17 @@ export async function loadPackData(book: { id: string; title: string; author?: s
     seminars: seminars.filter((s): s is { chapter: number; brief: SeminarBrief } => !!s.brief && Number.isFinite(s.chapter)),
     scores,
     journal: journal.entries,
-    timeline: timeline.events.map((e) => ({ chapter: e.chapter, page: e.page, text: e.text, mine: e.source === 'mine' })),
-    people: Object.values(people.people)
-      .map((x) => ({ name: x.name, note: x.note, points: x.ai?.points }))
-      .sort((a, b) => a.name.localeCompare(b.name)),
+    timeline: tl.timeline,
+    timelineHidden: tl.hidden,
+    people: ppl.people,
+    peopleHidden: ppl.hidden,
   };
 }
+
+const timelineNote = (n: number) =>
+  `${n === 1 ? '1 later event found by AI is' : `${n} later events found by AI are`} left out, so nothing is spoiled. To include ${n === 1 ? 'it' : 'them'}, choose Show the whole book in the timeline.`;
+const peopleNote = (n: number) =>
+  `${n === 1 ? '1 AI profile was' : `${n} AI profiles were`} written from further on than your place, so ${n === 1 ? 'it’s' : 'they’re'} left out. To include ${n === 1 ? 'it' : 'them'}, tick Use the whole book on the character’s profile.`;
 
 /** The pack's sections, in revision order. */
 export function revisionPack(d: PackData): Section[] {
@@ -138,20 +178,21 @@ export function revisionPack(d: PackData): Section[] {
   });
   if (journalBlocks.length) out.push({ heading: 'Your chapter journal', ai: false, blocks: journalBlocks });
 
-  if (d.timeline?.length) {
+  if (d.timeline?.length || d.timelineHidden) {
     const blocks: Block[] = [];
-    const ai = d.timeline.some((e) => !e.mine);
+    const ai = (d.timeline ?? []).some((e) => !e.mine);
     let last = -1;
-    for (const e of d.timeline) {
+    for (const e of d.timeline ?? []) {
       if (e.chapter !== last) blocks.push({ kind: 'h3', text: d.chapters[e.chapter] ?? `Chapter ${e.chapter + 1}` });
       last = e.chapter;
       blocks.push({ kind: 'li', text: `${e.page ? `p. ${e.page}: ` : ''}${e.text}${ai && e.mine ? ' (yours)' : ''}` });
     }
+    if (d.timelineHidden) blocks.push({ kind: 'p', text: timelineNote(d.timelineHidden) });
     out.push({ heading: 'Timeline of events', ai, blocks });
   }
 
   const people = (d.people ?? []).filter((x) => x.note?.trim() || x.points?.length);
-  if (people.length) {
+  if (people.length || d.peopleHidden) {
     const blocks: Block[] = [];
     const LABEL = { role: 'Role', trait: 'Trait', change: 'How they change' };
     for (const x of people) {
@@ -163,6 +204,7 @@ export function revisionPack(d: PackData): Section[] {
       const note = x.note?.trim();
       if (note) note.split(/\n+/).forEach((t, i) => blocks.push({ kind: 'p', text: i ? t : `Your notes: ${t}` }));
     }
+    if (d.peopleHidden) blocks.push({ kind: 'p', text: peopleNote(d.peopleHidden) });
     out.push({ heading: 'Characters', ai: people.some((x) => x.points?.length), blocks });
   }
 

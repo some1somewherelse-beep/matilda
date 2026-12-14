@@ -25,13 +25,14 @@ import {
   type TimelineEvent,
   type TimelineItem,
 } from '../lib/timeline';
+import { wholeTimeline } from '../lib/spoilers';
 
 const fileBase = (t: string) => t.replace(/[^\w ]+/g, '').trim() || 'Book';
 const KIND: Record<TimelineItem['kind'], string> = { mine: 'Yours', ai: '', journal: 'Journal', bookmark: 'Bookmark' };
 
 // Layer and spoiler choices, kept while the app is open.
 const prefs = { journal: true, bookmarks: false };
-const wholeBook = new Set<string>();
+const wholeBook = wholeTimeline;
 // The last add request each open book has answered.
 const handled = new WeakMap<Tokenized, number>();
 
