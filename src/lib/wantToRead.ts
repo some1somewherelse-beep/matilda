@@ -58,6 +58,9 @@ const surnameKey = (author: string | undefined) => {
 export function matchWant(list: WantList, title: string, author?: string): WantItem | undefined {
   const key = titleKey(title);
   if (!key) return undefined;
+  // A pasted line split wrongly ("Death" by "Water") still matches the book "Death by Water".
+  const whole = list.items.find((w) => w.author && (titleKey(`${w.title} by ${w.author}`) === key || titleKey(`${w.title} ${w.author}`) === key));
+  if (whole) return whole;
   const sameTitle = list.items.filter((w) => titleKey(w.title) === key);
   if (!sameTitle.length) return undefined;
   if (!author?.trim()) return sameTitle[0];
@@ -71,7 +74,29 @@ export function matchWant(list: WantList, title: string, author?: string): WantI
   );
 }
 
-/** One line of a pasted list: "Title by Author", "Title - Author", "Title, Author" is left as a title. */
+// Words that end a title after "by" ("Death by Water", "Stand by Me", "Murder by the Book") rather than start a name.
+const NOT_AUTHORS = new Set(
+  (
+    'the a an me you him her us them it this that these those my your his our their one two night day moonlight candlelight starlight ' +
+    'water fire air land sea design chance default nature numbers heart hand accident mistake proxy degrees inches post mail ' +
+    'and or but with of in on to for from at'
+  ).split(' '),
+);
+// Lower-case words a name may hold ("Ngũgĩ wa Thiong’o", "Johann Wolfgang von Goethe").
+const PARTICLES = new Set('de da di du del della des van von der den ter la le wa bin ibn al el y e of'.split(' '));
+
+/** Whether text after " by " or " - " reads as an author's name: one to five capitalised words or initials, not a common word. */
+export function looksLikeAuthor(s: string): boolean {
+  const words = s.trim().split(/\s+/);
+  if (!words.length || words.length > 5) return false;
+  if (NOT_AUTHORS.has(words[0].toLowerCase().replace(/[^\p{L}]/gu, ''))) return false;
+  return words.every((w, i) => /^[\p{Lu}]/u.test(w) || (i > 0 && i < words.length - 1 && PARTICLES.has(w.toLowerCase())) || (i > 0 && /^[&,]$/.test(w)));
+}
+
+/**
+ * One line of a pasted list: "Title by Author" or "Title - Author", split only when the part after
+ * looks like a name (so "Stand by Me" stays whole); "Title, Author" is left as a title.
+ */
 export function parseWantLine(line: string): { title: string; author?: string } | null {
   let s = line
     .replace(/^\s*(?:[-*•·–]|\d+[.)]|\[[ x]?\])\s+/i, '')
@@ -85,8 +110,8 @@ export function parseWantLine(line: string): { title: string; author?: string } 
   const dash = s.match(/^(.+?)\s+[-–—]\s+(.+)$/);
   // The last " by ", so "Stand by Me by Stephen King" keeps its title whole.
   const by = s.match(/^(.+)\s+by\s+(.+)$/i);
-  if (dash) [title, author] = [dash[1], dash[2]];
-  else if (by) [title, author] = [by[1].replace(/,$/, ''), by[2]];
+  if (dash && looksLikeAuthor(dash[2])) [title, author] = [dash[1], dash[2]];
+  else if (by && looksLikeAuthor(by[2])) [title, author] = [by[1].replace(/,$/, ''), by[2]];
   title = tidy(title.replace(/^["“'‘]+|["”'’]+$/g, ''), 200);
   author = tidy(author, 120) || undefined;
   return title ? { title, ...(author ? { author } : {}) } : null;
