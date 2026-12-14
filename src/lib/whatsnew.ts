@@ -3,6 +3,8 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
   {
     date: '14 December',
     items: [
+      'A timeline of events for each book: add your own with E, or let AI build it chapter by chapter, with every event tied to the book’s own words. It stays spoiler-free until you ask for the whole book, and it’s in your revision pack too.',
+      'Fixes: two-sentence scene headings in plays, Escape on a previewed word, play time estimates, essay plans switched straight after typing, names in the chapter preview, titles like ‘Stand by Me’ in Want to read, and Keep both versions now names the older copy.',
       'My words: every word you look up is kept with the sentence it was in. Review them as quick flashcards, download them for Anki, or press W while reading.',
       'Plan for an exam: give its date and set texts, and Matilda builds a day-by-day timetable at your own speed, counts down in your library, shows today’s task with a Start button and tells you plainly if you’ve fallen behind.',
       'Plan an essay from your saved quotes: your question, your argument, and paragraphs with their quotes and line references, in order. Copy or download it, and ask AI to check your argument if you like.',
