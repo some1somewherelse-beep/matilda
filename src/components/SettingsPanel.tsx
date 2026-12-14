@@ -146,7 +146,7 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
             <Toggle label="Ease into speed when you press read" checked={s.rampUp} onChange={(rampUp) => update({ rampUp })} />
             <Toggle
               label="Give rare words a little longer"
-              hint="Words used only once or twice in a long book stay a moment longer the first times you meet them."
+              hint="Words used only once or twice in a long book stay on screen a moment longer, so a hard word isn’t gone before it registers."
               checked={s.rareWordPause}
               onChange={(rareWordPause) => update({ rareWordPause })}
             />
