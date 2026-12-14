@@ -111,3 +111,7 @@
   max-width: 24rem;
   font-size: 0.9rem;
 }
+.log__chart figcaption {
+  flex-wrap: wrap;
+  row-gap: 0.2rem;
+}
