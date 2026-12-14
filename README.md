@@ -12,6 +12,10 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 - **Chapters everywhere.** Chapters come from the EPUB contents, PDF bookmarks or headings in the text. Jump to any chapter from the chapters panel, the library or the scrubber under the page, without reloading the book. Search the full text and jump to any match.
 - **Notebook and essay export.** Press Q to save the current sentence with its book, chapter and printed page. Copy quotes with citations in MLA, Harvard or Chicago style, or export them to Word or Markdown.
 - **AI help, free by default.** Five-sentence chapter summaries (one at a time or every chapter you've read in one go, exportable as revision notes), a character and theme tracker, a passage finder for essay themes (every quotation is checked word for word against the book), a three-question quiz, and a recap when you come back to a book. Choose Google Gemini with a free key (default), a free open-source Qwen model that runs entirely in your browser (WebGPU, works offline once downloaded), a model in the Ollama app on your computer, or Claude with your own key. Keys stay in your browser, and Settings can check a key works before you need it.
+- **Skim, time boxes and sittings.** Skim headings and first sentences, set a time to finish a chapter or document and Matilda sets the speed, read for a set number of minutes, or jump back 15 seconds when your mind wanders. Each book remembers its own speed.
+- **Look-up that knows the book.** Names show their earlier mentions, acronyms and defined terms show the document’s own definition, hard sentences can be said plainly, and any word can be traced through the whole book.
+- **Ask the document.** Questions are answered from the document’s own words, and every reference is checked against the text.
+- **Library that keeps track.** Finished books, a date slip for each book, today’s reading across every finish date, one line a day from your notebook, find anything across all your books, and a chapter journal.
 - **Find my speed.** A one-minute reading test with three questions suggests a starting speed.
 - **Reading plan.** Set a finish date and Matilda gives you a daily target in minutes at your speed, with today's progress on the page.
 - **Listen along.** Your device's voice reads aloud while the words show, sentence by sentence.
@@ -27,6 +31,12 @@ It runs entirely in the browser. Books, progress and quotes are stored on your d
 | Space | Read or pause |
 | ← → | Back or forward a sentence |
 | Shift ← → | Back or forward a word |
+| R | Back 15 seconds |
+| G | Skim: headings and first sentences |
+| T | Finish in a set time |
+| A | Ask a question about the document |
+| P | Say the current sentence plainly |
+| 1 2 3 4 | Save the sentence with a quick tag |
 | ↑ ↓ | Faster or slower, by preset |
 | [ ] | Previous or next chapter |
 | F or / | Search the book, or go to a page |
