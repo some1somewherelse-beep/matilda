@@ -1,7 +1,7 @@
 import type { BookMeta, Edition, Progress, Quote, Settings, StoredBook } from './types';
 import { divisions } from './lines';
-import { allProgress, listBooks, listQuotes, loadBook, saveBook, saveProgress } from './storage';
-import { set } from 'idb-keyval';
+import { allProgress, bookOfKey, listBooks, listQuotes, listStamps, loadBook, saveBook, saveProgress, setStamp } from './storage';
+import { get, keys, set } from 'idb-keyval';
 
 /** "Homer, The Odyssey, Book 1: The Boy and the Goddess, p. 102" */
 export function citation(q: Quote, style: 'plain' | 'md' = 'plain'): string {
@@ -314,14 +314,33 @@ interface Backup {
   progress: Record<string, Progress>;
   quotes: Quote[];
   settings: Partial<Settings>;
+  /** Bookmarks, chapter summaries, AI notes, quiz scores and journal entries, by their stored key. */
+  extras?: Record<string, unknown>;
+  /** When each summary and AI note was written. */
+  stamps?: Record<string, number>;
 }
+
+/** Keys, sync details and anything else secret never go in a backup, and a backup never replaces them. */
+export const SECRET_SETTINGS = ['apiKey', 'geminiKey', 'syncUrl', 'syncKey'] as const;
+export function withoutSecrets(s: Partial<Settings>): Partial<Settings> {
+  const out = { ...s };
+  for (const k of SECRET_SETTINGS) delete out[k];
+  return out;
+}
+
+const EXTRA = /^(bookmarks|summary|ai|quizscores|journal):/;
 
 export async function makeBackup(settings: Settings): Promise<Blob> {
   const metas = await listBooks();
   const books = (await Promise.all(metas.map((m) => loadBook(m.id)))).filter((b): b is StoredBook => !!b);
-  // The API key stays on this device.
-  const { apiKey: _omit, ...rest } = settings;
-  void _omit;
+  const ids = new Set(metas.map((m) => m.id));
+  const extras: Record<string, unknown> = {};
+  for (const k of (await keys()).map(String)) {
+    const id = bookOfKey(k);
+    if (EXTRA.test(k) && id && ids.has(id)) extras[k] = await get(k);
+  }
+  const allStamps = await listStamps();
+  const stamps = Object.fromEntries(Object.entries(allStamps).filter(([k]) => k in extras));
   const data: Backup = {
     app: 'matilda',
     version: 1,
@@ -329,12 +348,43 @@ export async function makeBackup(settings: Settings): Promise<Blob> {
     books,
     progress: await allProgress(metas.map((m) => m.id)),
     quotes: await listQuotes(),
-    settings: rest,
+    settings: withoutSecrets(settings),
+    extras,
+    stamps,
   };
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
 }
 
-/** Merge a backup in: newer progress wins, quotes and books are added. */
+type Scores = Record<string, { at?: number }>;
+const newer = (a: unknown, b: unknown) => {
+  const t = (v: unknown) =>
+    v && typeof v === 'object' && typeof (v as { updatedAt?: unknown }).updatedAt === 'number' ? (v as { updatedAt: number }).updatedAt : 0;
+  return t(a) > t(b);
+};
+
+/** Merge one saved extra into this device: whichever is newer wins, and nothing here is lost. */
+async function mergeExtra(key: string, theirs: unknown, theirStamp: number | undefined): Promise<void> {
+  const mine = await get(key);
+  if (mine === undefined) {
+    await set(key, theirs);
+    if (theirStamp) await setStamp(key, theirStamp);
+    return;
+  }
+  const kind = key.split(':')[0];
+  if (kind === 'quizscores') {
+    const out: Scores = { ...(mine as Scores) };
+    for (const [c, v] of Object.entries((theirs ?? {}) as Scores)) if (!out[c] || (v?.at ?? 0) > (out[c].at ?? 0)) out[c] = v;
+    await set(key, out);
+  } else if (kind === 'summary' || kind === 'ai') {
+    const here = (await listStamps())[key] ?? 1;
+    if ((theirStamp ?? 1) > here) {
+      await set(key, theirs);
+      await setStamp(key, theirStamp!);
+    }
+  } else if (newer(theirs, mine)) await set(key, theirs);
+}
+
+/** Merge a backup in: newer progress wins, quotes and books are added. This device’s keys are never touched. */
 export async function restoreBackup(file: File): Promise<{ books: number; quotes: number; settings: Partial<Settings> }> {
   let data: Backup;
   try {
@@ -351,9 +401,14 @@ export async function restoreBackup(file: File): Promise<{ books: number; quotes
       await saveBook(b);
       added++;
     }
-    const theirs = data.progress[b.id];
+    const theirs = data.progress?.[b.id];
     const mine = here[b.id];
     if (theirs && (!mine || theirs.updatedAt > mine.updatedAt)) await saveProgress(b.id, theirs);
+  }
+  const shelf = new Set([...existing, ...data.books.map((b) => b.id)]);
+  for (const [k, v] of Object.entries(data.extras ?? {})) {
+    const id = bookOfKey(k);
+    if (EXTRA.test(k) && id && shelf.has(id) && v !== undefined && v !== null) await mergeExtra(k, v, data.stamps?.[k]);
   }
   const quotes = await listQuotes();
   const ids = new Set(quotes.map((q) => q.id));
@@ -362,45 +417,63 @@ export async function restoreBackup(file: File): Promise<{ books: number; quotes
     'quotes',
     [...newQuotes, ...quotes].sort((a, b) => b.createdAt - a.createdAt),
   );
-  return { books: added, quotes: newQuotes.length, settings: data.settings ?? {} };
+  return { books: added, quotes: newQuotes.length, settings: withoutSecrets(data.settings ?? {}) };
 }
 
-/** Chapter summaries as revision notes, in book order. */
+/** Chapter summaries as revision notes, in book order, with the reader's own journal entries marked as theirs. */
 export function summariesMarkdown(
   book: { title: string; author?: string; chapters: { title: string }[] },
   summaryFor: (c: number) => string | undefined,
+  journalFor?: (c: number) => string | undefined,
 ): string {
-  const out = [`# ${book.title}${book.author ? `, ${book.author}` : ''}: chapter summaries`, ''];
+  const anyAi = book.chapters.some((_, i) => summaryFor(i));
+  const out = [`# ${book.title}${book.author ? `, ${book.author}` : ''}: ${anyAi ? 'chapter summaries' : 'chapter notes'}`, ''];
   book.chapters.forEach((c, i) => {
     const s = summaryFor(i);
-    if (s) out.push(`## ${c.title}`, '', s, '');
+    const j = journalFor?.(i)?.trim();
+    if (!s && !j) return;
+    out.push(`## ${c.title}`, '');
+    if (s) out.push(s, '');
+    if (j) out.push(`**Your thoughts:** ${j.replace(/\n+/g, '  \n')}`, '');
   });
-  out.push('_Written by AI from the text. Check anything you quote or rely on._', '');
+  if (anyAi) out.push('_Summaries written by AI from the text. Check anything you quote or rely on._', '');
   return out.join('\n');
 }
 
 export async function summariesDocx(
   book: { title: string; author?: string; chapters: { title: string }[] },
   summaryFor: (c: number) => string | undefined,
+  journalFor?: (c: number) => string | undefined,
 ): Promise<Blob> {
   const { Document, Packer, Paragraph, TextRun, HeadingLevel } = await import('docx');
+  const anyAi = book.chapters.some((_, i) => summaryFor(i));
   const children = [
-    new Paragraph({
-      heading: HeadingLevel.TITLE,
-      children: [new TextRun({ text: book.title, italics: true }), new TextRun(book.author ? `, ${book.author}` : '')],
-    }),
-    new Paragraph({ children: [new TextRun({ text: 'Chapter summaries', size: 28 })] }),
+    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: book.title, italics: true }), new TextRun(book.author ? `, ${book.author}` : '')] }),
+    new Paragraph({ children: [new TextRun({ text: anyAi ? 'Chapter summaries' : 'Chapter notes', size: 28 })] }),
   ];
   book.chapters.forEach((c, i) => {
     const s = summaryFor(i);
-    if (s)
-      children.push(new Paragraph({ text: c.title, heading: HeadingLevel.HEADING_2 }), new Paragraph({ spacing: { after: 200 }, children: [new TextRun(s)] }));
+    const j = journalFor?.(i)?.trim();
+    if (!s && !j) return;
+    children.push(new Paragraph({ text: c.title, heading: HeadingLevel.HEADING_2 }));
+    if (s) children.push(new Paragraph({ spacing: { after: 200 }, children: [new TextRun(s)] }));
+    if (j)
+      children.push(
+        new Paragraph({
+          spacing: { after: 200 },
+          children: [
+            new TextRun({ text: 'Your thoughts: ', bold: true }),
+            ...j.split(/\n+/).map((line, k) => new TextRun({ text: line, italics: true, break: k ? 1 : 0 })),
+          ],
+        }),
+      );
   });
-  children.push(
-    new Paragraph({
-      children: [new TextRun({ text: 'Written by AI from the text. Check anything you quote or rely on.', italics: true, size: 18, color: '777777' })],
-    }),
-  );
+  if (anyAi)
+    children.push(
+      new Paragraph({
+        children: [new TextRun({ text: 'Summaries written by AI from the text. Check anything you quote or rely on.', italics: true, size: 18, color: '777777' })],
+      }),
+    );
   const doc = new Document({ styles: { default: { document: { run: { font: 'Calisto MT', size: 24 } } } }, sections: [{ children }] });
   return Packer.toBlob(doc);
 }

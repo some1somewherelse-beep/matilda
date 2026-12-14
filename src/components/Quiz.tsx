@@ -1,6 +1,7 @@
 import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useDialog } from '../hooks/useDialog';
 import { aiKeys, hasAi } from '../lib/settings';
 import type { Settings, StoredBook } from '../lib/types';
 import type { QuizQuestion } from '../lib/ai';
@@ -9,7 +10,18 @@ import { chapterText } from '../lib/rsvp';
 import { saveQuizScore } from '../lib/storage';
 
 /** Three questions on a chapter, answered one tap each. */
-export function Quiz({ book, chapter, settings, onClose }: { book: StoredBook; chapter: number; settings: Settings; onClose: () => void; onOpenSettings?: () => void }) {
+export function Quiz({
+  book,
+  chapter,
+  settings,
+  onClose,
+}: {
+  book: StoredBook;
+  chapter: number;
+  settings: Settings;
+  onClose: () => void;
+  onOpenSettings?: () => void;
+}) {
   const work = useAiWork(settings.aiProvider);
   const c = book.chapters[chapter];
   const ai = useAi<QuizQuestion[]>('quiz', book.id, chapter, async (signal) => {
@@ -17,6 +29,8 @@ export function Quiz({ book, chapter, settings, onClose }: { book: StoredBook; c
     return quizChapter(aiKeys(settings), book, c.title, chapterText(c), signal);
   });
   const [picked, setPicked] = useState<Record<number, number>>({});
+  const card = useRef<HTMLDivElement>(null);
+  useDialog(card);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -33,7 +47,7 @@ export function Quiz({ book, chapter, settings, onClose }: { book: StoredBook; c
 
   return (
     <div className="modal" onClick={onClose}>
-      <div className="modal__card modal__card--wide quiz" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`Quiz on ${c.title}`}>
+      <div ref={card} className="modal__card modal__card--wide quiz" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Quiz on ${c.title}`}>
         <p className="pause-card__kicker">Quick quiz</p>
         <h2>{c.title}</h2>
 
@@ -63,25 +77,36 @@ export function Quiz({ book, chapter, settings, onClose }: { book: StoredBook; c
                     <div className="quiz__opts">
                       {q.options.map((o, j) => {
                         const state = pick === undefined ? '' : j === q.answer ? 'is-right' : j === pick ? 'is-wrong' : 'is-dim';
+                        // Stays focusable once answered (aria-disabled, not disabled), so keyboard focus isn't lost.
                         return (
-                          <button key={j} className={`quiz__opt ${state}`} disabled={pick !== undefined} onClick={() => setPicked((p) => ({ ...p, [i]: j }))}>
+                          <button
+                            key={j}
+                            className={`quiz__opt ${state}`}
+                            aria-disabled={pick !== undefined}
+                            onClick={() => pick === undefined && setPicked((p) => ({ ...p, [i]: j }))}
+                          >
                             {o}
+                            {state === 'is-right' && <span className="quiz__tag">✓ Right answer</span>}
+                            {state === 'is-wrong' && <span className="quiz__tag">✗ Your answer</span>}
                           </button>
                         );
                       })}
                     </div>
-                    {pick !== undefined && (
-                      <p className="quiz__why">
-                        <strong>{pick === q.answer ? 'Right.' : 'Not quite.'}</strong> {q.explanation}
-                      </p>
-                    )}
+                    <p className="quiz__why" aria-live="polite">
+                      {pick !== undefined && (
+                        <>
+                          <strong>{pick === q.answer ? 'Right.' : 'Not quite.'}</strong> {q.explanation}
+                        </>
+                      )}
+                    </p>
                   </li>
                 );
               })}
             </ol>
             {done && (
-              <p className="quiz__score">
-                {score} of {qs.length}. {score === qs.length ? 'You took it all in.' : score === 0 ? 'Worth a slower second pass.' : 'Have a look back at the ones you missed.'}
+              <p className="quiz__score" role="status">
+                {score} of {qs.length}.{' '}
+                {score === qs.length ? 'You took it all in.' : score === 0 ? 'Worth a slower second pass.' : 'Have a look back at the ones you missed.'}
               </p>
             )}
             <div className="row">

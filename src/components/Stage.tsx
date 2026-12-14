@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef } from 'react';
 import { splitAtPivot, type Tokenized } from '../lib/rsvp';
 
 interface Props {
@@ -27,10 +27,24 @@ export const Stage = memo(function Stage({ book, index, end, pivot, guides }: Pr
     right = r + (longest < words.length - 1 ? ' ' + words.slice(longest + 1).join(' ') : '');
   }
   const size = text.length > 22 ? 'is-long' : text.length > 14 ? 'is-mid' : '';
+  // Shrink a word that would run off the page (long words, capitals, large text, narrow phones).
+  const wordRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => fitWord(wordRef.current), [text, size]);
+  useEffect(() => {
+    const el = wordRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== w) fitWord(el);
+      w = el.clientWidth;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
     <div className={`stage ${guides ? 'stage--guides' : ''}`} aria-live="off">
       {guides && <span className="stage__tick stage__tick--top" aria-hidden="true" />}
-      <div className={`stage__word ${size}`}>
+      <div className={`stage__word ${size}`} ref={wordRef}>
         <span className="stage__left">{left}</span>
         <span className={pivot ? 'stage__pivot' : 'stage__mid'}>{mid}</span>
         <span className="stage__right">{right}</span>
@@ -39,6 +53,16 @@ export const Stage = memo(function Stage({ book, index, end, pivot, guides }: Pr
     </div>
   );
 });
+
+/** Scale the word down until both halves fit beside the fixed pivot. */
+function fitWord(el: HTMLElement | null) {
+  if (!el) return;
+  el.style.fontSize = '';
+  const [left, , right] = Array.from(el.children) as HTMLElement[];
+  if (!left || !right) return;
+  const fit = Math.min(1, left.clientWidth / Math.max(1, left.scrollWidth), right.clientWidth / Math.max(1, right.scrollWidth));
+  if (fit < 1) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * Math.max(0.3, fit * 0.96)}px`;
+}
 
 /** The surrounding paragraph, shown faintly while reading and fully when paused. */
 export function PageView({
@@ -56,12 +80,26 @@ export function PageView({
   const ref = useRef<HTMLDivElement>(null);
   // Keep the current word in view, even inside a very long verse passage.
   useLayoutEffect(() => {
-    const here = ref.current?.querySelector('.is-here');
+    const centre = () => {
+      const here = ref.current?.querySelector('.is-here');
+      const box = ref.current?.closest('.sheet__paused');
+      if (here && box) {
+        const h = here as HTMLElement;
+        box.scrollTop = h.offsetTop - box.clientHeight / 2;
+      }
+    };
+    centre();
+    // Turning the phone (or resizing the window) changes the box: find the word again.
     const box = ref.current?.closest('.sheet__paused');
-    if (here && box) {
-      const h = here as HTMLElement;
-      box.scrollTop = h.offsetTop - box.clientHeight / 2;
-    }
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    let size = `${box.clientWidth}x${box.clientHeight}`;
+    const ro = new ResizeObserver(() => {
+      const now = `${box.clientWidth}x${box.clientHeight}`;
+      if (now !== size) centre();
+      size = now;
+    });
+    ro.observe(box);
+    return () => ro.disconnect();
   }, [index]);
   const p = book.tokens[index]?.para ?? 0;
   const ch = book.paras[p]?.chapter;
@@ -90,7 +128,12 @@ export function PageView({
     for (let i = start; i < stop; i++) {
       const t = book.tokens[i];
       line.push(
-        <span key={i} data-i={i} className={`pv__w ${i === index ? 'is-here' : i > index && i < (end ?? 0) ? 'is-here-too' : ''}`} onClick={() => !window.getSelection()?.toString() && onPick(i)}>
+        <span
+          key={i}
+          data-i={i}
+          className={`pv__w ${i === index ? 'is-here' : i > index && i < (end ?? 0) ? 'is-here-too' : ''}`}
+          onClick={() => !window.getSelection()?.toString() && onPick(i)}
+        >
           {t.text}
         </span>,
         ' ',
@@ -98,7 +141,12 @@ export function PageView({
       // Verse lines are blocks with a hanging indent, so a wrapped line
       // on a narrow screen doesn't look like a new line of the poem.
       if (t.lineEnd || i === stop - 1) {
-        if (para.verse) words.push(<span key={`l${i}`} className="pv__line">{line}</span>);
+        if (para.verse)
+          words.push(
+            <span key={`l${i}`} className="pv__line">
+              {line}
+            </span>,
+          );
         else words.push(...line, t.lineEnd ? <br key={`b${i}`} /> : null);
         line = [];
       }

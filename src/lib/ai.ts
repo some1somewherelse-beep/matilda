@@ -400,6 +400,18 @@ export function explainWord(k: Keys, book: BookRef, word: string, sentence: stri
   });
 }
 
+/** One sentence in plain modern English, to help the reader follow (not to quote). `before` is the text just before it, for pronouns. */
+export async function plainly(k: Keys, book: BookRef, sentence: string, before: string, signal?: AbortSignal) {
+  const reply = await askClaude<string>({
+    ...k,
+    effort: 'low',
+    signal,
+    system: `You help a student follow a difficult text. ${READER}\n\nRewrite the sentence you are given in plain modern English, in one or two short sentences. Keep its meaning and who does what to whom, and name who pronouns refer to when the earlier text makes it clear. Don't add interpretation, don't comment on style, and don't use quotation marks.`,
+    prompt: `<book title="${esc(book.title)}"${book.author ? ` author="${esc(book.author)}"` : ''}>\n<before>${before}</before>\n<sentence>${sentence}</sentence>\n</book>\n\nSay the sentence plainly.`,
+  });
+  return reply.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+}
+
 export interface Passage {
   chapter: string;
   quote: string;
@@ -427,4 +439,66 @@ export async function findPassages(k: Keys, book: BookRef, theme: string, chapte
     },
   });
   return r.passages ?? [];
+}
+
+// ---- Ask the document --------------------------------------------------
+
+export interface DocAnswer {
+  answer: string;
+  found: boolean;
+  cites: { id: string; quote: string }[];
+}
+
+/** Answer a question from passages of the document only, citing each point by excerpt id and exact words. */
+export async function askDocument(
+  k: Keys,
+  book: BookRef,
+  question: string,
+  excerpts: { id: string; chapter: string; page?: string; text: string }[],
+  signal?: AbortSignal,
+) {
+  const body = excerpts
+    .map((x) => `<excerpt id="${x.id}" chapter="${esc(x.chapter)}"${x.page ? ` page="${esc(x.page)}"` : ''}>\n${x.text}\n</excerpt>`)
+    .join('\n');
+  const r = await askClaude<DocAnswer>({
+    ...k,
+    signal,
+    system: `You answer questions about one document using only the excerpts from it that you are given. Write plainly, in British English, without preamble. Never use outside knowledge, never guess, and never fill gaps with what is usually true: if the excerpts don't answer the question, set "found" to false and say in one sentence that the document doesn't say.\n\n"answer" is two to five sentences. After each claim put a reference number in square brackets, like [1], pointing into "cites". Each cite gives the excerpt id and one short quotation copied exactly, word for word and character for character, from that excerpt (a sentence or part of one) that supports the claim. Never quote anything that isn't in the excerpts, and never change the wording inside a quotation.`,
+    prompt: `<document title="${esc(book.title)}"${book.author ? ` author="${esc(book.author)}"` : ''}>\n${body}\n</document>\n\nQuestion: ${question}`,
+    schema: {
+      type: 'object',
+      properties: {
+        answer: { type: 'string' },
+        found: { type: 'boolean' },
+        cites: {
+          type: 'array',
+          items: { type: 'object', properties: { id: { type: 'string' }, quote: { type: 'string' } }, required: ['id', 'quote'], additionalProperties: false },
+        },
+      },
+      required: ['answer', 'found', 'cites'],
+      additionalProperties: false,
+    },
+  });
+  return { answer: r.answer ?? '', found: r.found !== false, cites: Array.isArray(r.cites) ? r.cites.filter((c) => c && typeof c.quote === 'string') : [] };
+}
+
+// ---- Critical lens -----------------------------------------------------
+
+export interface LensReading {
+  reading: string;
+  observations: { quote: string; comment: string }[];
+  counter: string;
+  terms: { term: string; meaning: string }[];
+}
+
+/** A passage read through one critical approach, with observations tied to its exact words. */
+export function lensReading(k: Keys, book: BookRef, chapter: string, passage: string, lens: string, signal?: AbortSignal) {
+  return askClaude<LensReading>({
+    ...k,
+    signal,
+    effort: 'high',
+    system: `You are a literature tutor showing a student how one critical approach reads a passage. ${READER} Be specific to this passage, not general about the approach, and don't overclaim: say "invites", "can be read as" where a reading is arguable.`,
+    prompt: `${framed(book, chapter, passage)}\n\nRead this passage through this critical lens: ${lens}.\n"reading" is a short reading in three or four sentences. "observations" are three or four points, each with "quote": a few exact words from the passage (copied character for character, a phrase up to one sentence) and "comment": one or two sentences on what the lens sees in those words. "counter" is a counter-reading in two or three sentences: how another approach, or a sceptical reader, would push back. "terms" are the critical terms you used, each with a one-sentence plain definition.`,
+    schema: note({ reading: str, observations: list({ quote: str, comment: str }), counter: str, terms: list({ term: str, meaning: str }) }),
+  });
 }

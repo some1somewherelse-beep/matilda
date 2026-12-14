@@ -1,15 +1,25 @@
+import { useRef } from 'react';
+import { useDialog } from '../hooks/useDialog';
 
 export function Shortcuts({ onClose }: { onClose: () => void }) {
+  const card = useRef<HTMLDivElement>(null);
+  useDialog(card);
   const rows: [string, string][] = [
     ['Space', 'Read or pause'],
     ['← →', 'Back or forward a sentence'],
     ['Shift ← →', 'Back or forward a word'],
     ['↑ ↓', 'Faster or slower'],
-    ['[ ]', 'Previous or next chapter'],
+    ['R', 'Back 15 seconds (or hold the back button)'],
+    ['[ ]', 'Start of the chapter (twice: previous chapter), or next chapter'],
+    ['G', 'Skim on or off: headings and the first sentence of each paragraph'],
+    ['T', 'Finish the chapter or the book in a set time'],
     ['C', 'Chapters'],
     ['F or /', 'Search the book, or go to a page'],
     ['Q', 'Save the current sentence as a quote'],
+    ['1 2 3 4', 'Save the sentence with a quick tag (set them in Settings)'],
     ['D', 'Look up the current word'],
+    ['A', 'Ask a question about this document'],
+    ['P', 'Say the current sentence plainly'],
     ['B', 'Bookmark this place, or remove the bookmark'],
     ['L', 'Listen along on or off'],
     ['S', 'Study this passage (when the study page is on)'],
@@ -17,7 +27,7 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
   ];
   return (
     <div className="modal" onClick={onClose}>
-      <div className="modal__card" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
+      <div ref={card} className="modal__card" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
         <h2>Keyboard shortcuts</h2>
         <dl className="keys">
           {rows.map(([k, v]) => (
@@ -27,7 +37,10 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
             </div>
           ))}
         </dl>
-        <p className="muted">On a phone: tap the page to read or pause, swipe right to go back a sentence, swipe left to skip one.</p>
+        <p className="muted">
+          On a phone: tap the page to read or pause, swipe right to go back a sentence, swipe left to skip one. Hold the back button to go back 15 seconds, and
+          drag along the line under the page to move through the book.
+        </p>
         <button className="btn" onClick={onClose}>
           Close
         </button>
