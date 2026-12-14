@@ -221,6 +221,28 @@ describe('timeline: building with AI', () => {
     ]);
     expect(r).toEqual({ chapters: 2, found: 2, dropped: 1 });
   });
+  it('sends a long chapter to the on-device model in parts it can hold, and finds events in any part', async () => {
+    const para = (n: number) => ({ text: `Paragraph ${n} begins here. ${'Odysseus waits by the sea and weeps for home. '.repeat(60)}` });
+    const long: Chapter[] = [{ title: 'Book Five', paras: Array.from({ length: 12 }, (_, i) => para(i + 1)) }];
+    const t = tokenize(long);
+    const asked: string[] = [];
+    const r = await buildTimeline({
+      keys: { provider: 'local', apiKey: 'on-device', model: 'm' },
+      book: { title: 'The Odyssey', chapters: long },
+      tk: t,
+      chapters: [0],
+      ask: async (_k, _b, title, text) => {
+        asked.push(title);
+        expect(text.split(/\s+/).length).toBeLessThanOrEqual(1800);
+        const n = text.match(/Paragraph (\d+) begins/)![1];
+        return { events: [{ event: `Part starting ${n}`, phrase: `Paragraph ${n} begins here` }] };
+      },
+      onChapter: () => {},
+    });
+    expect(asked.length).toBeGreaterThan(1);
+    expect(asked[0]).toBe(`Book Five (part 1 of ${asked.length})`);
+    expect(r).toEqual({ chapters: 1, found: asked.length, dropped: 0 });
+  });
   it('refuses a cloud AI for a book kept on this device, but lets the on-device model read it', async () => {
     const run = (provider: 'gemini' | 'local', confidential?: boolean) =>
       buildTimeline({
