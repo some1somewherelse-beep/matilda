@@ -1,0 +1,153 @@
+/* Styles for the essay work package: checking an essay's quotes. */
+
+.qc__intro {
+  margin: -0.4rem 0 0;
+}
+
+.qc__essay {
+  min-height: 11rem;
+}
+
+.qc__controls {
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  align-items: end;
+}
+
+.qc__controls .row {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.qc__pick {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.qc__pick select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.qc__results {
+  display: grid;
+  gap: 0.8rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 1rem;
+}
+
+.qc__results h3 {
+  font-size: var(--t1);
+  font-weight: normal;
+}
+
+.qc__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.qc__item {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+  padding: 0.7rem 0.9rem;
+  border-left: 3px solid var(--rule);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  border-radius: 0 4px 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.qc__item--exact {
+  border-left-color: var(--accent);
+}
+
+.qc__item--close {
+  border-left-color: color-mix(in srgb, var(--accent) 50%, var(--rule));
+  border-left-style: dashed;
+}
+
+.qc__quote {
+  margin: 0;
+  font-style: italic;
+}
+
+.qc__quote::before {
+  content: '“';
+}
+
+.qc__quote::after {
+  content: '”';
+}
+
+.qc__verdict,
+.qc__book,
+.qc__key {
+  margin: 0;
+}
+
+.qc__badge {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0.02rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  font-size: 0.75rem;
+  letter-spacing: 0.03em;
+  color: var(--soft);
+}
+
+.qc__item--exact .qc__badge {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.qc__item--close .qc__badge {
+  border-style: dashed;
+  color: var(--ink);
+}
+
+.qc__label {
+  color: var(--soft);
+  font-style: italic;
+}
+
+.qc__differs {
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 0.18em;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.qc__essayword {
+  color: var(--soft);
+  text-decoration: line-through;
+}
+
+.qc__actions {
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.qc__note {
+  margin: 0;
+  color: var(--accent);
+}
+
+.qc__note:empty {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .qc__controls,
+  .qc__controls .row {
+    width: 100%;
+  }
+  .qc__pick,
+  .qc__pick select {
+    width: 100%;
+  }
+}

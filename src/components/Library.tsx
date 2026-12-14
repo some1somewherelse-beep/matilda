@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { BookMeta, Edition, Progress, Quote, Settings, StoredBook } from '../lib/types';
 import { themeById } from '../lib/themes';
 import { ACCEPT, FORMATS_LABEL } from '../lib/importers';
@@ -20,6 +20,8 @@ import { FindButton } from './FindAnything';
 import { CopyWorksCited, EditionFields } from './EditionDetails';
 import { tidyEdition } from '../lib/importers/edition';
 import { OnDeviceLock, OnDeviceSwitch } from './OnDevice';
+
+const QuoteCheck = lazy(() => import('./QuoteCheck').then((m) => ({ default: m.QuoteCheck })));
 
 interface Props {
   books: BookMeta[];
@@ -64,6 +66,7 @@ export function Library(p: Props) {
   const [find, setFind] = useState('');
   // Ask the open book to show its finish-date form (from "Choose a new date").
   const [planFor, setPlanFor] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
   useEffect(() => localStorage.setItem('matilda:shelf-order', order), [order]);
   useEffect(() => localStorage.setItem('matilda:shelf-show', show), [show]);
   const stateOf = (b: BookMeta) => readingState(p.progress[b.id], b.wordCount);
@@ -309,6 +312,9 @@ export function Library(p: Props) {
               <button className="link" onClick={p.onPaste}>
                 Paste text
               </button>
+              <button className="link" onClick={() => setChecking(true)}>
+                Check an essay’s quotes
+              </button>
               {p.onReadClipboard && (
                 <button className="link" onClick={p.onReadClipboard}>
                   Read clipboard
@@ -347,7 +353,20 @@ export function Library(p: Props) {
 
       <ReadingLog progress={p.progress} />
 
-      <Notebook quotes={p.quotes} books={p.books} onRemove={p.onRemoveQuote} onChanged={p.onQuotesChanged} onRead={p.onReadQuote} onShare={p.onShareQuote} />
+      <Notebook
+        quotes={p.quotes}
+        books={p.books}
+        onRemove={p.onRemoveQuote}
+        onChanged={p.onQuotesChanged}
+        onRead={p.onReadQuote}
+        onShare={p.onShareQuote}
+        onCheckEssay={() => setChecking(true)}
+      />
+      {checking && (
+        <Suspense fallback={null}>
+          <QuoteCheck books={p.books} quotes={p.quotes} onClose={() => setChecking(false)} onQuotesChanged={p.onQuotesChanged} />
+        </Suspense>
+      )}
     </main>
   );
 }
@@ -579,6 +598,7 @@ function Notebook({
   onChanged,
   onRead,
   onShare,
+  onCheckEssay,
 }: {
   quotes: Quote[];
   books?: BookMeta[];
@@ -586,6 +606,7 @@ function Notebook({
   onChanged: () => void;
   onRead?: (q: Quote) => void;
   onShare?: (q: Quote) => void;
+  onCheckEssay?: () => void;
 }) {
   const [copied, setCopied] = useState('');
   const [book, setBook] = useState('');
@@ -670,6 +691,11 @@ function Notebook({
           <button className="link" onClick={() => download(new Blob([quotesMarkdown(shown, style, shelf)], { type: 'text/markdown' }), name('md'))}>
             Export to Markdown
           </button>
+          {onCheckEssay && shelf.length > 0 && (
+            <button className="link" onClick={onCheckEssay}>
+              Check an essay’s quotes
+            </button>
+          )}
         </div>
       </div>
       {(quotes.length > 5 || needle) && (
