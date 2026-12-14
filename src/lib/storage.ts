@@ -3,6 +3,7 @@ import type { BookMeta, Edition, Progress, Quote, StoredBook } from './types';
 import { NO_SHELVES, chosenShelf, findShelf, pruneShelves, setOnShelf, type Shelves } from './shelves';
 import { tidyPlan, type EssayPlan } from './essay';
 import { NO_WANTS, matchWant, removeWant, type WantItem, type WantList } from './wantToRead';
+import { NO_WORDS, addLookUp, type LookUp, type WordList } from './words';
 
 const LIB = 'library';
 
@@ -234,11 +235,12 @@ async function tombstone(...keys: string[]) {
   await update<Record<string, number>>('tombstones', (t = {}) => ({ ...t, ...Object.fromEntries(keys.map((k) => [k, at])) }));
   changed();
 }
-export const forgetTombstone = (key: string) => update<Record<string, number>>('tombstones', (t = {}) => {
-  const { [key]: _gone, ...rest } = t;
-  void _gone;
-  return rest;
-});
+export const forgetTombstone = (key: string) =>
+  update<Record<string, number>>('tombstones', (t = {}) => {
+    const { [key]: _gone, ...rest } = t;
+    void _gone;
+    return rest;
+  });
 
 const listeners = new Set<() => void>();
 /** Called whenever something worth syncing changes on this device. */
@@ -332,4 +334,25 @@ export async function tickOffWant(title: string, author?: string): Promise<{ ite
   const at = list.items.indexOf(item);
   await saveWantToRead(removeWant(list, item.id));
   return { item, at };
+}
+
+/* ---- My words: words the reader looked up ---- */
+
+export const getWords = async (): Promise<WordList> => (await get<WordList>('words')) ?? NO_WORDS;
+const wordsChanged = () => {
+  changed();
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('matilda:words'));
+};
+/** Change the word list in one step, so two quick look-ups can't overwrite each other. */
+export async function updateWords(fn: (list: WordList) => WordList): Promise<WordList> {
+  let out: WordList = NO_WORDS;
+  await update<WordList>('words', (l) => (out = fn(l ?? NO_WORDS)));
+  wordsChanged();
+  return out;
+}
+export const saveWords = (list: WordList) => updateWords(() => list);
+/** Keep a look-up. Returns the entry's id. */
+export async function keepLookUp(l: LookUp): Promise<string | undefined> {
+  const out = await updateWords((list) => addLookUp(list, l));
+  return out.items[0]?.id;
 }
