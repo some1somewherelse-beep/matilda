@@ -433,13 +433,12 @@ export function messageTitle(m: EmailMessage, now = Date.now()): string {
 // ---------------------------------------------------------------------------------------------------------
 // Putting it together
 
+// Zero-width spaces and joiners, and byte-order marks, left by mail apps.
+const ZERO_WIDTH = new RegExp('[\\u200b-\\u200d\\ufeff]', 'g');
+
 /** Every message found in the text, tidied, in the order found (newest first), with repeats and empty ones gone. `head` is the first message's own header, as in a saved email. */
 export function findMessages(text: string, head?: Head): EmailMessage[] {
-  const lines = text
-    .replace(/\r\n?/g, '\n')
-    .replace(/ /g, ' ')
-    .replace(/[​‌‍﻿]/g, '')
-    .split('\n');
+  const lines = text.replace(/\r\n?/g, '\n').replace(/ /g, ' ').replace(ZERO_WIDTH, '').split('\n');
   const raws: Raw[] = [];
   walk(lines, head, raws);
   const bodies = raws.map((r) => tidyBody(r.lines));
