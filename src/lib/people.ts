@@ -258,9 +258,11 @@ const mentionCache = new WeakMap<object, Map<string, number[]>>();
  * first name and a surname: every time the first name appears. Speaker labels in plays don't count.
  */
 export function mentionsOfPerson(tk: Pick<Tokenized, 'tokens'>, name: string, labels?: Uint8Array): number[] {
-  let cache = mentionCache.get(tk.tokens);
-  if (!cache) mentionCache.set(tk.tokens, (cache = new Map()));
-  const key = `${labels ? 'L' : ''}${personKey(name)}`;
+  // Cached per book, and per set of speaker labels (play mode can be switched on and off).
+  const owner = labels ?? tk.tokens;
+  let cache = mentionCache.get(owner);
+  if (!cache) mentionCache.set(owner, (cache = new Map()));
+  const key = personKey(name);
   const hit = cache.get(key);
   if (hit) return hit;
   const ix = nameIndex(tk);
