@@ -1,4 +1,4 @@
-import { del, get, set, update } from 'idb-keyval';
+import { del, delMany, get, keys, set, update } from 'idb-keyval';
 import type { BookMeta, Progress, Quote, StoredBook } from './types';
 
 const LIB = 'library';
@@ -25,12 +25,84 @@ export async function touchBook(id: string): Promise<void> {
 export async function renameBook(id: string, title: string, author?: string): Promise<void> {
   changedSoon();
   await update<BookMeta[]>(LIB, (list = []) => list.map((b) => (b.id === id ? { ...b, title, author, updatedAt: Date.now() } : b)));
+  // Saved quotes keep their own copy of the title and author for citations, so correct those too.
+  const now = Date.now();
+  await update<Quote[]>('quotes', (l = []) =>
+    l.map((q) => (q.bookId === id && (q.bookTitle !== title || q.author !== author) ? { ...q, bookTitle: title, author, updatedAt: now } : q)),
+  );
 }
 
 export async function deleteBook(id: string): Promise<void> {
   await update<BookMeta[]>(LIB, (list = []) => list.filter((b) => b.id !== id));
-  await Promise.all([del(`book:${id}`), del(`progress:${id}`)]);
+  await del(`book:${id}`);
+  await deleteDerived(id);
   await tombstone(`book:${id}`);
+}
+
+/** Kinds of record kept for one book, keyed `<kind>:<bookId>…`. AI results are `ai:<tool>:<bookId>:<scope>`. */
+const PER_BOOK = ['progress', 'summary', 'bookmarks', 'quizscores', 'journal'];
+/** Of those, the ones that travel through sync. */
+export const SYNCED_PER_BOOK = ['progress', 'summary', 'bookmarks', 'ai', 'journal'];
+
+/** The book a stored key belongs to (not counting quotes), or undefined. */
+export function bookOfKey(key: string): string | undefined {
+  const [kind, a, b] = key.split(':');
+  if (kind === 'ai') return b || undefined;
+  return PER_BOOK.includes(kind) ? a || undefined : undefined;
+}
+
+/**
+ * Remove everything made from a book: progress, bookmarks, summaries, AI notes, quiz scores, journal.
+ * Synced kinds are remembered as deleted so other devices and the server drop them too.
+ */
+export async function deleteDerived(id: string): Promise<void> {
+  const mine = (await keys()).map(String).filter((k) => bookOfKey(k) === id);
+  if (!mine.length) return;
+  await delMany(mine);
+  await update<Record<string, number>>(STAMPS, (s = {}) => {
+    const out = { ...s };
+    mine.forEach((k) => delete out[k]);
+    return out;
+  });
+  await tombstone(...mine.filter((k) => SYNCED_PER_BOOK.includes(k.split(':')[0])));
+}
+
+/**
+ * Keep a book on this device only, or let it sync again. Turning it on removes any copy
+ * already on the sync server; turning it off makes everything newer so it is sent again.
+ */
+export async function setConfidential(id: string, on: boolean): Promise<void> {
+  const now = Date.now();
+  await update<BookMeta[]>(LIB, (list = []) => list.map((b) => (b.id === id ? { ...b, confidential: on || undefined, updatedAt: now + 2 } : b)));
+  const mine = (await keys()).map(String).filter((k) => bookOfKey(k) === id && SYNCED_PER_BOOK.includes(k.split(':')[0]));
+  const quoteKeys = (await listQuotes()).filter((q) => q.bookId === id).map((q) => `quote:${q.id}`);
+  const all = [`book:${id}`, ...mine, ...quoteKeys];
+  if (on) {
+    await tombstone(...all);
+    return;
+  }
+  for (const k of all) await forgetTombstone(k);
+  // Newer than the deletion the server holds, so this device's copy wins.
+  const later = now + 2;
+  const p = await getProgress(id);
+  if (p) await saveProgress(id, { ...p, updatedAt: later });
+  const bm = await get<Bookmarks>(`bookmarks:${id}`);
+  if (bm) await set(`bookmarks:${id}`, { ...bm, updatedAt: later });
+  await update<Record<string, number>>(STAMPS, (s = {}) => ({
+    ...s,
+    ...Object.fromEntries(mine.filter((k) => /^(summary|ai):/.test(k)).map((k) => [k, later])),
+  }));
+  await update<Quote[]>('quotes', (l = []) => l.map((q) => (q.bookId === id ? { ...q, updatedAt: later } : q)));
+}
+
+/** Mark a book finished (at a time) or not finished. */
+export async function setFinished(id: string, finishedAt?: number): Promise<void> {
+  const prev = await getProgress(id);
+  const base: Progress = prev ?? { index: 0, updatedAt: 0, wordsRead: 0, secondsRead: 0 };
+  const { finishedAt: _old, ...rest } = base;
+  void _old;
+  await saveProgress(id, { ...rest, ...(finishedAt ? { finishedAt } : {}), updatedAt: Date.now() });
+  changed();
 }
 
 export const getProgress = async (id: string): Promise<Progress | undefined> => get<Progress>(`progress:${id}`);
@@ -52,11 +124,24 @@ export const removeQuote = async (id: string) => {
 };
 
 export const getSummary = (bookId: string, chapter: number) => get<string>(`summary:${bookId}:${chapter}`);
-export const saveSummary = (bookId: string, chapter: number, text: string) => set(`summary:${bookId}:${chapter}`, text);
+export const saveSummary = (bookId: string, chapter: number, text: string) => saveStamped(`summary:${bookId}:${chapter}`, text);
 
 /** Cached AI results: kind of tool, book, and what it was about. */
 export const getAi = <T>(kind: string, bookId: string, scope: string | number) => get<T>(`ai:${kind}:${bookId}:${scope}`);
-export const saveAi = <T>(kind: string, bookId: string, scope: string | number, v: T) => set(`ai:${kind}:${bookId}:${scope}`, v);
+export const saveAi = <T>(kind: string, bookId: string, scope: string | number, v: T) => saveStamped(`ai:${kind}:${bookId}:${scope}`, v);
+
+/**
+ * When each summary and AI result was last written, kept apart from the values so the values stay
+ * plain (as older versions and older synced rows have them). Missing means "from before stamps": 1.
+ */
+const STAMPS = 'stamps';
+export const listStamps = async () => (await get<Record<string, number>>(STAMPS)) ?? {};
+export const setStamp = (key: string, at: number) => update<Record<string, number>>(STAMPS, (s = {}) => ({ ...s, [key]: at }));
+async function saveStamped(key: string, v: unknown): Promise<void> {
+  await set(key, v);
+  await setStamp(key, Date.now());
+  changedSoon();
+}
 
 export async function updateQuote(id: string, patch: Partial<Quote>): Promise<void> {
   changedSoon();
@@ -89,13 +174,35 @@ export async function setBookmarks(bookId: string, items: Bookmark[]): Promise<v
   changed();
 }
 
+/* ---- Chapter journal: the reader's own thoughts on each chapter ---- */
+
+export interface Journal {
+  updatedAt: number;
+  entries: Record<number, string>;
+}
+export const getJournal = async (bookId: string): Promise<Journal> => (await get<Journal>(`journal:${bookId}`)) ?? { updatedAt: 0, entries: {} };
+export async function saveJournal(bookId: string, chapter: number, text: string): Promise<Journal> {
+  let out: Journal = { updatedAt: 0, entries: {} };
+  await update<Journal>(`journal:${bookId}`, (j) => {
+    const entries = { ...(j?.entries ?? {}) };
+    if (text.trim()) entries[chapter] = text;
+    else delete entries[chapter];
+    out = { updatedAt: Date.now(), entries };
+    return out;
+  });
+  changedSoon();
+  return out;
+}
+
 /* ---- Sync bookkeeping ---- */
 
 /** Deleted items, remembered so other devices delete them too. */
 export const listTombstones = async () => (await get<Record<string, number>>('tombstones')) ?? {};
-async function tombstone(key: string) {
+async function tombstone(...keys: string[]) {
+  if (!keys.length) return;
   // One millisecond ahead, so a delete always beats an edit made in the same instant.
-  await update<Record<string, number>>('tombstones', (t = {}) => ({ ...t, [key]: Date.now() + 1 }));
+  const at = Date.now() + 1;
+  await update<Record<string, number>>('tombstones', (t = {}) => ({ ...t, ...Object.fromEntries(keys.map((k) => [k, at])) }));
   changed();
 }
 export const forgetTombstone = (key: string) => update<Record<string, number>>('tombstones', (t = {}) => {

@@ -2,15 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BookMeta, Progress, Quote, Settings, StoredBook } from '../lib/types';
 import { themeById } from '../lib/themes';
 import { ACCEPT, FORMATS_LABEL } from '../lib/importers';
-import { loadBook, updateQuote } from '../lib/storage';
+import { loadBook, setFinished, updateQuote } from '../lib/storage';
 import { formatDuration, spanMs, tokenize, weightPrefix } from '../lib/rsvp';
-import { CITE_STYLES, citeAs, download, quotesDocx, quotesMarkdown, type CiteStyle } from '../lib/export';
+import { CITE_STYLES, citeAs, download, quotesDocx, quotesMarkdown, surname, type CiteStyle } from '../lib/export';
 import { Icon } from './Icon';
 import { Wordmark } from './Wordmark';
 import { RevisionPack } from './RevisionPack';
 import { ReadingLog } from './ReadingLog';
-import { formatDeadline, readingPlan } from '../lib/plan';
+import { formatDeadline, longDay, minutes, readingPlan, readingState, type ReadingState } from '../lib/plan';
+import { TodayCard } from './TodayCard';
+import { DailyQuote } from './DailyQuote';
+import { DateSlip } from './DateSlip';
 import { today } from '../lib/storage';
+import { FindButton } from './FindAnything';
 
 interface Props {
   books: BookMeta[];
@@ -22,15 +26,20 @@ interface Props {
   onImport: (files: FileList | File[]) => void;
   onPaste: () => void;
   onSample: () => void;
-  onOpen: (id: string, chapter?: number) => void;
+  onOpen: (id: string, chapter?: number, at?: number) => void;
   onDelete: (id: string) => void;
   onRename: (id: string, title: string, author?: string) => void;
   onSetDeadline: (id: string, deadline?: string) => void;
   onRemoveQuote: (id: string) => void;
   onOpenSettings: () => void;
   onQuotesChanged: () => void;
+  /** Progress changed here (marked finished or not), so reload it. */
+  onProgressChanged?: () => void;
   onStudy?: (id: string) => void;
   onDismissError: () => void;
+  onFind?: () => void;
+  onReadQuote?: (q: Quote) => void;
+  onShareQuote?: (q: Quote) => void;
   syncAvailable?: boolean;
   syncStatus?: { busy: boolean; lastSynced: number | null; error: string; online: boolean } | null;
 }
@@ -40,19 +49,37 @@ export function Library(p: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [order, setOrder] = useState<'recent' | 'title' | 'author' | 'progress'>(() => (localStorage.getItem('matilda:shelf-order') as 'recent') || 'recent');
+  const [order, setOrder] = useState<'recent' | 'title' | 'author' | 'progress' | 'finished' | 'due'>(
+    () => (localStorage.getItem('matilda:shelf-order') as 'recent') || 'recent',
+  );
+  const [show, setShow] = useState<'all' | ReadingState>(() => (localStorage.getItem('matilda:shelf-show') as 'all') || 'all');
   const [find, setFind] = useState('');
+  // Ask the open book to show its finish-date form (from "Choose a new date").
+  const [planFor, setPlanFor] = useState<string | null>(null);
   useEffect(() => localStorage.setItem('matilda:shelf-order', order), [order]);
-  const pctOf = (b: BookMeta) => (p.progress[b.id]?.index ?? 0) / Math.max(1, b.wordCount);
+  useEffect(() => localStorage.setItem('matilda:shelf-show', show), [show]);
+  const stateOf = (b: BookMeta) => readingState(p.progress[b.id], b.wordCount);
+  const pctOf = (b: BookMeta) => (stateOf(b) === 'finished' ? 1 : (p.progress[b.id]?.index ?? 0) / Math.max(1, b.wordCount));
   const byOrder: Record<typeof order, (a: BookMeta, b: BookMeta) => number> = {
     recent: (a, b) => (b.lastOpened ?? b.addedAt) - (a.lastOpened ?? a.addedAt),
     title: (a, b) => a.title.replace(/^(the|a|an)\s+/i, '').localeCompare(b.title.replace(/^(the|a|an)\s+/i, '')),
-    author: (a, b) => (a.author ?? '\uffff').split(' ').pop()!.localeCompare((b.author ?? '\uffff').split(' ').pop()!),
+    // By surname: "Homer; trans. Emily Wilson" files under H. Books without an author go last.
+    author: (a, b) => (surname(a.author) || '\uffff').localeCompare(surname(b.author) || '\uffff') || (a.author ?? '').localeCompare(b.author ?? ''),
     progress: (a, b) => pctOf(b) - pctOf(a),
+    // Most recently finished first; books not finished keep their recent order after them.
+    finished: (a, b) => (p.progress[b.id]?.finishedAt ?? 0) - (p.progress[a.id]?.finishedAt ?? 0) || byOrder.recent(a, b),
+    // Nearest finish date first; finished books and books without a date go after.
+    due: (a, b) => dueKey(a).localeCompare(dueKey(b)) || byOrder.recent(a, b),
   };
+  const dueKey = (b: BookMeta) => (b.deadline && stateOf(b) !== 'finished' ? b.deadline : '\uffff');
   const q = find.trim().toLowerCase();
-  const sorted = [...p.books].filter((b) => !q || `${b.title} ${b.author ?? ''}`.toLowerCase().includes(q)).sort(byOrder[order]);
+  const sorted = [...p.books]
+    .filter((b) => !q || `${b.title} ${b.author ?? ''}`.toLowerCase().includes(q))
+    .filter((b) => show === 'all' || stateOf(b) === show)
+    .sort(byOrder[order]);
   const current = sorted.find((b) => b.id === selected) ?? sorted[0];
+  // Keep the tools on screen while a filter is on, so it can always be cleared.
+  const tools = p.books.length > 4 || !!q || show !== 'all';
 
   useEffect(() => {
     if (selected && !p.books.some((b) => b.id === selected)) setSelected(null);
@@ -99,6 +126,7 @@ export function Library(p: Props) {
                     : 'Sync on'}
             </button>
           )}
+          {p.onFind && p.books.length > 0 && <FindButton onClick={p.onFind} />}
           <button className="btn btn--ghost" onClick={p.onOpenSettings}>
             <Icon name="settings" /> Settings
           </button>
@@ -154,26 +182,49 @@ export function Library(p: Props) {
         </section>
       ) : (
         <>
+          <TodayCard
+            books={p.books}
+            progress={p.progress}
+            wpm={p.settings.wpm}
+            onRead={(id) => p.onOpen(id)}
+            onNewDate={(id) => {
+              setFind('');
+              setShow('all');
+              setSelected(id);
+              setPlanFor(id);
+              window.setTimeout(
+                () =>
+                  document
+                    .querySelector('.spread')
+                    ?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
+                50,
+              );
+            }}
+          />
           <section className="shelf-wrap" aria-label="Your books">
             <div className="shelf">
               {sorted.map((b) => {
-                const pr = p.progress[b.id];
-                const pct = pr ? pr.index / Math.max(1, b.wordCount) : 0;
+                const done = stateOf(b) === 'finished';
+                const pct = pctOf(b);
                 const height = 150 + Math.min(110, Math.log10(Math.max(1000, b.wordCount)) * 30 - 80);
                 const width = 30 + Math.min(30, b.wordCount / 6000);
                 const spine = theme.spines[b.hue % theme.spines.length];
                 return (
                   <button
                     key={b.id}
-                    className={`spine ${current?.id === b.id ? 'is-selected' : ''}`}
+                    className={`spine ${current?.id === b.id ? 'is-selected' : ''} ${done ? 'is-finished' : ''}`}
                     style={{ height, width, background: spine, color: isLight(spine) ? '#1d1b16' : '#f4efe0' }}
                     onClick={() => setSelected(b.id)}
                     onDoubleClick={() => p.onOpen(b.id)}
                     aria-pressed={current?.id === b.id}
-                    aria-label={`${b.title}${b.author ? ` by ${b.author}` : ''}, ${Math.round(pct * 100)}% read`}
+                    aria-label={`${b.title}${b.author ? ` by ${b.author}` : ''}, ${done ? 'finished' : `${Math.round(pct * 100)}% read`}`}
                   >
                     <span className="spine__title">{b.title}</span>
-                    {pct > 0.005 && <span className="spine__ribbon" style={{ height: 14 + pct * 46 }} aria-hidden="true" />}
+                    {done ? (
+                      <span className="spine__gilt" aria-hidden="true" />
+                    ) : (
+                      pct > 0.005 && <span className="spine__ribbon" style={{ height: 14 + pct * 46 }} aria-hidden="true" />
+                    )}
                   </button>
                 );
               })}
@@ -182,7 +233,7 @@ export function Library(p: Props) {
               </button>
             </div>
             <div className="shelf__plank" aria-hidden="true" />
-            {p.books.length > 4 && (
+            {tools && (
               <div className="shelf__tools">
                 <input className="field field--inline" type="search" placeholder="Find a book" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a book by title or author" />
                 <label>
@@ -192,9 +243,33 @@ export function Library(p: Props) {
                     <option value="title">Title</option>
                     <option value="author">Author</option>
                     <option value="progress">Furthest read</option>
+                    <option value="finished">Finish date</option>
+                    <option value="due">Due soonest</option>
                   </select>
                 </label>
-                {q && sorted.length === 0 && <span className="muted">No books match.</span>}
+                <label>
+                  <span className="muted">Show</span>{' '}
+                  <select className="field field--inline" value={show} onChange={(e) => setShow(e.target.value as typeof show)}>
+                    <option value="all">All books</option>
+                    <option value="reading">Reading now</option>
+                    <option value="unread">Not started</option>
+                    <option value="finished">Finished</option>
+                  </select>
+                </label>
+                {(q || show !== 'all') && sorted.length === 0 && (
+                  <span className="muted">
+                    No books match.{' '}
+                    <button
+                      className="link"
+                      onClick={() => {
+                        setFind('');
+                        setShow('all');
+                      }}
+                    >
+                      Show all books
+                    </button>
+                  </span>
+                )}
               </div>
             )}
             <div className="shelf__actions">
@@ -224,14 +299,19 @@ export function Library(p: Props) {
               onRename={p.onRename}
               onSetDeadline={p.onSetDeadline}
               onStudy={p.onStudy}
+              onProgressChanged={p.onProgressChanged}
+              editPlan={planFor === current.id}
+              onPlanShown={() => setPlanFor(null)}
             />
           )}
         </>
       )}
 
+      <DailyQuote quotes={p.quotes} />
+
       <ReadingLog progress={p.progress} />
 
-      <Notebook quotes={p.quotes} onRemove={p.onRemoveQuote} onChanged={p.onQuotesChanged} />
+      <Notebook quotes={p.quotes} onRemove={p.onRemoveQuote} onChanged={p.onQuotesChanged} onRead={p.onReadQuote} onShare={p.onShareQuote} />
     </main>
   );
 }
@@ -245,6 +325,9 @@ function OpenBook({
   onRename,
   onSetDeadline,
   onStudy,
+  onProgressChanged,
+  editPlan,
+  onPlanShown,
 }: {
   meta: BookMeta;
   progress?: Progress;
@@ -254,6 +337,9 @@ function OpenBook({
   onRename: Props['onRename'];
   onSetDeadline: Props['onSetDeadline'];
   onStudy: Props['onStudy'];
+  onProgressChanged?: () => void;
+  editPlan?: boolean;
+  onPlanShown?: () => void;
 }) {
   const [book, setBook] = useState<StoredBook | null>(null);
   const [editing, setEditing] = useState(false);
@@ -270,11 +356,20 @@ function OpenBook({
   }, [meta.id]);
 
   const idx = progress?.index ?? 0;
-  const pct = Math.round((idx / Math.max(1, meta.wordCount)) * 100);
+  const finished = readingState(progress, meta.wordCount) === 'finished';
+  // Partway through a second reading of a finished book.
+  const rereading = finished && idx > 0 && meta.wordCount - idx > 20;
+  const pct = finished && !rereading ? 100 : Math.round((idx / Math.max(1, meta.wordCount)) * 100);
+  const markFinished = async (at?: number) => {
+    await setFinished(meta.id, at);
+    onProgressChanged?.();
+  };
   // Same estimate as the reader: words left with their natural pauses.
   const tk = useMemo(() => (book ? tokenize(book.chapters) : null), [book]);
   const prefix = useMemo(() => (tk ? weightPrefix(tk.tokens, settings.pauseStrength) : null), [tk, settings.pauseStrength]);
-  const leftMs = tk && prefix ? spanMs(prefix, idx, tk.tokens.length, settings.wpm) : ((meta.wordCount - idx) / settings.wpm) * 60000 * 1.18;
+  // A book that remembers its own speed is timed at that speed.
+  const wpm = (settings.bookSpeed && progress?.wpm) || settings.wpm;
+  const leftMs = tk && prefix ? spanMs(prefix, idx, tk.tokens.length, wpm) : ((meta.wordCount - idx) / wpm) * 60000 * 1.18;
   const currentChapter = tk ? Math.max(0, tk.chapterStart.filter((s) => s <= idx).length - 1) : 0;
 
   return (
@@ -287,6 +382,7 @@ function OpenBook({
               e.preventDefault();
               onRename(meta.id, title.trim() || meta.title, author.trim() || undefined);
               setEditing(false);
+              setTitle(title.trim() || meta.title);
             }}
           >
             <label>
@@ -301,7 +397,16 @@ function OpenBook({
               <button className="btn btn--primary" type="submit">
                 Save
               </button>
-              <button className="btn btn--ghost" type="button" onClick={() => setEditing(false)}>
+              <button
+                className="btn btn--ghost"
+                type="button"
+                onClick={() => {
+                  // Forget the unsaved text, so Edit title starts from the saved details next time.
+                  setTitle(meta.title);
+                  setAuthor(meta.author ?? '');
+                  setEditing(false);
+                }}
+              >
                 Cancel
               </button>
             </div>
@@ -313,12 +418,18 @@ function OpenBook({
             <dl className="facts">
               <div>
                 <dt>Read</dt>
-                <dd>{pct}%</dd>
+                <dd>{finished && !rereading ? 'Finished' : `${pct}%`}</dd>
               </div>
               <div>
-                <dt>Left at {settings.wpm} wpm</dt>
+                <dt>Left at {wpm} wpm</dt>
                 <dd>{formatDuration(leftMs)}</dd>
               </div>
+              {(!finished || rereading) && (
+                <div>
+                  <dt>Left at {settings.wpm} wpm</dt>
+                  <dd>{formatDuration(leftMs)}</dd>
+                </div>
+              )}
               <div>
                 <dt>Length</dt>
                 <dd>{meta.wordCount.toLocaleString()} words</dd>
@@ -328,18 +439,44 @@ function OpenBook({
               <span style={{ width: `${pct}%` }} />
             </div>
             <div className="spread__actions">
-              <button className="btn btn--primary" onClick={() => onOpen(meta.id)}>
-                <Icon name="play" /> {idx > 0 ? 'Continue reading' : 'Start reading'}
-              </button>
+              {finished && !rereading ? (
+                <button className="btn btn--primary" onClick={() => onOpen(meta.id, 0)}>
+                  <Icon name="play" /> Read again
+                </button>
+              ) : (
+                <button className="btn btn--primary" onClick={() => onOpen(meta.id)}>
+                  <Icon name="play" /> {idx > 0 ? 'Continue reading' : 'Start reading'}
+                </button>
+              )}
               {onStudy && (
                 <button className="btn" onClick={() => onStudy(meta.id)}>
                   <Icon name="study" /> Study
                 </button>
               )}
             </div>
-            <PlanBlock meta={meta} progress={progress} wpm={settings.wpm} onSet={(d) => onSetDeadline(meta.id, d)} />
+            {progress?.finishedAt ? (
+              <p className="spread__finished">
+                Finished on {longDay(progress.finishedAt)}.{' '}
+                <button className="link" onClick={() => void markFinished(undefined)}>
+                  Mark as not finished
+                </button>
+              </p>
+            ) : null}
+            <PlanBlock
+              meta={meta}
+              progress={progress}
+              wpm={wpm}
+              onSet={(d) => onSetDeadline(meta.id, d)}
+              startEditing={editPlan}
+              onEditingShown={onPlanShown}
+            />
             {book && <RevisionPack book={book} className="spread__pack" />}
             <div className="spread__minor">
+              {!progress?.finishedAt && (
+                <button className="link" onClick={() => void markFinished(Date.now())}>
+                  Mark as finished
+                </button>
+              )}
               <button className="link" onClick={() => setEditing(true)}>
                 Edit title
               </button>
@@ -366,43 +503,82 @@ function OpenBook({
         <p className="spread__label">Contents</p>
         <ol className="mini-toc">
           {book?.chapters.map((c, i) => (
-            <li key={i} className={i === currentChapter && idx > 0 ? 'is-current' : i < currentChapter ? 'is-read' : ''}>
+            <li key={i} className={finished && !rereading ? 'is-read' : i === currentChapter && idx > 0 ? 'is-current' : i < currentChapter ? 'is-read' : ''}>
               <button onClick={() => onOpen(meta.id, i)}>
                 <span>{c.title}</span>
               </button>
             </li>
           )) ?? <li className="muted">Opening…</li>}
         </ol>
+        <DateSlip progress={progress} />
       </div>
     </section>
   );
 }
 
-function Notebook({ quotes, onRemove, onChanged }: { quotes: Quote[]; onRemove: (id: string) => void; onChanged: () => void }) {
+function Notebook({
+  quotes,
+  onRemove,
+  onChanged,
+  onRead,
+  onShare,
+}: {
+  quotes: Quote[];
+  onRemove: (id: string) => void;
+  onChanged: () => void;
+  onRead?: (q: Quote) => void;
+  onShare?: (q: Quote) => void;
+}) {
   const [copied, setCopied] = useState('');
   const [book, setBook] = useState('');
   const [find, setFind] = useState('');
+  const [tag, setTag] = useState('');
+  const [flash, setFlash] = useState('');
   const [style, setStyle] = useState<CiteStyle>(() => (localStorage.getItem('matilda:citeStyle') as CiteStyle) || 'full');
+  // "Open in notebook" from the quote of the day: clear the filters, then scroll to the quote and mark it briefly.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      setBook('');
+      setFind('');
+      setTag('');
+      setFlash(id);
+      window.setTimeout(() => {
+        const el = document.getElementById(`quote-${id}`);
+        el?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        el?.focus({ preventScroll: true });
+      }, 30);
+      window.setTimeout(() => setFlash((f) => (f === id ? '' : f)), 2400);
+    };
+    window.addEventListener('matilda:show-quote', on);
+    return () => window.removeEventListener('matilda:show-quote', on);
+  }, []);
   if (!quotes.length) return null;
   const books = [...new Map(quotes.map((q) => [q.bookId, q.bookTitle])).entries()];
+  const tags = [...new Set(quotes.flatMap((q) => q.tags ?? []))].sort((a, b) => a.localeCompare(b));
+  // A filter whose book or tag has no quotes left switches itself off, so quotes never seem to vanish.
+  const activeBook = books.some(([id]) => id === book) ? book : '';
+  const activeTag = tags.includes(tag) ? tag : '';
   const needle = find.trim().toLowerCase();
-  const shown = (book ? quotes.filter((q) => q.bookId === book) : quotes).filter(
-    (q) => !needle || [q.text, q.note, q.chapterTitle, ...(q.tags ?? [])].some((x) => x?.toLowerCase().includes(needle)),
-  );
+  const shown = quotes
+    .filter((q) => !activeBook || q.bookId === activeBook)
+    .filter((q) => !activeTag || q.tags?.includes(activeTag))
+    .filter((q) => !needle || [q.text, q.note, q.chapterTitle, ...(q.tags ?? [])].some((x) => x?.toLowerCase().includes(needle)));
   const cite = (q: Quote) => citeAs(q, style);
   const copy = async (text: string, id: string) => {
     await navigator.clipboard.writeText(text);
     setCopied(id);
     window.setTimeout(() => setCopied(''), 1500);
   };
-  const name = (ext: string) => `${book ? (quotes.find((q) => q.bookId === book)?.bookTitle ?? '').replace(/[^\w ]+/g, '').trim() + ' ' : ''}quotes.${ext}`;
+  const name = (ext: string) =>
+    `${activeBook ? (quotes.find((q) => q.bookId === activeBook)?.bookTitle ?? '').replace(/[^\w ]+/g, '').trim() + ' ' : ''}${activeTag ? activeTag.replace(/[^\w ]+/g, '') + ' ' : ''}quotes.${ext}`;
   return (
     <section className="notebook" aria-label="Saved quotes">
       <div className="notebook__head">
         <h2>Notebook</h2>
         <div className="row">
           {books.length > 1 && (
-            <select className="field field--inline" value={book} onChange={(e) => setBook(e.target.value)} aria-label="Show quotes from">
+            <select className="field field--inline" value={activeBook} onChange={(e) => setBook(e.target.value)} aria-label="Show quotes from">
               <option value="">All books</option>
               {books.map(([id, t]) => (
                 <option key={id} value={id}>
@@ -437,13 +613,39 @@ function Notebook({ quotes, onRemove, onChanged }: { quotes: Quote[]; onRemove: 
           </button>
         </div>
       </div>
-      {quotes.length > 5 && (
+      {(quotes.length > 5 || needle) && (
         <input className="field notebook__find" type="search" placeholder="Find a quote, note or tag" aria-label="Find in your notebook" value={find} onChange={(e) => setFind(e.target.value)} />
       )}
-      {needle && !shown.length && <p className="muted">No quotes match “{find.trim()}”.</p>}
+      {tags.length > 0 && (
+        <div className="notebook__tags" role="group" aria-label="Show quotes tagged">
+          <button className={`tag ${!activeTag ? 'is-on' : ''}`} aria-pressed={!activeTag} onClick={() => setTag('')}>
+            All tags
+          </button>
+          {tags.map((t) => (
+            <button key={t} className={`tag ${activeTag === t ? 'is-on' : ''}`} aria-pressed={activeTag === t} onClick={() => setTag(activeTag === t ? '' : t)}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+      {(needle || activeTag) && !shown.length && (
+        <p className="muted">
+          {needle ? `No quotes match “${find.trim()}”${activeTag ? ` with the tag ${activeTag}` : ''}.` : `No quotes from this book are tagged ${activeTag}.`}{' '}
+          <button
+            className="link"
+            onClick={() => {
+              setFind('');
+              setTag('');
+              setBook('');
+            }}
+          >
+            Show all quotes
+          </button>
+        </p>
+      )}
       <ul className="quotes">
         {shown.map((q) => (
-          <li key={q.id} className="quote">
+          <li key={q.id} id={`quote-${q.id}`} tabIndex={-1} className={`quote ${flash === q.id ? 'is-flashing' : ''}`}>
             <blockquote>{q.text}</blockquote>
             <p className="quote__src">
               {q.author ? `${q.author}, ` : ''}
@@ -456,6 +658,16 @@ function Notebook({ quotes, onRemove, onChanged }: { quotes: Quote[]; onRemove: 
               <button className="btn btn--ghost btn--sm" onClick={() => copy(cite(q), q.id)} aria-label="Copy with citation">
                 <Icon name="copy" size={16} /> {copied === q.id ? 'Copied' : 'Copy'}
               </button>
+              {onRead && (
+                <button className="btn btn--ghost btn--sm" onClick={() => onRead(q)}>
+                  <Icon name="text" size={16} /> Read in context
+                </button>
+              )}
+              {onShare && (
+                <button className="btn btn--ghost btn--sm" onClick={() => onShare(q)}>
+                  <Icon name="download" size={16} /> Share as image
+                </button>
+              )}
               <button className="btn btn--ghost btn--sm" onClick={() => onRemove(q.id)} aria-label="Delete quote">
                 <Icon name="trash" size={16} />
               </button>
@@ -473,10 +685,31 @@ function isLight(hex: string): boolean {
   return 0.299 * r + 0.587 * g + 0.114 * b > 150;
 }
 
-function PlanBlock({ meta, progress, wpm, onSet }: { meta: BookMeta; progress?: Progress; wpm: number; onSet: (d?: string) => void }) {
-  const [editing, setEditing] = useState(false);
+function PlanBlock({
+  meta,
+  progress,
+  wpm,
+  onSet,
+  startEditing,
+  onEditingShown,
+}: {
+  meta: BookMeta;
+  progress?: Progress;
+  wpm: number;
+  onSet: (d?: string) => void;
+  startEditing?: boolean;
+  onEditingShown?: () => void;
+}) {
+  const [editing, setEditing] = useState(!!startEditing);
+  useEffect(() => {
+    if (startEditing) {
+      setEditing(true);
+      onEditingShown?.();
+    }
+  }, [startEditing]); // eslint-disable-line react-hooks/exhaustive-deps
   const plan = readingPlan(meta, progress, wpm);
-  if (editing || (!plan && editing)) {
+  const finishedAt = progress?.finishedAt;
+  if (editing) {
     return (
       <form
         className="plan plan--edit"
@@ -500,6 +733,8 @@ function PlanBlock({ meta, progress, wpm, onSet }: { meta: BookMeta; progress?: 
       </form>
     );
   }
+  // A finished book needs no new plan.
+  if (!plan && finishedAt) return null;
   if (!plan) {
     return (
       <p className="plan">
@@ -513,8 +748,17 @@ function PlanBlock({ meta, progress, wpm, onSet }: { meta: BookMeta; progress?: 
   const pct = plan.minutesPerDay ? Math.min(100, (plan.todayMinutes / plan.minutesPerDay) * 100) : 100;
   return (
     <div className="plan">
-      {plan.finished ? (
-        <p>Finished, ahead of {formatDeadline(meta.deadline!)}.</p>
+      {plan.finished || finishedAt ? (
+        <p>
+          {(() => {
+            // Only "ahead" when it really was finished before the date.
+            const day = finishedAt ? today(new Date(finishedAt)) : plan.overdue ? null : today();
+            const d = formatDeadline(meta.deadline!);
+            if (!day) return 'Finished.';
+            if (day > meta.deadline!) return `Finished after the finish date, ${d}.`;
+            return day === meta.deadline ? `Finished on the day, ${d}.` : `Finished, ahead of ${d}.`;
+          })()}
+        </p>
       ) : (
         <>
           <p>
@@ -525,7 +769,7 @@ function PlanBlock({ meta, progress, wpm, onSet }: { meta: BookMeta; progress?: 
                 Finish by {formatDeadline(meta.deadline!)}: {plan.daysLeft === 1 ? 'today is the last day' : `${plan.daysLeft} days including today`}.{' '}
               </>
             )}
-            Read about <strong>{plan.minutesPerDay} minutes</strong> {plan.overdue || plan.daysLeft === 1 ? 'today' : 'a day'} at {wpm} wpm.
+            Read about <strong>{minutes(plan.minutesPerDay)}</strong> {plan.overdue || plan.daysLeft === 1 ? 'today' : 'a day'} at {wpm} wpm.
           </p>
           <div className="plan__today">
             <div className="progressbar progressbar--thin" aria-hidden="true">

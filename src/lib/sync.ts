@@ -1,7 +1,22 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { keys } from 'idb-keyval';
 import type { BookMeta, Progress, Quote, Settings, StoredBook } from './types';
-import { forgetTombstone, listBooks, listQuotes, listTombstones, loadBook, rawGet, rawSet, saveBook, saveProgress, allProgress } from './storage';
+import {
+  bookOfKey,
+  deleteDerived,
+  forgetTombstone,
+  listBooks,
+  listQuotes,
+  listStamps,
+  listTombstones,
+  loadBook,
+  rawGet,
+  rawSet,
+  saveBook,
+  saveProgress,
+  setStamp,
+  allProgress,
+} from './storage';
 import { del, update } from 'idb-keyval';
 
 /**
@@ -80,11 +95,28 @@ export async function unpack(v: unknown): Promise<unknown> {
   return JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
 }
 
+/** Whose a key is: a book kept on this device only, a deleted book, or neither. */
+type Owner = (key: string) => 'private' | 'gone' | undefined;
+
 /** Everything on this device that should sync, with its last-changed time. */
-async function localItems(): Promise<Map<string, Local>> {
+async function localItems(): Promise<{ items: Map<string, Local>; owner: Owner }> {
   const out = new Map<string, Local>();
   const metas = await listBooks();
+  const tombs = await listTombstones();
+  const priv = new Set(metas.filter((m) => m.confidential).map((m) => m.id));
+  const shelf = new Set(metas.map((m) => m.id));
+  const quotes = await listQuotes();
+  const quoteBook = new Map(quotes.map((q) => [`quote:${q.id}`, q.bookId]));
+  const owner: Owner = (key) => {
+    const id = key.startsWith('quote:') ? quoteBook.get(key) : key.startsWith('book:') ? key.slice(5) : bookOfKey(key);
+    if (!id) return undefined;
+    if (priv.has(id)) return 'private';
+    // A deleted book's own record syncs as usual; what was made from it never comes back. Quotes outlive their book.
+    if (!shelf.has(id) && tombs[`book:${id}`] && !key.startsWith('book:') && !key.startsWith('quote:')) return 'gone';
+    return undefined;
+  };
   for (const m of metas) {
+    if (priv.has(m.id)) continue;
     out.set(`book:${m.id}`, {
       stamp: m.updatedAt ?? m.addedAt,
       value: async () => {
@@ -96,24 +128,28 @@ async function localItems(): Promise<Map<string, Local>> {
       },
     });
   }
-  const prog = await allProgress(metas.map((m) => m.id));
+  const prog = await allProgress(metas.filter((m) => !priv.has(m.id)).map((m) => m.id));
   for (const [id, p] of Object.entries(prog)) out.set(`progress:${id}`, { stamp: p.updatedAt, value: async () => p });
-  for (const q of await listQuotes()) out.set(`quote:${q.id}`, { stamp: q.updatedAt ?? q.createdAt, value: async () => q });
-  // Paid-for AI results never change once made, so stamp them 1: copy if missing.
+  for (const q of quotes) if (!priv.has(q.bookId)) out.set(`quote:${q.id}`, { stamp: q.updatedAt ?? q.createdAt, value: async () => q });
+  // Summaries and AI results carry the time they were written; ones saved before that existed count as 1.
+  const stamps = await listStamps();
   for (const k of await keys()) {
     const key = String(k);
-    if (key.startsWith('summary:') || key.startsWith('ai:')) out.set(key, { stamp: 1, value: () => rawGet(key) });
-    if (key.startsWith('bookmarks:')) {
+    if (owner(key)) continue;
+    if (key.startsWith('summary:') || key.startsWith('ai:')) out.set(key, { stamp: stamps[key] ?? 1, value: () => rawGet(key) });
+    if (key.startsWith('bookmarks:') || key.startsWith('journal:')) {
       const v = await rawGet<{ updatedAt: number }>(key);
       if (v) out.set(key, { stamp: v.updatedAt, value: async () => v });
     }
   }
-  for (const [key, t] of Object.entries(await listTombstones())) {
+  for (const [key, t] of Object.entries(tombs)) {
     const cur = out.get(key);
     if (!cur || cur.stamp <= t) out.set(key, { stamp: t, value: async () => DELETED });
   }
-  return out;
+  return { items: out, owner };
 }
+
+const remember = async (key: string, stamp: number) => rawSet('tombstones', { ...(await listTombstones()), [key]: stamp });
 
 async function applyRemote(key: string, value: unknown, stamp: number): Promise<void> {
   const gone = !!(value && typeof value === 'object' && (value as { deleted?: boolean }).deleted);
@@ -122,25 +158,32 @@ async function applyRemote(key: string, value: unknown, stamp: number): Promise<
   if (kind === 'book') {
     if (gone) {
       await update<BookMeta[]>('library', (l = []) => l.filter((b) => b.id !== id));
-      await Promise.all([del(`book:${id}`), del(`progress:${id}`)]);
-      await rawSet('tombstones', { ...(await listTombstones()), [key]: stamp });
+      await del(`book:${id}`);
+      await deleteDerived(id);
+      await remember(key, stamp);
       return;
     }
     const prev = (await listBooks()).find((b) => b.id === id);
     await saveBook({ ...(value as StoredBook), lastOpened: prev?.lastOpened, updatedAt: stamp });
     await forgetTombstone(key);
-  } else if (kind === 'progress') {
-    if (!gone) await saveProgress(id, value as Progress);
   } else if (kind === 'quote') {
     if (gone) {
       await update<Quote[]>('quotes', (l = []) => l.filter((q) => q.id !== id));
-      await rawSet('tombstones', { ...(await listTombstones()), [key]: stamp });
+      await remember(key, stamp);
     } else {
       const q = value as Quote;
       await update<Quote[]>('quotes', (l = []) => [...l.filter((x) => x.id !== id), q].sort((a, b) => b.createdAt - a.createdAt));
     }
-  } else if (kind === 'summary' || kind === 'ai' || kind === 'bookmarks') {
-    if (!gone) await rawSet(key, value);
+  } else if (kind === 'progress' || kind === 'summary' || kind === 'ai' || kind === 'bookmarks' || kind === 'journal') {
+    if (gone) {
+      await del(key);
+      await remember(key, stamp);
+      return;
+    }
+    if (kind === 'progress') await saveProgress(id, value as Progress);
+    else await rawSet(key, value);
+    if (kind === 'summary' || kind === 'ai') await setStamp(key, stamp);
+    await forgetTombstone(key);
   }
 }
 
@@ -167,9 +210,18 @@ async function doSync(sb: SupabaseClient): Promise<SyncResult> {
     for (const r of data as Row[]) remote.set(r.key, Number(r.updated_at));
     if (data.length < 1000) break;
   }
-  const local = await localItems();
+  const { items: local, owner } = await localItems();
 
-  const pull = [...remote].filter(([k, t]) => !local.has(k) || local.get(k)!.stamp < t).map(([k]) => k);
+  const pull: string[] = [];
+  for (const [k, t] of remote) {
+    const mine = local.get(k);
+    if (mine && mine.stamp >= t) continue;
+    if (owner(k)) {
+      // Kept on this device only, or made from a deleted book: never fetch it, and clear the server's copy.
+      local.set(k, { stamp: t + 1, value: async () => DELETED });
+      await remember(k, t + 1);
+    } else pull.push(k);
+  }
   const push = [...local].filter(([k, l]) => !remote.has(k) || remote.get(k)! < l.stamp);
 
   for (let i = 0; i < pull.length; i += 20) {

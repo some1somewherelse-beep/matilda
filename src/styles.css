@@ -36,7 +36,8 @@
 }
 
 html {
-  font-size: 18px;
+  /* 18px at the browser's default text size; a percentage so the reader's own text-size setting still counts. */
+  font-size: 112.5%;
   -webkit-text-size-adjust: 100%;
   background: var(--desk);
 }
@@ -682,6 +683,7 @@ button {
 .reader {
   display: grid;
   grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   height: 100dvh;
   padding: env(safe-area-inset-top) clamp(0.6rem, 3vw, 2rem) 0;
   overflow: hidden;
@@ -720,6 +722,14 @@ button {
 .reader.is-quiet .sheet__folio,
 .reader.is-quiet .rail {
   opacity: 0.12;
+}
+
+/* Keyboard focus brings the controls back while reading. */
+.reader.is-quiet .reader__bar:focus-within,
+.reader.is-quiet .controls:focus-within,
+.reader.is-quiet .sheet__folio:focus-within,
+.reader.is-quiet .rail:focus-within {
+  opacity: 1;
 }
 
 .reader.is-quiet {
@@ -764,6 +774,7 @@ button {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  justify-content: safe center;
   min-height: 0;
   overflow: hidden;
   touch-action: pan-y;
@@ -772,7 +783,8 @@ button {
   cursor: pointer;
 }
 
-.reader.is-playing .sheet__body {
+.reader.is-playing .sheet__body,
+.reader.is-hold .sheet__body {
   touch-action: none;
 }
 
@@ -970,6 +982,10 @@ button {
 
 .pause-card {
   max-width: 32em;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   margin: 0 auto;
   text-align: center;
   cursor: auto;
@@ -1231,6 +1247,15 @@ button {
 
 .drawer.is-open {
   transform: none;
+}
+
+/* A closed drawer sits just off-screen: no shadow, so it can't darken the right edge, and hidden once it has slid away. */
+.drawer:not(.is-open) {
+  box-shadow: none;
+  visibility: hidden;
+  transition:
+    transform 0.3s var(--ease),
+    visibility 0s 0.3s;
 }
 
 .drawer__head {
@@ -1642,10 +1667,15 @@ button {
 
 .toast {
   position: fixed;
-  left: 50%;
+  /* Centred without a transform, so it can use the whole width of a phone instead of half. */
+  left: 1rem;
+  right: 1rem;
+  width: fit-content;
+  max-width: min(36rem, calc(100vw - 2rem));
+  margin-inline: auto;
+  text-align: center;
   top: calc(4.2rem + env(safe-area-inset-top));
   pointer-events: none;
-  transform: translateX(-50%);
   padding: 0.5rem 1rem;
   border-radius: 6px;
   background: var(--ink);
@@ -1658,7 +1688,7 @@ button {
 @keyframes toast {
   from {
     opacity: 0;
-    transform: translate(-50%, 6px);
+    transform: translateY(6px);
   }
 }
 
@@ -1666,7 +1696,7 @@ button {
 
 @media (max-width: 720px) {
   html {
-    font-size: 17px;
+    font-size: 106.25%;
   }
 
   .hide-sm {
@@ -1738,6 +1768,23 @@ button {
   .controls {
     grid-template-columns: auto minmax(0, 18rem);
     padding: 0.4rem 0;
+  }
+
+  /* The head is hidden, so the sheet has one row fewer. */
+  .sheet {
+    grid-template-rows: 1fr auto auto;
+    padding-top: 0.6rem;
+  }
+
+  /* Paused: the page gets the room, and the word is marked on it. */
+  .reader:not(.is-playing) .stage {
+    display: none;
+  }
+  .sheet__paused {
+    flex: 1 1 auto;
+    max-height: none;
+    margin-top: 0;
+    mask-image: linear-gradient(to bottom, transparent, #000 0.5rem, #000 calc(100% - 0.5rem), transparent);
   }
 
   .sheet__head,
@@ -2628,9 +2675,15 @@ button.tag.is-on {
   border-radius: 999px;
   box-shadow: 0 10px 30px -12px var(--shadow);
   font-size: 0.92rem;
-  white-space: nowrap;
+  /* Fits a 320 px phone: the message wraps and the buttons stay whole. */
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+}
+.update-bar span {
+  min-width: 0;
 }
 .update-bar .btn {
+  flex: none;
   color: var(--paper);
   border-color: color-mix(in srgb, var(--paper) 40%, transparent);
 }
@@ -2794,10 +2847,23 @@ button.tag.is-on {
   font-weight: 600;
   margin-bottom: 0.35rem;
 }
-.speedtest__opt {
-  display: block;
-  padding: 0.25rem 0;
+/* Each radio sits at the start of its own answer (a plain .modal__card label is a grid). */
+.modal__card .speedtest__opt {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.15rem 0;
+  font-style: normal;
+  color: inherit;
   cursor: pointer;
+}
+.speedtest__opt input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--accent);
 }
 .speedtest__score {
   font-size: 1.1rem;
