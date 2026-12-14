@@ -116,22 +116,22 @@ export function PeopleTab({
 }
 
 /** The people named most often, up to the reader's place; choose one for their profile. */
-function PeopleList({ book, tk, place, whole, people, onOpen }: Common & { whole: boolean; people: People; onOpen: (name: string) => void }) {
+function PeopleList({ tk, place, whole, people, onOpen }: Common & { whole: boolean; people: People; onOpen: (name: string) => void }) {
   const limit = whole ? tk.tokens.length : place + 1;
   // Worked out the first time the tab opens, then kept for the book.
   const names = useMemo(() => bookNames(tk, limit, 40), [tk, limit]);
   const [more, setMore] = useState(false);
   const [typed, setTyped] = useState('');
   const h = useId();
-  const shown = more ? names : names.slice(0, 12);
+  const shown = more ? names : names.slice(0, 10);
   const listed = new Set(names.map((x) => personKey(x.name)));
   const yours = Object.values(people.people).filter((x) => !listed.has(personKey(x.name)));
   return (
     <section className="people" aria-labelledby={h}>
-      <h3 id={h}>Characters</h3>
+      <h3 id={h}>People and places</h3>
       <p className="hint">
         {names.length
-          ? `The names that come up most often${whole ? ' in the whole book' : ' up to your place'}. Choose one for a profile: where they appear, who they’re with, your notes and quotes.`
+          ? `The names that come up most often${whole ? ' in the whole book' : ' up to your place'}. Choose a character for their profile: where they appear, who they’re with, your notes and quotes.`
           : 'No names come up often enough yet. Type a name below to open a profile.'}
       </p>
       {shown.length > 0 && (
@@ -149,9 +149,9 @@ function PeopleList({ book, tk, place, whole, people, onOpen }: Common & { whole
           ))}
         </ul>
       )}
-      {names.length > 12 && (
+      {names.length > 10 && (
         <button className="link people__more" onClick={() => setMore((m) => !m)} aria-expanded={more}>
-          {more ? 'Show fewer' : `Show ${names.length - 12} more`}
+          {more ? 'Show fewer' : `Show ${names.length - 10} more`}
         </button>
       )}
       {yours.length > 0 && (
@@ -182,7 +182,7 @@ function PeopleList({ book, tk, place, whole, people, onOpen }: Common & { whole
             className="field"
             value={typed}
             maxLength={60}
-            placeholder={book.chapters.length > 1 ? 'A name, such as Lady Catherine' : 'A name'}
+            placeholder="A name, as the book writes it"
             onChange={(e) => setTyped(e.target.value)}
             onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}
           />
@@ -246,7 +246,6 @@ function PersonProfile({
   }, [tk, name, sp, who, limit]);
   const { mentions, speech } = facts;
   const first = [mentions[0], speech && speech.first >= 0 ? speech.first : undefined].filter((x): x is number => x !== undefined).sort((a, b) => a - b)[0];
-  const later = !whole && facts.all.some((i) => i >= limit);
   const shownChapters = whole ? titles.length : here + 1;
 
   // The reader's notebook quotes that mention them.
@@ -265,7 +264,7 @@ function PersonProfile({
     <article className="person" aria-labelledby={h}>
       <p className="person__back">
         <button className="link" onClick={onBack}>
-          ← {back ? `Back to ${back}` : 'All characters'}
+          ← {back ? `Back to ${back}` : 'Back to people and themes'}
         </button>
       </p>
       <h3 id={h} ref={head} tabIndex={-1} className="person__name">
@@ -283,7 +282,7 @@ function PersonProfile({
           <dt>{speech && speech.first === first ? 'First speaks' : 'First appears'}</dt>
           <dd>
             {first === undefined ? (
-              <span className="muted">{later ? 'Not yet. They appear later in the book.' : 'Not found in the text. Check the spelling, with capitals.'}</span>
+              <span className="muted">{whole ? 'Not found in the book. Check the spelling, with capitals.' : 'Not mentioned up to your place.'}</span>
             ) : (
               <>
                 <span className="person__where">{placeLabel(book, tk, first)}</span> <q className="person__line">{sentenceAround(tk, first, 30)}</q>{' '}
