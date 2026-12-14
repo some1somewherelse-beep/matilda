@@ -57,7 +57,7 @@ export function Reader(p: Props) {
   const chapter = r.interrupt?.kind === 'chapter-end' ? r.interrupt.chapter : r.chapterOf(r.index);
   const chStart = tk.chapterStart[chapter];
   const chEnd = tk.chapterStart[chapter + 1] ?? tk.tokens.length;
-  const chPct = Math.round(((r.index - chStart) / Math.max(1, chEnd - chStart)) * 100);
+  const chPct = r.interrupt?.kind === 'finished' ? 100 : Math.round(((r.index - chStart) / Math.max(1, chEnd - chStart)) * 100);
   const bookPct = (r.index / Math.max(1, tk.tokens.length - 1)) * 100;
   const prefix = useMemo(() => weightPrefix(tk.tokens, settings.pauseStrength), [tk, settings.pauseStrength]);
   const leftInChapter = spanMs(prefix, r.index, chEnd, settings.wpm);
@@ -347,8 +347,9 @@ export function Reader(p: Props) {
 
   // Back about 15 seconds of reading, to a sentence start, never before the chapter start.
   const back15 = useCallback(() => {
-    r.seek(rewindTarget(tk.tokens, prefix, r.index, 15000, settings.wpm, tk.chapterStart[chapter]), true);
-    flash('Back 15 seconds');
+    const to = rewindTarget(tk.tokens, prefix, r.index, 15000, settings.wpm, tk.chapterStart[chapter]);
+    r.seek(to, true);
+    flash(to < r.index ? 'Back 15 seconds' : 'Already at the start of the chapter');
   }, [r, tk, prefix, settings.wpm, chapter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleSkim = useCallback(() => {
