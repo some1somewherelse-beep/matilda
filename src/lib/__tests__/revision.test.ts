@@ -99,3 +99,32 @@ describe('revision pack: timeline', () => {
     });
   });
 });
+
+describe('revision pack: characters', () => {
+  it('gives each character their AI profile with its quotations, and the reader’s notes', () => {
+    const s = revisionPack({
+      ...base,
+      people: [
+        {
+          name: 'Emma',
+          note: 'Means well.\nMeddles.',
+          points: [{ kind: 'role', text: 'The heroine.', at: 3, quote: 'Emma Woodhouse, handsome, clever, and rich', chapter: 0, page: '1' }],
+        },
+        { name: 'Harriet', note: '  ' },
+        { name: 'Mr Knightley', note: 'Tells her the truth.' },
+      ],
+    });
+    expect(s).toHaveLength(1);
+    expect(s[0]).toMatchObject({ heading: 'Characters', ai: true });
+    expect(s[0].blocks).toEqual([
+      { kind: 'h3', text: 'Emma' },
+      { kind: 'li', text: 'Role: The heroine. “Emma Woodhouse, handsome, clever, and rich” (Volume I, Chapter 1, p. 1)' },
+      { kind: 'p', text: 'Your notes: Means well.' },
+      { kind: 'p', text: 'Meddles.' },
+      { kind: 'h3', text: 'Mr Knightley' },
+      { kind: 'p', text: 'Your notes: Tells her the truth.' },
+    ]);
+    expect(revisionPack({ ...base, people: [{ name: 'Mr Knightley', note: 'Kind' }] })[0].ai).toBe(false);
+    expect(packMarkdown({ ...base, people: [{ name: 'Mr Knightley', note: 'Kind' }] })).toContain('## Characters\n\n### Mr Knightley\n\nYour notes: Kind');
+  });
+});

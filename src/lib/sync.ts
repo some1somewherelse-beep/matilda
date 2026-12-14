@@ -143,7 +143,7 @@ async function localItems(): Promise<{ items: Map<string, Local>; owner: Owner }
     const key = String(k);
     if (owner(key)) continue;
     if (key.startsWith('summary:') || key.startsWith('ai:')) out.set(key, { stamp: stamps[key] ?? 1, value: () => rawGet(key) });
-    if (key.startsWith('bookmarks:') || key.startsWith('journal:') || key.startsWith('timeline:') || key.startsWith('cover:') || key.startsWith('essay:')) {
+    if (key.startsWith('bookmarks:') || key.startsWith('journal:') || key.startsWith('timeline:') || key.startsWith('people:') || key.startsWith('cover:') || key.startsWith('essay:')) {
       const v = await rawGet<{ updatedAt: number }>(key);
       if (v) out.set(key, { stamp: v.updatedAt, value: async () => v });
     }
@@ -200,7 +200,7 @@ async function applyRemote(key: string, value: unknown, stamp: number): Promise<
       const q = value as Quote;
       await update<Quote[]>('quotes', (l = []) => [...l.filter((x) => x.id !== id), q].sort((a, b) => b.createdAt - a.createdAt));
     }
-  } else if (['progress', 'summary', 'ai', 'bookmarks', 'journal', 'timeline', 'cover', 'shelves', 'essay', 'wantToRead', 'words', 'exams'].includes(kind)) {
+  } else if (['progress', 'summary', 'ai', 'bookmarks', 'journal', 'timeline', 'people', 'cover', 'shelves', 'essay', 'wantToRead', 'words', 'exams'].includes(kind)) {
     if (gone) {
       await del(key);
       await remember(key, stamp);

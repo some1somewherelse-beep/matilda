@@ -12,7 +12,27 @@ import { chapterText } from '../lib/rsvp';
 const AI_NAME: Record<string, string> = { gemini: 'Gemini', claude: 'Claude', local: 'The model on this device', ollama: 'Your Ollama model' };
 
 /** Characters and themes, chapter by chapter, with a running whole-book view. */
-export function TrackerPanel({ book, current, settings }: { book: StoredBook; current: number; settings: Settings; onOpenSettings?: () => void }) {
+export function TrackerPanel({
+  book,
+  current,
+  settings,
+  onPerson,
+}: {
+  book: StoredBook;
+  current: number;
+  settings: Settings;
+  onOpenSettings?: () => void;
+  /** Open someone's character profile. */
+  onPerson?: (name: string) => void;
+}) {
+  const who = (name: string) =>
+    onPerson ? (
+      <button className="link tracker__who" onClick={() => onPerson(name)} aria-label={`${name}: open profile`}>
+        {name}
+      </button>
+    ) : (
+      name
+    );
   const work = useAiWork(settings.aiProvider);
   const [chapter, setChapter] = useState(current);
   const [view, setView] = useState<'chapter' | 'book'>('chapter');
@@ -75,7 +95,7 @@ export function TrackerPanel({ book, current, settings }: { book: StoredBook; cu
               <dl className="tracker__list">
                 {ai.data.characters.map((x) => (
                   <div key={x.name}>
-                    <dt>{x.name}</dt>
+                    <dt>{who(x.name)}</dt>
                     <dd>{x.note}</dd>
                   </div>
                 ))}
@@ -120,7 +140,7 @@ export function TrackerPanel({ book, current, settings }: { book: StoredBook; cu
               .map((x) => (
                 <div key={x.name}>
                   <dt>
-                    {x.name} <span className="tracker__count">{x.seen.length === 1 ? '1 chapter' : `${x.seen.length} chapters`}</span>
+                    {who(x.name)} <span className="tracker__count">{x.seen.length === 1 ? '1 chapter' : `${x.seen.length} chapters`}</span>
                   </dt>
                   {x.seen.map((s) => (
                     <dd key={s.ch}>

@@ -63,7 +63,20 @@ export function PlayContextLine({ book, index, speakers }: { book: Tokenized; in
 }
 
 /** Who speaks: each character with their speeches and words; choose one to list their speeches. */
-export function WhoSpeaks({ speakers, tk, titles, onJumpTo }: { speakers: Speakers; tk: Tokenized; titles: string[]; onJumpTo: (i: number) => void }) {
+export function WhoSpeaks({
+  speakers,
+  tk,
+  titles,
+  onJumpTo,
+  onPerson,
+}: {
+  speakers: Speakers;
+  tk: Tokenized;
+  titles: string[];
+  onJumpTo: (i: number) => void;
+  /** Open someone's character profile. */
+  onPerson?: (name: string) => void;
+}) {
   const cast = useMemo(() => castList(speakers), [speakers]);
   const [open, setOpen] = useState<number | null>(null);
   const listId = useId();
@@ -87,6 +100,13 @@ export function WhoSpeaks({ speakers, tk, titles, onJumpTo }: { speakers: Speake
                   {c.speeches.toLocaleString()} {c.speeches === 1 ? 'speech' : 'speeches'}, {c.words.toLocaleString()} {c.words === 1 ? 'word' : 'words'}
                 </span>
               </button>
+              {isOpen && onPerson && (
+                <p className="whospeaks__profile">
+                  <button className="link" onClick={() => onPerson(c.name)}>
+                    See {c.name}’s profile
+                  </button>
+                </p>
+              )}
               {isOpen && <Speeches id={`${listId}-${c.id}`} who={c.id} speakers={speakers} tk={tk} titles={titles} onJumpTo={onJumpTo} />}
             </li>
           );

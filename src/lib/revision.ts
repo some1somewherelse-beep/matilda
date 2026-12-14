@@ -1,7 +1,8 @@
 import { keys } from 'idb-keyval';
 import type { Allusion, ContextCard, Gloss, SeminarBrief, Tracker } from './ai';
 import type { Quote } from './types';
-import { getAi, getJournal, getQuizScores, getSummary, getTimeline, listQuotes, rawGet, type QuizScores } from './storage';
+import { getAi, getJournal, getPeople, getQuizScores, getSummary, getTimeline, listQuotes, rawGet, type QuizScores } from './storage';
+import type { PersonPoint } from './people';
 
 /**
  * A revision pack: everything already saved for one book, gathered into one
@@ -24,6 +25,8 @@ export interface PackData {
   journal?: Record<number, string>;
   /** Timeline events in book order: the reader's own and ones found by AI. */
   timeline?: { chapter: number; page?: string; text: string; mine: boolean }[];
+  /** Character profiles: the reader's notes and AI profiles, by name. */
+  people?: { name: string; note?: string; points?: PersonPoint[] }[];
 }
 
 export type Block =
@@ -56,7 +59,7 @@ export async function loadPackData(book: { id: string; title: string; author?: s
       .map((k) => k.slice(`ai:${kind}:${book.id}:`.length))
       .sort((a, b) => byScope(a) - byScope(b));
   const n = book.chapters.length;
-  const [context, summaries, trackers, quotes, glossLists, alluLists, seminars, scores, journal, timeline] = await Promise.all([
+  const [context, summaries, trackers, quotes, glossLists, alluLists, seminars, scores, journal, timeline, people] = await Promise.all([
     getAi<ContextCard>('context', book.id, 'book'),
     Promise.all(Array.from({ length: n }, (_, i) => getSummary(book.id, i))),
     Promise.all(Array.from({ length: n }, (_, i) => getAi<Tracker>('tracker', book.id, i))),
@@ -67,6 +70,7 @@ export async function loadPackData(book: { id: string; title: string; author?: s
     getQuizScores(book.id),
     getJournal(book.id),
     getTimeline(book.id),
+    getPeople(book.id),
   ]);
   return {
     title: book.title,
@@ -82,6 +86,9 @@ export async function loadPackData(book: { id: string; title: string; author?: s
     scores,
     journal: journal.entries,
     timeline: timeline.events.map((e) => ({ chapter: e.chapter, page: e.page, text: e.text, mine: e.source === 'mine' })),
+    people: Object.values(people.people)
+      .map((x) => ({ name: x.name, note: x.note, points: x.ai?.points }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
 
@@ -141,6 +148,22 @@ export function revisionPack(d: PackData): Section[] {
       blocks.push({ kind: 'li', text: `${e.page ? `p. ${e.page}: ` : ''}${e.text}${ai && e.mine ? ' (yours)' : ''}` });
     }
     out.push({ heading: 'Timeline of events', ai, blocks });
+  }
+
+  const people = (d.people ?? []).filter((x) => x.note?.trim() || x.points?.length);
+  if (people.length) {
+    const blocks: Block[] = [];
+    const LABEL = { role: 'Role', trait: 'Trait', change: 'How they change' };
+    for (const x of people) {
+      blocks.push({ kind: 'h3', text: x.name });
+      for (const pt of x.points ?? []) {
+        const where = [pt.chapter !== undefined ? d.chapters[pt.chapter] : '', pt.page ? `p. ${pt.page}` : ''].filter(Boolean).join(', ');
+        blocks.push({ kind: 'li', text: `${LABEL[pt.kind]}: ${pt.text} “${pt.quote}”${where ? ` (${where})` : ''}` });
+      }
+      const note = x.note?.trim();
+      if (note) note.split(/\n+/).forEach((t, i) => blocks.push({ kind: 'p', text: i ? t : `Your notes: ${t}` }));
+    }
+    out.push({ heading: 'Characters', ai: people.some((x) => x.points?.length), blocks });
   }
 
   if (d.quotes.length) {
