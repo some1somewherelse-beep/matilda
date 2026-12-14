@@ -281,8 +281,8 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
           <section>
             <h3>Your library</h3>
             <p className="hint">
-              Books, progress and quotes are kept in this browser. Move them to another device with a backup file: download it here, then
-              restore it on the other device.
+              Books, progress, quotes, bookmarks, summaries and notes are kept in this browser. Move them to another device with a backup file: download it
+              here, then restore it on the other device. Your AI keys and sync details are never put in the file, and restoring never changes them.
             </p>
             <StorageUse open={open} />
             <div className="row">

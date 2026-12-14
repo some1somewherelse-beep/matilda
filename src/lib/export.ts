@@ -1,6 +1,6 @@
 import type { BookMeta, Progress, Quote, Settings, StoredBook } from './types';
-import { allProgress, listBooks, listQuotes, loadBook, saveBook, saveProgress } from './storage';
-import { set } from 'idb-keyval';
+import { allProgress, bookOfKey, listBooks, listQuotes, listStamps, loadBook, saveBook, saveProgress, setStamp } from './storage';
+import { get, keys, set } from 'idb-keyval';
 
 /** "Homer, The Odyssey, Book 1: The Boy and the Goddess, p. 102" */
 export function citation(q: Quote, style: 'plain' | 'md' = 'plain'): string {
@@ -118,19 +118,77 @@ interface Backup {
   progress: Record<string, Progress>;
   quotes: Quote[];
   settings: Partial<Settings>;
+  /** Bookmarks, chapter summaries, AI notes, quiz scores and journal entries, by their stored key. */
+  extras?: Record<string, unknown>;
+  /** When each summary and AI note was written. */
+  stamps?: Record<string, number>;
 }
+
+/** Keys, sync details and anything else secret never go in a backup, and a backup never replaces them. */
+export const SECRET_SETTINGS = ['apiKey', 'geminiKey', 'syncUrl', 'syncKey'] as const;
+export function withoutSecrets(s: Partial<Settings>): Partial<Settings> {
+  const out = { ...s };
+  for (const k of SECRET_SETTINGS) delete out[k];
+  return out;
+}
+
+const EXTRA = /^(bookmarks|summary|ai|quizscores|journal):/;
 
 export async function makeBackup(settings: Settings): Promise<Blob> {
   const metas = await listBooks();
   const books = (await Promise.all(metas.map((m) => loadBook(m.id)))).filter((b): b is StoredBook => !!b);
-  // The API key stays on this device.
-  const { apiKey: _omit, ...rest } = settings;
-  void _omit;
-  const data: Backup = { app: 'matilda', version: 1, exportedAt: Date.now(), books, progress: await allProgress(metas.map((m) => m.id)), quotes: await listQuotes(), settings: rest };
+  const ids = new Set(metas.map((m) => m.id));
+  const extras: Record<string, unknown> = {};
+  for (const k of (await keys()).map(String)) {
+    const id = bookOfKey(k);
+    if (EXTRA.test(k) && id && ids.has(id)) extras[k] = await get(k);
+  }
+  const allStamps = await listStamps();
+  const stamps = Object.fromEntries(Object.entries(allStamps).filter(([k]) => k in extras));
+  const data: Backup = {
+    app: 'matilda',
+    version: 1,
+    exportedAt: Date.now(),
+    books,
+    progress: await allProgress(metas.map((m) => m.id)),
+    quotes: await listQuotes(),
+    settings: withoutSecrets(settings),
+    extras,
+    stamps,
+  };
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
 }
 
-/** Merge a backup in: newer progress wins, quotes and books are added. */
+type Scores = Record<string, { at?: number }>;
+const newer = (a: unknown, b: unknown) => {
+  const t = (v: unknown) =>
+    v && typeof v === 'object' && typeof (v as { updatedAt?: unknown }).updatedAt === 'number' ? (v as { updatedAt: number }).updatedAt : 0;
+  return t(a) > t(b);
+};
+
+/** Merge one saved extra into this device: whichever is newer wins, and nothing here is lost. */
+async function mergeExtra(key: string, theirs: unknown, theirStamp: number | undefined): Promise<void> {
+  const mine = await get(key);
+  if (mine === undefined) {
+    await set(key, theirs);
+    if (theirStamp) await setStamp(key, theirStamp);
+    return;
+  }
+  const kind = key.split(':')[0];
+  if (kind === 'quizscores') {
+    const out: Scores = { ...(mine as Scores) };
+    for (const [c, v] of Object.entries((theirs ?? {}) as Scores)) if (!out[c] || (v?.at ?? 0) > (out[c].at ?? 0)) out[c] = v;
+    await set(key, out);
+  } else if (kind === 'summary' || kind === 'ai') {
+    const here = (await listStamps())[key] ?? 1;
+    if ((theirStamp ?? 1) > here) {
+      await set(key, theirs);
+      await setStamp(key, theirStamp!);
+    }
+  } else if (newer(theirs, mine)) await set(key, theirs);
+}
+
+/** Merge a backup in: newer progress wins, quotes and books are added. This device’s keys are never touched. */
 export async function restoreBackup(file: File): Promise<{ books: number; quotes: number; settings: Partial<Settings> }> {
   let data: Backup;
   try {
@@ -147,15 +205,23 @@ export async function restoreBackup(file: File): Promise<{ books: number; quotes
       await saveBook(b);
       added++;
     }
-    const theirs = data.progress[b.id];
+    const theirs = data.progress?.[b.id];
     const mine = here[b.id];
     if (theirs && (!mine || theirs.updatedAt > mine.updatedAt)) await saveProgress(b.id, theirs);
+  }
+  const shelf = new Set([...existing, ...data.books.map((b) => b.id)]);
+  for (const [k, v] of Object.entries(data.extras ?? {})) {
+    const id = bookOfKey(k);
+    if (EXTRA.test(k) && id && shelf.has(id) && v !== undefined && v !== null) await mergeExtra(k, v, data.stamps?.[k]);
   }
   const quotes = await listQuotes();
   const ids = new Set(quotes.map((q) => q.id));
   const newQuotes = (data.quotes ?? []).filter((q) => !ids.has(q.id));
-  await set('quotes', [...newQuotes, ...quotes].sort((a, b) => b.createdAt - a.createdAt));
-  return { books: added, quotes: newQuotes.length, settings: data.settings ?? {} };
+  await set(
+    'quotes',
+    [...newQuotes, ...quotes].sort((a, b) => b.createdAt - a.createdAt),
+  );
+  return { books: added, quotes: newQuotes.length, settings: withoutSecrets(data.settings ?? {}) };
 }
 
 /** Chapter summaries as revision notes, in book order. */
