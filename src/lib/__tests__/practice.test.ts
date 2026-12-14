@@ -12,6 +12,7 @@ import {
   mergePractice,
   minutes,
   parseFeedback,
+  questionNames,
   putAttempt,
   removeAttempt,
   samePractice,
@@ -50,6 +51,15 @@ describe('question shapes', () => {
     const none = bookThemes([], []);
     expect(none.common).toBe(true);
     expect(none.themes).toContain('power');
+  });
+  it('offers names met often enough, leaving out words of the title', () => {
+    const names = [
+      { name: 'Odysseus', count: 90 },
+      { name: 'Odyssey', count: 12 },
+      { name: 'Mentes', count: 2 },
+      { name: 'Mrs Bennet', count: 5 },
+    ];
+    expect(questionNames(names, 'The Odyssey')).toEqual(['Odysseus', 'Mrs Bennet']);
   });
   it('keeps only real suggested questions', () => {
     expect(

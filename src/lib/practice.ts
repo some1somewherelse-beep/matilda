@@ -73,6 +73,15 @@ export function bookThemes(motifs: string[], tags: string[], max = 8): { themes:
   return themes.length ? { themes, common: false } : { themes: COMMON_THEMES.slice(0, max), common: true };
 }
 
+/** Names to offer for questions: mentioned at least three times, and not a word of the title ("Odyssey"). At most ten. */
+export function questionNames(names: { name: string; count: number }[], title: string): string[] {
+  const inTitle = new Set(title.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+  return names
+    .filter((n) => n.count >= 3 && !inTitle.has(n.name.toLowerCase()))
+    .map((n) => n.name)
+    .slice(0, 10);
+}
+
 /** Questions an AI suggested, kept only if they read as questions or tasks. At most six. */
 export function tidyQuestions(raw: unknown): string[] {
   const list = (raw as { questions?: unknown } | null)?.questions ?? raw;
@@ -227,13 +236,11 @@ function tidyAttempt(v: unknown): Attempt | null {
   if (!isObj(v) || typeof v.id !== 'string') return null;
   const limit = v.limit === null || v.limit === undefined ? null : Number(v.limit) || null;
   const issues = Array.isArray(v.issues)
-    ? v.issues
-        .filter(isObj)
-        .map((x) => ({
-          text: String(x.text ?? ''),
-          status: x.status === 'close' ? ('close' as const) : ('missing' as const),
-          ...(x.wording ? { wording: String(x.wording) } : {}),
-        }))
+    ? v.issues.filter(isObj).map((x) => ({
+        text: String(x.text ?? ''),
+        status: x.status === 'close' ? ('close' as const) : ('missing' as const),
+        ...(x.wording ? { wording: String(x.wording) } : {}),
+      }))
     : undefined;
   const feedback = tidyFeedback(v.feedback);
   return {

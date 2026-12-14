@@ -30,6 +30,7 @@ import {
   fillQuestion,
   parseFeedback,
   putAttempt,
+  questionNames,
   removeAttempt,
   secondsLeft,
   tidyQuestions,
@@ -417,17 +418,11 @@ function useThemes(meta: BookMeta, tk: Tokenized | null, place: number, finished
   return useMemo(() => bookThemes(motifs, tags), [motifs, tags]);
 }
 
-function useNames(tk: Tokenized | null, place: number, finished: boolean) {
-  return useMemo(
-    () =>
-      tk
-        ? bookNames(tk, limitOf(tk, place, finished), 10)
-            .filter((n) => n.count >= 3)
-            .map((n) => n.name)
-        : [],
-    [tk, place, finished],
-  );
+function useNames(tk: Tokenized | null, place: number, finished: boolean, title: string) {
+  return useMemo(() => (tk ? questionNames(bookNames(tk, limitOf(tk, place, finished), 12), title) : []), [tk, place, finished, title]);
 }
+
+const OWN = '\u0000own';
 
 function FromBook({
   meta,
@@ -446,13 +441,15 @@ function FromBook({
   question: string;
   onPick: (q: string) => void;
 }) {
-  const names = useNames(tk, place, finished);
+  const names = useNames(tk, place, finished, meta.title);
   const { themes, common } = useThemes(meta, tk, place, finished, quotes);
   const [character, setCharacter] = useState('');
   const [theme, setTheme] = useState('');
+  // A theme of the reader's own, typed in.
+  const [own, setOwn] = useState<string | null>(null);
   const [trait, setTrait] = useState('');
   const who = names.includes(character) ? character : (names[0] ?? '');
-  const what = theme || themes[0] || '';
+  const what = own ?? (themes.includes(theme) ? theme : (themes[0] ?? ''));
   const values = { title: meta.title, writer: surname(meta.author), character: who, theme: what, trait };
   const shapes = QUESTION_SHAPES.filter((s) => (who || !s.needs.includes('character')) && (what || !s.needs.includes('theme')));
   if (!tk) return <p className="small muted">Opening the book…</p>;
@@ -462,7 +459,7 @@ function FromBook({
         {names.length > 0 && (
           <label className="pr__slot">
             Character
-            <select className="field field--inline" value={who} onChange={(e) => setCharacter(e.target.value)}>
+            <select className="field" value={who} onChange={(e) => setCharacter(e.target.value)}>
               {names.map((n) => (
                 <option key={n}>{n}</option>
               ))}
@@ -471,13 +468,29 @@ function FromBook({
         )}
         <label className="pr__slot">
           Theme
-          <input className="field" list="pr-themes" value={theme} placeholder={themes[0]} onChange={(e) => setTheme(e.target.value)} />
-          <datalist id="pr-themes">
+          <select
+            className="field"
+            value={own === null ? what : OWN}
+            onChange={(e) => {
+              if (e.target.value === OWN) setOwn('');
+              else {
+                setOwn(null);
+                setTheme(e.target.value);
+              }
+            }}
+          >
             {themes.map((t) => (
-              <option key={t} value={t} />
+              <option key={t}>{t}</option>
             ))}
-          </datalist>
+            <option value={OWN}>Another theme…</option>
+          </select>
         </label>
+        {own !== null && (
+          <label className="pr__slot">
+            Your theme
+            <input className="field" value={own} placeholder="memory, disguise" onChange={(e) => setOwn(e.target.value)} autoFocus />
+          </label>
+        )}
         {who && (
           <label className="pr__slot">
             A quality
@@ -531,7 +544,7 @@ function Suggest({
   onPick: (q: string) => void;
   onClose: () => void;
 }) {
-  const names = useNames(tk, place, finished);
+  const names = useNames(tk, place, finished, meta.title);
   const { themes, common } = useThemes(meta, tk, place, finished, quotes);
   const [state, setState] = useState<{ busy?: boolean; error?: string; list?: string[] }>({});
   const work = useAiWork(settings.aiProvider);
@@ -689,9 +702,11 @@ function Writing({
     return () => window.clearInterval(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const persist = (force = false) => {
+  // Set once finished, so nothing saved afterwards undoes it.
+  const done = useRef(false);
+  const persist = () => {
     const a = latest.current;
-    if (!force && !a.text.trim() && !stored.current) return;
+    if (done.current || (!a.text.trim() && !stored.current)) return;
     stored.current = true;
     void onSave({ ...a, updatedAt: Date.now() });
   };
@@ -790,7 +805,7 @@ function Writing({
           className="btn btn--primary"
           disabled={!text.trim()}
           onClick={() => {
-            stored.current = true;
+            done.current = true;
             void onFinish({ ...latest.current, updatedAt: Date.now() });
           }}
         >
@@ -1029,8 +1044,9 @@ function Review({
             )}
             {f.dropped > 0 && (
               <p className="small muted">
-                {f.dropped === 1 ? 'One quotation' : `${f.dropped} quotations`} in the feedback weren’t in your answer or the book, so{' '}
-                {f.dropped === 1 ? 'it was' : 'they were'} left out.
+                {f.dropped === 1
+                  ? 'One quotation in the feedback wasn’t in your answer or the book, so it was left out.'
+                  : `${f.dropped} quotations in the feedback weren’t in your answer or the book, so they were left out.`}
               </p>
             )}
             <p className="hint">AI feedback is a second opinion, not a mark.</p>
