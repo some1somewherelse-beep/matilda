@@ -70,3 +70,28 @@ describe('renumber', () => {
     expect(r.answer).toBe('It was cut [1]. Risks grew. Both [1, 2].');
   });
 });
+
+import { briefSections } from '../retrieve';
+describe('briefing input', () => {
+  const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
+  it('sends the full text to the cloud models when it fits', () => {
+    const r = briefSections([{ title: 'One', text: words(500) }, { title: 'Two', text: words(500) }], [], 'gemini');
+    expect(r.outline).toBe(false);
+    expect(r.sections.map((s) => s.n)).toEqual([1, 2]);
+    expect(r.sections[0].text.split(' ').length).toBe(500);
+  });
+  it('sends an outline of summaries and openings that fits the small model', () => {
+    const chapters = Array.from({ length: 40 }, (_, i) => ({ title: `Chapter ${i + 1}`, text: words(5000) }));
+    const summaries = chapters.map((_, i) => (i % 2 ? words(105) : undefined));
+    const r = briefSections(chapters, summaries, 'local');
+    expect(r.outline).toBe(true);
+    const total = r.sections.reduce((a, s) => a + s.text.split(/\s+/).filter(Boolean).length + s.title.split(' ').length, 0);
+    expect(total).toBeLessThanOrEqual(1800);
+    expect(r.sections).toHaveLength(40);
+    expect(r.sections[0].text.endsWith('…')).toBe(true);
+  });
+  it('uses an outline for Gemini past its budget, and for Ollama', () => {
+    expect(briefSections([{ title: 'A', text: words(160000) }], [], 'gemini').outline).toBe(true);
+    expect(briefSections([{ title: 'A', text: words(50) }], [], 'ollama').outline).toBe(true);
+  });
+});

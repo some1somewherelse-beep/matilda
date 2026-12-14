@@ -490,3 +490,30 @@ export function lensReading(k: Keys, book: BookRef, chapter: string, passage: st
     schema: note({ reading: str, observations: list({ quote: str, comment: str }), counter: str, terms: list({ term: str, meaning: str }) }),
   });
 }
+
+// ---- Brief me ----------------------------------------------------------
+
+export interface Brief {
+  bottomLine: string;
+  points: { text: string; quote: string }[];
+  actions: { who: string; what: string; when: string }[];
+  risks: { text: string; quote: string }[];
+  read: { section: number; why: string }[];
+}
+
+/**
+ * A professional briefing on a whole document. Sections are numbered so the
+ * answer can point back to them. With `outline`, only titles and summaries or
+ * opening words are sent, and the briefing is written from those alone.
+ */
+export function briefDocument(k: Keys, book: BookRef, sections: { n: number; title: string; text: string }[], outline: boolean, signal?: AbortSignal) {
+  const body = sections.map((s) => `<section n="${s.n}" title="${esc(s.title)}">\n${s.text}\n</section>`).join('\n');
+  const item = { text: str, quote: str };
+  return askClaude<Brief>({
+    ...k,
+    signal,
+    system: `You write briefings on documents for busy professionals and students. Write plainly and precisely, in British English, without preamble, as a careful analyst would. Use only the document you are given. Never invent facts, names, dates, figures, decisions or deadlines: if the document doesn't state something, leave it out.`,
+    prompt: `<document title="${esc(book.title)}"${book.author ? ` author="${esc(book.author)}"` : ''}${outline ? ' contents="section titles with summaries or opening words only"' : ''}>\n${body}\n</document>\n\n${outline ? 'You have only each section’s title and a summary or its opening words, not the full text. Brief from these alone, don’t guess at what the sections go on to say, and leave every "quote" empty.\n\n' : ''}Write a briefing. "bottomLine" is the bottom line in exactly two sentences. "points" are three to six key points, most important first: "text" is one or two sentences, and "quote" is a short supporting quotation copied exactly, word for word, from the text, or an empty string if none fits. "actions" are decisions made and actions required, only where the text states them, with "who", "what" and "when" as the text gives them (an empty string where it doesn't say); an empty list if there are none. "risks" are risks, caveats and open questions, each with "text" and an optional exact "quote" as above. "read" lists the two to four sections most worth reading in full, by their n number, each with one sentence on why.`,
+    schema: note({ bottomLine: str, points: list(item), actions: list({ who: str, what: str, when: str }), risks: list(item), read: list({ section: { type: 'integer' }, why: str }) }),
+  });
+}

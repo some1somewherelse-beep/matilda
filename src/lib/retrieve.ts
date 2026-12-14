@@ -175,3 +175,38 @@ export function renumber<T>(answer: string, cites: T[], ok: (c: T) => boolean): 
     .trim();
   return { answer: fixed, refs, dropped: cites.length - refs.length };
 }
+
+/** Words of text each AI is sent for a briefing on a whole document (the theme finder's budgets for the cloud models). */
+export function briefBudget(provider: string | undefined): number {
+  return provider === 'claude' ? 100000 : provider === 'gemini' ? 150000 : provider === 'ollama' ? 12000 : 1800;
+}
+
+const cut = (t: string, n: number) => {
+  const w = t.split(/\s+/).filter(Boolean);
+  return w.length > n ? `${w.slice(0, n).join(' ')}…` : w.join(' ');
+};
+
+/**
+ * What to send for a briefing: every section in full when the cloud models can take it all;
+ * otherwise an outline of titles with existing summaries, or each section's first words,
+ * trimmed so the whole outline fits the budget. Sections are numbered from 1.
+ */
+export function briefSections(chapters: { title: string; text: string }[], summaries: (string | undefined)[], provider: string | undefined) {
+  const budget = briefBudget(provider);
+  const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  const total = chapters.reduce((a, c) => a + count(c.text), 0);
+  const cloud = provider === 'gemini' || provider === 'claude';
+  if (cloud && total <= budget) return { outline: false, sections: chapters.map((c, i) => ({ n: i + 1, title: c.title, text: c.text })).filter((s) => s.text.trim()) };
+  const each = Math.max(12, Math.min(100, Math.floor((budget * 0.9) / Math.max(1, chapters.length))));
+  let used = 0;
+  const sections = chapters.map((c, i) => {
+    const s = summaries[i]?.trim();
+    // A summary may run a little longer than an opening, since it covers the whole section.
+    const text = s ? cut(s, Math.round(each * 1.3)) : cut(c.text, each);
+    const n = count(text) + count(c.title);
+    if (used + n > budget) return { n: i + 1, title: c.title, text: '' };
+    used += n;
+    return { n: i + 1, title: c.title, text };
+  });
+  return { outline: true, sections };
+}
