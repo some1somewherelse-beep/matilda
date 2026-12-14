@@ -99,7 +99,7 @@ const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
 const newUid = (what: string, now: Date) => `${what}-${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 10)}@matilda`;
 
 /** "21:15" is at or before `now`'s clock time today. */
-const timePassed = (time: string, now: Date) => {
+export const timePassed = (time: string, now: Date) => {
   const [h, m] = time.split(':').map(Number);
   return h * 60 + (m || 0) <= now.getHours() * 60 + now.getMinutes();
 };

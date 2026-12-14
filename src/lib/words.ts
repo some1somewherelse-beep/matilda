@@ -164,11 +164,14 @@ export function dueWords(list: WordList, now = Date.now()): WordEntry[] {
   return list.items.filter((x) => isDue(x, now)).sort((a, b) => a.due - b.due || b.seenAt - a.seenAt);
 }
 
-/** "Knew it" moves a word up a box and further away; "Not yet" puts it back in the first box, due tomorrow. */
+/**
+ * "Knew it" moves a word up a box and further away (a new word known at once skips to the second box, due in three
+ * days); "Not yet" puts it back in the first box, due tomorrow.
+ */
 export function reviewWord(list: WordList, id: string, knew: boolean, now = Date.now()): WordList {
   const items = list.items.map((x) => {
     if (x.id !== id) return x;
-    const box = knew ? Math.min(BOX_DAYS.length - 1, x.box + 1) : 1;
+    const box = knew ? Math.min(BOX_DAYS.length - 1, Math.max(2, x.box + 1)) : 1;
     return { ...x, box, due: dayStart(now, BOX_DAYS[box]), updatedAt: now };
   });
   return { ...list, items, updatedAt: now };
@@ -244,6 +247,9 @@ export const sameWords = (a: WordList, b: WordList) => JSON.stringify([a.items, 
 
 /* ---- Showing and exporting ---- */
 
+/** A word as shown and exported: kept with a straight apostrophe for matching, shown with a curly one like the book. */
+export const showWord = (w: string) => w.replace(/'/g, '’');
+
 /** The sentence with the word (and its endings) blanked out, for the back of a card. */
 export function blankWord(sentence: string, word: string): string {
   const w = headword(word);
@@ -306,7 +312,7 @@ export function csvField(s: string): string {
  * the separator and the column names.
  */
 export function wordsCsv(items: WordEntry[], titleOf: (e: WordEntry) => string = (e) => e.bookTitle ?? ''): string {
-  const rows = items.map((x) => [x.word, x.definition ?? '', x.sentences[0] ?? '', titleOf(x)].map(csvField).join(','));
+  const rows = items.map((x) => [showWord(x.word), x.definition ?? '', x.sentences[0] ?? '', titleOf(x)].map(csvField).join(','));
   return ['#separator:comma', '#html:false', '#columns:Word,Definition,Sentence,Book', ...rows].join('\r\n') + '\r\n';
 }
 
@@ -315,7 +321,7 @@ export function wordsText(items: WordEntry[], titleOf: (e: WordEntry) => string 
   return (
     items
       .map((x) => {
-        const head = `${x.word}${x.pos ? ` (${x.pos})` : ''}${x.definition ? `: ${x.definition}` : ''}`;
+        const head = `${showWord(x.word)}${x.pos ? ` (${x.pos})` : ''}${x.definition ? `: ${x.definition}` : ''}`;
         const s = x.sentences[0];
         const t = titleOf(x);
         return [head, s ? `  “${s}”` : '', t ? `  ${t}` : ''].filter(Boolean).join('\n');
