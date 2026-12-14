@@ -400,6 +400,18 @@ export function explainWord(k: Keys, book: BookRef, word: string, sentence: stri
   });
 }
 
+/** One sentence in plain modern English, to help the reader follow (not to quote). `before` is the text just before it, for pronouns. */
+export async function plainly(k: Keys, book: BookRef, sentence: string, before: string, signal?: AbortSignal) {
+  const reply = await askClaude<string>({
+    ...k,
+    effort: 'low',
+    signal,
+    system: `You help a student follow a difficult text. ${READER}\n\nRewrite the sentence you are given in plain modern English, in one or two short sentences. Keep its meaning and who does what to whom, and name who pronouns refer to when the earlier text makes it clear. Don't add interpretation, don't comment on style, and don't use quotation marks.`,
+    prompt: `<book title="${esc(book.title)}"${book.author ? ` author="${esc(book.author)}"` : ''}>\n<before>${before}</before>\n<sentence>${sentence}</sentence>\n</book>\n\nSay the sentence plainly.`,
+  });
+  return reply.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+}
+
 export interface Passage {
   chapter: string;
   quote: string;

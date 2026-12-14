@@ -1,1 +1,263 @@
 /* Styles for the lookup work package. */
+
+/* The paused page's actions sit below its scroll box, so they're always in view. */
+.sheet__actions {
+  flex: none;
+  cursor: auto;
+}
+.sheet__actions .sheet__hint {
+  margin-top: 0.4rem;
+}
+.sheet__hint-short {
+  display: none;
+}
+/* Short phones: keep the page in view with a shorter hint. */
+@media (max-height: 700px) {
+  .sheet__hint-long {
+    display: none;
+  }
+  .sheet__hint-short {
+    display: inline;
+  }
+}
+.backchip {
+  display: flex;
+  justify-content: center;
+  margin: 0.5rem 0 0;
+}
+.backchip__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--paper));
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-1);
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.backchip__btn:hover {
+  background: color-mix(in srgb, var(--accent) 16%, var(--paper));
+}
+.backchip__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.backchip__btn svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+/* Say it plainly */
+.plainly {
+  max-width: 36em;
+  margin: 0.4rem auto 1rem;
+  padding: 0.6rem 1rem 0.7rem;
+  border-left: 2px solid var(--rule);
+  background: color-mix(in srgb, var(--ink) 3%, var(--paper));
+  font-size: 0.95rem;
+  text-align: left;
+}
+.plainly__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.plainly__head h2 {
+  margin: 0;
+  font-size: var(--t-1);
+  font-weight: 400;
+  font-style: italic;
+  color: var(--soft);
+}
+.plainly__text {
+  margin: 0.3rem 0 0;
+  line-height: 1.5;
+}
+.plainly__note {
+  margin: 0.35rem 0 0;
+  font-size: var(--t-1);
+  font-style: italic;
+  color: var(--soft);
+}
+.plainly .hint {
+  margin: 0.3rem 0 0;
+}
+
+/* Define card: what the book itself says */
+.define__own {
+  margin: 0.4rem 0 0.2rem;
+}
+.define__sub {
+  margin: 0.5rem 0 0.2rem;
+  font-size: var(--t-1);
+  font-weight: 600;
+  color: var(--soft);
+}
+.define__term {
+  margin: 0.4rem 0 0;
+  line-height: 1.5;
+}
+.define__term em {
+  color: var(--soft);
+}
+.mentions {
+  list-style: none;
+  margin: 0.2rem 0 0;
+  padding: 0;
+}
+.mentions li {
+  padding: 0.35rem 0;
+  border-bottom: 1px dotted var(--rule);
+  line-height: 1.45;
+}
+.mentions li:last-child {
+  border-bottom: 0;
+}
+.mentions__where {
+  display: block;
+  font-size: var(--t-1);
+  font-style: italic;
+  color: var(--soft);
+}
+.mentions__text {
+  margin-right: 0.4rem;
+}
+.define__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+}
+.define .link,
+.plainly .link,
+.mentions .link {
+  min-height: 1.75rem;
+}
+
+/* Search: grouped results, trace a word, terms */
+.search__count {
+  margin: 0.8rem 0 0;
+}
+.search__group h3.search__ch {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 1.1rem 0 0;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 400;
+}
+.search__n {
+  font-style: normal;
+  white-space: nowrap;
+}
+.search__group .search__results {
+  margin-top: 0;
+}
+.search__pg {
+  font-size: var(--t-1);
+  color: var(--soft);
+}
+.search__more {
+  margin-top: 0.8rem;
+}
+.search__results button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.trace {
+  margin: 0.9rem 0 0.2rem;
+  padding: 0.6rem 0.8rem;
+  background: color-mix(in srgb, var(--ink) 4%, var(--paper));
+  border-radius: 4px;
+}
+.trace__sum {
+  margin: 0 0 0.4rem;
+}
+.trace__strip {
+  display: block;
+  width: 100%;
+  height: 28px;
+}
+.trace__bar {
+  fill: color-mix(in srgb, var(--ink) 6%, var(--paper));
+}
+.trace__ch {
+  stroke: var(--rule);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.trace__tick {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.trace__forms {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.trace__forms input {
+  width: 1.1rem;
+  height: 1.1rem;
+  vertical-align: -0.15em;
+}
+.trace__per {
+  margin-top: 0.4rem;
+  font-size: 0.92rem;
+}
+.trace__per summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 0.2rem 0;
+}
+.trace__per ul {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  columns: 2 12rem;
+}
+.trace__per li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  break-inside: avoid;
+  padding: 0.15rem 0.6rem 0.15rem 0;
+}
+.trace__per .link {
+  text-align: left;
+}
+
+.terms {
+  margin-top: 1.4rem;
+}
+.terms h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+}
+.terms__list {
+  margin: 0;
+}
+.terms__list > div {
+  padding: 0.4rem 0;
+  border-bottom: 1px dotted var(--rule);
+}
+.terms__list dt {
+  font-weight: 600;
+}
+.terms__list dd {
+  margin: 0.1rem 0 0;
+  font-size: 0.92rem;
+  color: var(--soft);
+}
