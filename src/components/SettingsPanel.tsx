@@ -8,6 +8,7 @@ import { FONTS, loadFont } from '../lib/fonts';
 import { SpeedSlider } from './SpeedSlider';
 import { AiSettings } from './AiSettings';
 import { Icon } from './Icon';
+import { useDialog } from '../hooks/useDialog';
 
 interface Props {
   open: boolean;
@@ -42,12 +43,9 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
     if (open) FONTS.forEach(loadFont);
   }, [open]);
 
-  // Don't leave keyboard focus inside the closed panel.
-  useEffect(() => {
-    if (!open && document.activeElement instanceof HTMLElement && document.activeElement.closest('.drawer--settings')) {
-      document.activeElement.blur();
-    }
-  }, [open]);
+  // Focus moves in when the panel opens, stays inside, and goes back to what opened it.
+  const sheet = useRef<HTMLElement>(null);
+  useDialog(sheet, open);
 
   useEffect(() => {
     if (!open || test) return;
@@ -59,7 +57,15 @@ export function SettingsPanel({ open, settings: s, update, onClose, onBackup, on
   return (
     <>
       <div className={`scrim ${open ? 'is-open' : ''}`} onClick={onClose} aria-hidden="true" />
-      <aside className={`drawer drawer--settings ${open ? 'is-open' : ''}`} aria-label="Settings" aria-hidden={!open} inert={!open}>
+      <aside
+        ref={sheet}
+        className={`drawer drawer--settings ${open ? 'is-open' : ''}`}
+        aria-label="Settings"
+        aria-hidden={!open}
+        inert={!open}
+        role={open ? 'dialog' : undefined}
+        aria-modal={open || undefined}
+      >
         <div className="drawer__head">
           <h2>Settings</h2>
           <button className="btn btn--ghost" onClick={onClose} aria-label="Close settings">

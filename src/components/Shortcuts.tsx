@@ -1,5 +1,9 @@
+import { useRef } from 'react';
+import { useDialog } from '../hooks/useDialog';
 
 export function Shortcuts({ onClose }: { onClose: () => void }) {
+  const card = useRef<HTMLDivElement>(null);
+  useDialog(card);
   const rows: [string, string][] = [
     ['Space', 'Read or pause'],
     ['← →', 'Back or forward a sentence'],
@@ -17,7 +21,7 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
   ];
   return (
     <div className="modal" onClick={onClose}>
-      <div className="modal__card" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
+      <div ref={card} className="modal__card" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
         <h2>Keyboard shortcuts</h2>
         <dl className="keys">
           {rows.map(([k, v]) => (

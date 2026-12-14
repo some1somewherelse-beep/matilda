@@ -34,6 +34,7 @@ import { firstRealChapter } from './lib/study';
 import { download, makeBackup, restoreBackup } from './lib/export';
 import { useSync } from './hooks/useSync';
 import { applyUpdate } from './lib/swUpdate';
+import { Toast } from './components/Toast';
 
 // The study page is opt-in, so it loads only when opened.
 const Study = lazy(() => import('./components/Study').then((m) => ({ default: m.Study })));
@@ -455,13 +456,9 @@ export default function App() {
         </div>
       )}
 
-      {notice && !undo && (
-        <div className="toast" role="status">
-          {notice}
-        </div>
-      )}
+      {notice && !undo && <Toast>{notice}</Toast>}
       {undo && (
-        <div className="toast" role="status">
+        <Toast>
           {undo.label}{' '}
           <button
             className="link toast__undo"
@@ -472,7 +469,7 @@ export default function App() {
           >
             Undo
           </button>
-        </div>
+        </Toast>
       )}
 
       {pasting && (

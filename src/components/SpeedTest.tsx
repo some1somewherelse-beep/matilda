@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SPEED_PRESETS } from '../lib/settings';
+import { useDialog } from '../hooks/useDialog';
 
 // The opening of Pride and Prejudice (public domain).
 const PASSAGE = [
@@ -42,6 +43,7 @@ type Stage = { kind: 'intro' } | { kind: 'reading'; start: number } | { kind: 'q
 export function SpeedTest({ onUse, onClose }: { onUse: (wpm: number) => void; onClose: () => void }) {
   const [stage, setStage] = useState<Stage>({ kind: 'intro' });
   const card = useRef<HTMLDivElement>(null);
+  useDialog(card);
   useEffect(() => {
     card.current?.querySelector<HTMLElement>('[tabindex], button')?.focus({ preventScroll: true });
     card.current?.scrollTo(0, 0);

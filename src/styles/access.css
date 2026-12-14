@@ -1,1 +1,47 @@
 /* Styles for the access work package. */
+
+/* ---- Touch: every control at least 44 px to tap (M17), fields at 16 px or more so iOS doesn't zoom (M18) ---- */
+@media (pointer: coarse) {
+  .btn,
+  .mini-toc button {
+    min-height: 44px;
+  }
+  .btn--sm {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+  /* Links grow to a full tap height; the text stays where it was in the line. */
+  .link,
+  .define a,
+  .hint a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    vertical-align: middle;
+  }
+  .toast__undo {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 0.4rem;
+  }
+  /* The scrubber stays a thin line but is taller to grab. */
+  .rail::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -11px;
+    bottom: -11px;
+  }
+  .spine {
+    min-width: 44px;
+  }
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea,
+  .field,
+  .field--inline {
+    font-size: max(16px, 1em);
+  }
+}

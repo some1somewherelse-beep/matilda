@@ -5,6 +5,7 @@ import { hasAi } from '../lib/settings';
 import type { Settings, StoredBook } from '../lib/types';
 import { formatDuration, spanMs, type Tokenized } from '../lib/rsvp';
 import { Icon } from './Icon';
+import { useDialog } from '../hooks/useDialog';
 import { TrackerPanel } from './TrackerPanel';
 import { ThemeFinder } from './ThemeFinder';
 import { firstRealChapter } from '../lib/study';
@@ -51,6 +52,8 @@ export function ChapterDrawer(p: Props) {
     if (p.tabRequest) setTab(p.tabRequest.tab);
   }, [p.tabRequest]);
   const list = useRef<HTMLOListElement>(null);
+  const sheet = useRef<HTMLElement>(null);
+  useDialog(sheet, p.open);
 
   // Chapters read so far (up to and including this one) with no summary yet, skipping front matter and near-empty title pages.
   const first = firstRealChapter(p.book.chapters);
@@ -101,7 +104,15 @@ export function ChapterDrawer(p: Props) {
   return (
     <>
       <div className={`scrim ${p.open ? 'is-open' : ''}`} onClick={p.onClose} aria-hidden="true" />
-      <aside className={`drawer ${p.open ? 'is-open' : ''}`} aria-label="Chapters" aria-hidden={!p.open} inert={!p.open}>
+      <aside
+        ref={sheet}
+        className={`drawer ${p.open ? 'is-open' : ''}`}
+        aria-label="Chapters"
+        aria-hidden={!p.open}
+        inert={!p.open}
+        role={p.open ? 'dialog' : undefined}
+        aria-modal={p.open || undefined}
+      >
         <div className="drawer__head">
           <div className="tabs" role="tablist">
             <button role="tab" aria-selected={tab === 'chapters'} className={tab === 'chapters' ? 'is-on' : ''} onClick={() => setTab('chapters')}>

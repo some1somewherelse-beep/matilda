@@ -17,6 +17,7 @@ import { Icon } from './Icon';
 import { Interruption } from './Interruption';
 import { Rail } from './Rail';
 import { Shortcuts } from './Shortcuts';
+import { Toast } from './Toast';
 import { DefineCard } from './DefineCard';
 import { SPEED_PRESETS, hasAi } from '../lib/settings';
 
@@ -580,11 +581,7 @@ export function Reader(p: Props) {
         <SpeedSlider value={settings.wpm} onChange={(wpm) => p.update({ wpm })} compact />
       </div>
 
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
+      {toast && <Toast>{toast}</Toast>}
 
       {help && <Shortcuts onClose={() => setHelp(false)} />}
       {quiz !== null && (

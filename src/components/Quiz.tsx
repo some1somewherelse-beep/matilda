@@ -1,6 +1,7 @@
 import { openAiSettings } from '../lib/openAi';
 import { useAiWork } from '../hooks/useAiWork';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useDialog } from '../hooks/useDialog';
 import { aiKeys, hasAi } from '../lib/settings';
 import type { Settings, StoredBook } from '../lib/types';
 import type { QuizQuestion } from '../lib/ai';
@@ -17,6 +18,8 @@ export function Quiz({ book, chapter, settings, onClose }: { book: StoredBook; c
     return quizChapter(aiKeys(settings), book, c.title, chapterText(c), signal);
   });
   const [picked, setPicked] = useState<Record<number, number>>({});
+  const card = useRef<HTMLDivElement>(null);
+  useDialog(card);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -33,7 +36,7 @@ export function Quiz({ book, chapter, settings, onClose }: { book: StoredBook; c
 
   return (
     <div className="modal" onClick={onClose}>
-      <div className="modal__card modal__card--wide quiz" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`Quiz on ${c.title}`}>
+      <div ref={card} className="modal__card modal__card--wide quiz" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Quiz on ${c.title}`}>
         <p className="pause-card__kicker">Quick quiz</p>
         <h2>{c.title}</h2>
 
