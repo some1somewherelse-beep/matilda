@@ -33,6 +33,7 @@ import { Library } from './components/Library';
 import { Reader } from './components/Reader';
 import { SettingsPanel } from './components/SettingsPanel';
 import { PasteDialog } from './components/PasteDialog';
+import { detectThread } from './lib/email';
 import { FindAnything } from './components/FindAnything';
 import { quotePlace } from './lib/search';
 import { sameText } from './lib/twin';
@@ -339,7 +340,7 @@ export default function App() {
    * in the last day and is still on the shelf, open that one again.
    */
   const addPasted = useCallback(
-    async (text: string, html: string | undefined, title: string, open: boolean, onDevice?: boolean) => {
+    async (text: string, html: string | undefined, title: string, open: boolean, onDevice?: boolean, tidy?: boolean) => {
       const key = pasteKey(text);
       const shelf = await listBooks();
       const again = recentPaste(loadPasteLog(), key, Date.now(), (id) => shelf.some((b) => b.id === id));
@@ -351,7 +352,7 @@ export default function App() {
       }
       let id: string;
       try {
-        id = (await addBook(pastedBook(text, html, settings, title), onDevice)).id;
+        id = (await addBook(pastedBook(text, html, settings, title, tidy !== false), onDevice)).id;
       } catch (e) {
         setError((e as Error).message);
         return;
@@ -360,8 +361,9 @@ export default function App() {
       await refresh();
       if (!open) return;
       await openBook(id);
+      const emails = tidy === false ? 0 : detectThread(text);
       setUndo({
-        label: 'Added from the clipboard',
+        label: emails ? `Tidied an email thread: ${emails} messages` : 'Added from the clipboard',
         run: async () => {
           savePasteLog(forgetPaste(loadPasteLog(), key));
           abort.current?.abort();
@@ -683,9 +685,9 @@ export default function App() {
       {pasting && (
         <PasteDialog
           onClose={() => setPasting(false)}
-          onSave={(title, text, html, onDevice) => {
+          onSave={(title, text, html, onDevice, tidy) => {
             setPasting(false);
-            void addPasted(text, html, title, false, onDevice);
+            void addPasted(text, html, title, false, onDevice, tidy);
           }}
         />
       )}

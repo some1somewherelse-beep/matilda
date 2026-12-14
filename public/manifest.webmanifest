@@ -55,6 +55,9 @@
         ],
         "application/vnd.oasis.opendocument.text": [
           ".odt"
+        ],
+        "message/rfc822": [
+          ".eml"
         ]
       }
     }
@@ -81,7 +84,9 @@
             ".rtf",
             ".odt",
             ".fb2",
-            ".html"
+            ".html",
+            "message/rfc822",
+            ".eml"
           ]
         }
       ]

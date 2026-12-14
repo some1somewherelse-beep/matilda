@@ -1,14 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useDialog } from '../hooks/useDialog';
 import { OnDeviceToggle } from './OnDevice';
+import { TidyEmailOption } from './TidyEmail';
+import { detectThread } from '../lib/email';
 
 const same = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
 
-/** `title` is what the reader typed (perhaps nothing); `html` is the formatting the text was pasted with, while the text is unchanged. */
-export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: (title: string, text: string, html?: string, onDevice?: boolean) => void }) {
+/**
+ * `title` is what the reader typed (perhaps nothing); `html` is the formatting the text was pasted with, while the text is unchanged;
+ * `tidy` is false when the text is an email thread the reader chose to keep as it is.
+ */
+export function PasteDialog({
+  onClose,
+  onSave,
+}: {
+  onClose: () => void;
+  onSave: (title: string, text: string, html?: string, onDevice?: boolean, tidy?: boolean) => void;
+}) {
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [onDevice, setOnDevice] = useState(false);
+  const [tidy, setTidy] = useState(true);
+  const later = useDeferredValue(text);
+  const messages = useMemo(() => detectThread(later), [later]);
   const words = text.split(/\s+/).filter(Boolean).length;
   const card = useRef<HTMLFormElement>(null);
   // The formatted copy of the last paste, used only while the box still holds exactly what was pasted.
@@ -30,7 +44,14 @@ export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: 
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
-          if (words) onSave(title.trim(), text, pasted.current && same(pasted.current.text, text) ? pasted.current.html : undefined, onDevice);
+          if (words)
+            onSave(
+              title.trim(),
+              text,
+              pasted.current && same(pasted.current.text, text) ? pasted.current.html : undefined,
+              onDevice,
+              (later === text ? messages : detectThread(text)) > 0 && tidy,
+            );
         }}
       >
         <h2>Paste text</h2>
@@ -52,6 +73,7 @@ export function PasteDialog({ onClose, onSave }: { onClose: () => void; onSave: 
             placeholder="An article, an email thread, a chapter…"
           />
         </label>
+        {messages > 0 && <TidyEmailOption messages={messages} checked={tidy} onChange={setTidy} />}
         <OnDeviceToggle checked={onDevice} onChange={setOnDevice} />
         <div className="row row--between">
           <span className="muted">{words.toLocaleString()} words</span>
