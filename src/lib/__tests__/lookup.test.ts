@@ -143,7 +143,7 @@ describe('terms', () => {
     expect(by('PMO')?.long).toBe('Programme Management Office');
   });
   it('finds contract definitions', () => {
-    expect(by('Company')?.long).toBe('This agreement is made between Acme Holdings Ltd, a company registered in England');
+    expect(by('Company')?.long).toBe('Acme Holdings Ltd, a company registered in England');
     expect(by('Employee')?.long).toBe('you');
     expect(by('Effective Date')?.long).toBe('the date on which both parties have signed');
   });

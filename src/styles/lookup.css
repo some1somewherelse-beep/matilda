@@ -216,8 +216,15 @@
   columns: 2 12rem;
 }
 .trace__per li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
   break-inside: avoid;
-  padding: 0.15rem 0;
+  padding: 0.15rem 0.6rem 0.15rem 0;
+}
+.trace__per .link {
+  text-align: left;
 }
 
 .terms {

@@ -61,9 +61,10 @@ export function searchBook(tk: Tokenized, query: string, limit = 2000): { hits: 
         para: p,
         chapter: para.chapter,
         index: tk.paraStart[p] + Math.max(0, wordAt(at)),
-        before: (at > 60 ? '…' : '') + flat(para.text.slice(Math.max(0, at - 60), at)),
+        // Snippets start and end on whole words.
+        before: at > 60 ? '…' + flat(para.text.slice(at - 60, at)).replace(/^\S*\s/, '') : flat(para.text.slice(0, at)),
         hit: flat(m[0]),
-        after: flat(para.text.slice(end, end + 80)) + (end + 80 < para.text.length ? '…' : ''),
+        after: end + 80 < para.text.length ? flat(para.text.slice(end, end + 80)).replace(/\s\S*$/, '') + '…' : flat(para.text.slice(end)),
       });
     }
   }

@@ -58,7 +58,7 @@ export function DefineCard({
     rare?: boolean;
   };
   // A name never written in lower case won't be in an everyday dictionary; acronyms neither.
-  const skipDictionary = (!!name && rare) || term?.kind === 'acronym';
+  const skipDictionary = (!!name && rare) || term?.kind === 'acronym' || !!term?.term.includes(' ');
 
   // An "Explain it in this sentence" answer belongs to one word in one sentence: a late answer for another is dropped.
   const req = useRef<AbortController | null>(null);
@@ -142,7 +142,7 @@ export function DefineCard({
           </p>
           <p className="hint">
             {placeLabel(book, tk, term.index)}
-            {onGo && Math.abs(term.index - here) > 40 && (
+            {onGo && !(tk.tokens[term.index]?.para === tk.tokens[here]?.para && Math.abs(term.index - here) < 40) && (
               <>
                 {' · '}
                 <button className="link" onClick={() => onGo(term.index)}>
@@ -161,12 +161,16 @@ export function DefineCard({
             <p className="hint">This is the first time {name} is mentioned.</p>
           ) : (
             <>
-              {mentions.total > 3 && <p className="hint">The first mention and the two most recent, of {mentions.total}.</p>}
+              {mentions.total > 3 && <p className="hint">Mentioned {mentions.total} times before here: the first and the two most recent.</p>}
               <ol className="mentions">
                 {mentions.picks.map((m) => (
                   <li key={m.index}>
                     <span className="mentions__where">{placeLabel(book, tk, m.index)}</span>
-                    <span className="mentions__text">{m.sentence}</span>
+                    <span className="mentions__text">
+                      {m.sentence
+                        .split(new RegExp(`(?<![\\p{L}])(${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?![\\p{L}])`, 'u'))
+                        .map((part, k) => (k % 2 ? <strong key={k}>{part}</strong> : part))}
+                    </span>
                     {onGo && (
                       <button className="link" onClick={() => onGo(m.index)} aria-label={`Go there: ${placeLabel(book, tk, m.index)}`}>
                         Go there

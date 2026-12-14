@@ -64,6 +64,8 @@ function clauseBefore(text: string, at: number, max = 18): string {
   const cut = Math.max(head.lastIndexOf('. '), head.lastIndexOf('; '), head.lastIndexOf(': '), head.lastIndexOf(')'));
   const words = tidy(head.slice(cut + 1))
     .replace(/^(?:and|or)\s+/i, '')
+    // "This agreement is made between Acme Ltd" → "Acme Ltd"
+    .replace(/^.*\b(?:between|by and between)\s+/i, '')
     .split(' ')
     .filter(Boolean);
   return (words.length > max ? '…' : '') + words.slice(-max).join(' ');
