@@ -458,7 +458,7 @@ function OpenBook({
               )}
               {book && hasAi(settings) && (
                 <button className="btn" onClick={() => setBriefing(true)}>
-                  Brief me
+                  <Icon name="text" /> Brief me
                 </button>
               )}
             </div>
