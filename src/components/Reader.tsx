@@ -33,6 +33,8 @@ import { SPEED_PRESETS, hasAi } from '../lib/settings';
 import { TimeBox, timeBoxText, type TimeBoxState } from './TimeBox';
 import { PausedExtras } from './Sitting';
 import { OnDeviceLock } from './OnDevice';
+import { usePlay } from '../hooks/usePlay';
+import { PlayContextLine, SpeakerLine } from './Play';
 
 interface Props {
   book: StoredBook;
@@ -56,7 +58,9 @@ export function Reader(p: Props) {
   const { book, settings } = p;
   const work = useAiWork(settings.aiProvider);
   const tk = useMemo(() => tokenize(book.chapters), [book]);
-  const r = useReader(tk, settings, p.initialIndex);
+  // Plays: who is speaking, and speaker labels that pass as a beat.
+  const play = usePlay(book.id, tk);
+  const r = useReader(tk, settings, p.initialIndex, play.speakers?.label);
   const [drawer, setDrawer] = useState(false);
   const [toast, setToast] = useState('');
   // Bumped by each toast, so the same message twice is shown, and read out, twice.
@@ -689,6 +693,7 @@ export function Reader(p: Props) {
         onClose={() => setDrawer(false)}
         book={book}
         tk={tk}
+        speakers={play.speakers}
         prefix={prefix}
         current={chapter}
         settings={settings}
@@ -741,6 +746,7 @@ export function Reader(p: Props) {
       tabRequest,
       book,
       tk,
+      play.speakers,
       prefix,
       chapter,
       settings,
@@ -866,9 +872,18 @@ export function Reader(p: Props) {
             </div>
           ) : (
             <>
-              <Stage book={tk} index={r.index} end={end} pivot={settings.pivot} guides={settings.guides} />
+              {play.speakers && <SpeakerLine speakers={play.speakers} index={r.index} />}
+              {/* While reading, a speaker label is a beat: the name shows above, the word space stays empty. */}
+              <Stage
+                book={tk}
+                index={r.index}
+                end={r.playing && play.speakers?.label[r.index] ? r.index : end}
+                pivot={settings.pivot}
+                guides={settings.guides}
+              />
               {r.playing ? (
-                settings.showContext && <ContextLine book={tk} index={r.index} />
+                settings.showContext &&
+                (play.speakers ? <PlayContextLine book={tk} index={r.index} speakers={play.speakers} /> : <ContextLine book={tk} index={r.index} />)
               ) : (
                 <div className="sheet__paused" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
                   {recap && (
