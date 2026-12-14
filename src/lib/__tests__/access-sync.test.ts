@@ -68,6 +68,7 @@ describe('bookOfKey', () => {
     expect(bookOfKey('journal:b1')).toBe('b1');
     expect(bookOfKey('timeline:b1')).toBe('b1');
     expect(bookOfKey('people:b1')).toBe('b1');
+    expect(bookOfKey('practice:b1')).toBe('b1');
     expect(bookOfKey('book:b1')).toBeUndefined();
     expect(bookOfKey('quotes')).toBeUndefined();
     expect(bookOfKey('tombstones')).toBeUndefined();
@@ -87,6 +88,7 @@ describe('removing a book', () => {
     await rawSet('journal:b1', [{ text: 'Thoughts' }]);
     await rawSet('timeline:b1', { updatedAt: 1, events: [], built: [] });
     await rawSet('people:b1', { updatedAt: 1, people: {} });
+    await rawSet('practice:b1', { updatedAt: 1, attempts: [], gone: {} });
     await saveSummary('b2', 0, 'Keep me');
     await addQuote({ id: 'q1', bookId: 'b1', bookTitle: 'The Odyssey', chapterTitle: 'Book 1', text: 'Tell me', createdAt: 2000 });
     await deleteBook('b1');
@@ -101,6 +103,7 @@ describe('removing a book', () => {
       'bookmarks:b1',
       'journal:b1',
       'people:b1',
+      'practice:b1',
       'progress:b1',
       'summary:b1:0',
       'timeline:b1',
@@ -328,5 +331,59 @@ describe('character notes sync', () => {
     await setConfidential('b1', false);
     await syncNow(sb);
     expect(rows.get('people:b1')!.value).toMatchObject({ people: {} });
+  });
+});
+
+describe('practice sync', () => {
+  const attempt = (id: string, at: number, text = 'An answer') => ({
+    id,
+    question: 'How does Homer present Telemachus?',
+    limit: 30,
+    used: 60,
+    text,
+    startedAt: at,
+    updatedAt: at,
+  });
+
+  it('merges attempts from two devices one by one, and keeps a confidential book’s here', async () => {
+    const { getPractice, updatePractice } = await import('../storage');
+    const { putAttempt, removeAttempt } = await import('../practice');
+    await clear();
+    const { sb, rows } = fakeSupabase();
+    await saveBook(book);
+    await updatePractice('b1', (p) => putAttempt(p, attempt('a1', 1000)));
+    await syncNow(sb);
+    expect((rows.get('practice:b1')!.value as { attempts: unknown[] }).attempts).toHaveLength(1);
+    // Another device that never saw a1 writes its own attempt, later, and syncs first.
+    await clear();
+    await saveBook(book);
+    await tick();
+    await updatePractice('b1', (p) => putAttempt(p, attempt('b1', 2000)));
+    await syncNow(sb);
+    // The first device comes back: its a1 and the other device's b1 are both kept.
+    await clear();
+    await saveBook(book);
+    await rawSet('practice:b1', { updatedAt: 1000, attempts: [attempt('a1', 1000)], gone: {} });
+    await syncNow(sb);
+    expect((await getPractice('b1')).attempts.map((a) => a.id).sort()).toEqual(['a1', 'b1']);
+    // And it sends the merged copy back up.
+    await syncNow(sb);
+    expect((rows.get('practice:b1')!.value as { attempts: { id: string }[] }).attempts.map((a) => a.id).sort()).toEqual(['a1', 'b1']);
+    // A deletion travels and isn't undone by the other copy.
+    await tick();
+    await updatePractice('b1', (p) => removeAttempt(p, 'a1'));
+    await syncNow(sb);
+    expect((rows.get('practice:b1')!.value as { attempts: { id: string }[] }).attempts.map((a) => a.id)).toEqual(['b1']);
+    // Kept on this device only.
+    await setConfidential('b1', true);
+    await syncNow(sb);
+    expect(rows.get('practice:b1')!.value).toEqual({ deleted: true });
+    await tick();
+    await updatePractice('b1', (p) => putAttempt(p, attempt('c1', Date.now())));
+    await syncNow(sb);
+    expect(rows.get('practice:b1')!.value).toEqual({ deleted: true });
+    await setConfidential('b1', false);
+    await syncNow(sb);
+    expect((rows.get('practice:b1')!.value as { attempts: { id: string }[] }).attempts.map((a) => a.id).sort()).toEqual(['b1', 'c1']);
   });
 });

@@ -33,6 +33,7 @@ import { EssayTools, openCompare, openEssayPlanner } from './EssayTools';
 import { WantToRead } from './WantToRead';
 import { MyWordsSection } from './MyWords';
 import { Exams, openExamPlanner } from './Exams';
+import { PracticeTools, openPractice } from './PracticeTools';
 
 const QuoteCheck = lazy(() => import('./QuoteCheck').then((m) => ({ default: m.QuoteCheck })));
 const CompareVersions = lazy(() => import('./CompareVersions').then((m) => ({ default: m.CompareVersions })));
@@ -409,6 +410,7 @@ export function Library(p: Props) {
         </Suspense>
       )}
       <EssayTools books={p.books} quotes={p.quotes} settings={p.settings} />
+      <PracticeTools books={p.books} quotes={p.quotes} settings={p.settings} />
     </main>
   );
 }
@@ -570,6 +572,9 @@ function OpenBook({
               )}
               <button className="btn" onClick={() => openEssayPlanner(meta.id)}>
                 <Icon name="edit" /> Plan an essay
+              </button>
+              <button className="btn" onClick={() => openPractice(meta.id)}>
+                <Icon name="text" /> Practise an exam question
               </button>
             </div>
             {progress?.finishedAt ? (

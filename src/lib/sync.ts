@@ -25,6 +25,7 @@ import { mergeTimelines, sameTimeline, type Timeline } from './timeline';
 import { mergePeople, samePeople, type People } from './people';
 import { NO_SHELVES, setOnShelf, type Shelves } from './shelves';
 import { NO_EXAMS, keepPrivateBooks, withoutBooks, type ExamList } from './exams';
+import { mergePractice, samePractice, tidyPractice, type Practice } from './practice';
 import { del, update } from 'idb-keyval';
 
 /**
@@ -150,6 +151,7 @@ async function localItems(): Promise<{ items: Map<string, Local>; owner: Owner }
       key.startsWith('journal:') ||
       key.startsWith('timeline:') ||
       key.startsWith('people:') ||
+      key.startsWith('practice:') ||
       key.startsWith('cover:') ||
       key.startsWith('essay:')
     ) {
@@ -210,7 +212,22 @@ async function applyRemote(key: string, value: unknown, stamp: number): Promise<
       await update<Quote[]>('quotes', (l = []) => [...l.filter((x) => x.id !== id), q].sort((a, b) => b.createdAt - a.createdAt));
     }
   } else if (
-    ['progress', 'summary', 'ai', 'bookmarks', 'journal', 'timeline', 'people', 'cover', 'shelves', 'essay', 'wantToRead', 'words', 'exams'].includes(kind)
+    [
+      'progress',
+      'summary',
+      'ai',
+      'bookmarks',
+      'journal',
+      'timeline',
+      'people',
+      'practice',
+      'cover',
+      'shelves',
+      'essay',
+      'wantToRead',
+      'words',
+      'exams',
+    ].includes(kind)
   ) {
     if (gone) {
       await del(key);
@@ -222,6 +239,7 @@ async function applyRemote(key: string, value: unknown, stamp: number): Promise<
     else if (kind === 'words') await rawSet(key, await mergeRemoteWords(value as WordList, stamp));
     else if (kind === 'exams') await rawSet(key, await keepPrivateExams(value as ExamList));
     else if (kind === 'timeline' || kind === 'people') await rawSet(key, await mergeRemoteEntries(key, kind, value, stamp));
+    else if (kind === 'practice') await rawSet(key, await mergeRemotePractice(key, value, stamp));
     else await rawSet(key, value);
     if (kind === 'wantToRead' && typeof window !== 'undefined') window.dispatchEvent(new Event('matilda:want'));
     if (kind === 'words' && typeof window !== 'undefined') window.dispatchEvent(new Event('matilda:words'));
@@ -265,6 +283,16 @@ async function mergeRemoteEntries(key: string, kind: 'timeline' | 'people', thei
   if (!mine) return theirs as Timeline | People;
   const out = kind === 'timeline' ? mergeTimelines(mine, theirs as Timeline) : mergePeople(mine, theirs as People);
   const differs = kind === 'timeline' ? !sameTimeline(out as Timeline, theirs as Timeline) : !samePeople(out as People, theirs as People);
+  return { ...out, updatedAt: differs ? Math.max(Date.now(), stamp + 1) : stamp };
+}
+
+/**
+ * Practice attempts from another device merged attempt by attempt with this one's. If this device has anything
+ * the other copy lacks, the result is stamped later so it goes back up on the next sync.
+ */
+async function mergeRemotePractice(key: string, theirs: unknown, stamp: number): Promise<Practice> {
+  const out = mergePractice(await rawGet(key), theirs);
+  const differs = !samePractice(out, tidyPractice(theirs));
   return { ...out, updatedAt: differs ? Math.max(Date.now(), stamp + 1) : stamp };
 }
 

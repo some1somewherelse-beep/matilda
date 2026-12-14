@@ -41,6 +41,8 @@ describe('backup', () => {
     await rawSet('timeline:b1', tl);
     const ppl = { updatedAt: 6, people: { athena: { name: 'Athena', note: 'In disguise', updatedAt: 6 } } };
     await rawSet('people:b1', ppl);
+    const pr = { updatedAt: 7, attempts: [{ id: 'p1', question: 'Q', limit: 30, used: 60, text: 'A', startedAt: 7, updatedAt: 7 }], gone: {} };
+    await rawSet('practice:b1', pr);
     const file = new File([await makeBackup(secrets)], 'backup.json');
     await clear();
     await restoreBackup(file);
@@ -51,6 +53,21 @@ describe('backup', () => {
     expect(await rawGet('journal:b1')).toEqual([{ id: 'j1', text: 'A thought' }]);
     expect(await rawGet('timeline:b1')).toEqual(tl);
     expect(await rawGet('people:b1')).toEqual(ppl);
+    expect(await rawGet('practice:b1')).toEqual(pr);
+  });
+
+  it('merges practice answers attempt by attempt, keeping this device’s too', async () => {
+    const { getPractice } = await import('../storage');
+    await clear();
+    await saveBook(book);
+    const a = (id: string, at: number, text = 'A') => ({ id, question: 'Q', limit: 30, used: 60, text, startedAt: at, updatedAt: at });
+    await rawSet('practice:b1', { updatedAt: 9, attempts: [a('p1', 5, 'old'), a('p2', 6)], gone: {} });
+    const file = new File([await makeBackup(secrets)], 'backup.json');
+    await rawSet('practice:b1', { updatedAt: 20, attempts: [a('p1', 10, 'new'), a('p3', 20)], gone: { p2: 15 } });
+    await restoreBackup(file);
+    const p = await getPractice('b1');
+    expect(p.attempts.map((x) => x.id).sort()).toEqual(['p1', 'p3']);
+    expect(p.attempts.find((x) => x.id === 'p1')!.text).toBe('new');
   });
 
   it('merges timelines and character notes event by event, so what was added on this device is kept', async () => {
