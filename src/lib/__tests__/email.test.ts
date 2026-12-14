@@ -11,6 +11,7 @@ import {
   personName,
   splitThread,
   threadBook,
+  zoneOffset,
 } from '../email';
 import { importFile, pastedBook } from '../importers';
 
@@ -479,5 +480,99 @@ This message is confidential and intended solely for the addressee. If you have 
     const start = performance.now();
     expect(splitThread(text)).toBeNull();
     expect(performance.now() - start).toBeLessThan(1000);
+  });
+});
+
+describe('time zones in saved emails', () => {
+  // Lucía, in Madrid (+0100), replies to Devendra; her mail app wrote the quoted line in her own time.
+  const raw = `From: =?iso-8859-1?Q?Luc=EDa_Montes?= <lucia.montes@example.com>
+To: Devendra Rao <dev.rao@example.net>
+Subject: Re: Proof-reading
+Date: Sat, 12 Dec 2026 12:02:44 +0100
+
+Hi Dev,
+
+Yes, the 3pm slot is fine. I'll bring the printed proofs.
+
+Cheers,
+Lucía
+
+On Sat, 12 Dec 2026 at 11:20, Devendra Rao <dev.rao@example.net> wrote:
+
+> Hello Lucía,
+>
+> Can we move Monday's proof-reading session to 3pm?
+>
+> Thanks,
+> Dev
+`;
+  it('reads quoted dates in the zone of the email’s own date, so the reply comes after the question', () => {
+    const b = emlBook(raw, 'message', NOW);
+    expect(b.chapters.map((c) => c.title.split(',')[0])).toEqual(['Devendra Rao', 'Lucía Montes']);
+    expect(b.chapters[0].title).toBe(`Devendra Rao, ${formatWhen(Date.UTC(2026, 11, 12, 10, 20), NOW)}`);
+    expect(b.chapters[1].title).toBe(`Lucía Montes, ${formatWhen(Date.UTC(2026, 11, 12, 11, 2), NOW)}`);
+  });
+  it('keeps the saved message last even when a quoted date says otherwise', () => {
+    const odd = raw.replace('at 11:20', 'at 14:20');
+    expect(emlBook(odd, 'message', NOW).chapters.map((c) => c.title.split(',')[0])).toEqual(['Devendra Rao', 'Lucía Montes']);
+  });
+  it('reads zone offsets', () => {
+    expect(zoneOffset('Sat, 12 Dec 2026 12:02:44 +0100')).toBe(60);
+    expect(zoneOffset('Tue, 1 Dec 2026 09:00:00 -0500 (EST)')).toBe(-300);
+    expect(zoneOffset('Tue, 1 Dec 2026 09:00:00 GMT')).toBe(0);
+    expect(zoneOffset('Tuesday, 1 December 2026 09:00')).toBeUndefined();
+    expect(parseEmailDate('Sat, 12 Dec 2026 at 11:20', 60)).toBe(Date.UTC(2026, 11, 12, 10, 20));
+    expect(parseEmailDate('Sat, 12 Dec 2026 11:20:00 +0000', 60)).toBe(Date.UTC(2026, 11, 12, 11, 20));
+  });
+});
+
+describe('prose with header-like lines', () => {
+  const novel = `Chapter One
+
+On 3 May, my father wrote: "The garden is a ruin and I am content." He was a man of few letters and fewer words, and the letter sat on the mantelpiece for a month.
+
+On the morning of the funeral, at 9:30, my aunt wrote: nothing at all. She came instead, carrying a cake.
+
+From: the window of the train, I watched the fields go by.
+Date: unknown to me, though my mother said it was a Tuesday.
+Subject: my own childhood, which I have tried to set down here as truthfully as I can.
+
+The rest of this chapter is about the house.`;
+  it('is not taken for an email thread', () => {
+    expect(splitThread(novel)).toBeNull();
+    expect(detectThread(novel)).toBe(0);
+    const b = pastedBook(novel, undefined, { removeLineNumbers: true, removeFootnoteMarkers: true });
+    expect(b.chapters[0].paras.some((p) => p.text.startsWith('From: the window'))).toBe(true);
+  });
+  it('still finds a forward pasted with a name and no address', () => {
+    const text = `Have a look at this.
+
+Begin forwarded message:
+
+From: Kim Lowe
+Date: 5 December 2024 at 20:12:09 GMT
+To: Alex Moore
+Subject: Middlemarch
+
+Which edition should I buy for the seminar?`;
+    expect(detectThread(text)).toBe(2);
+    const plain = `Have a look at this, it came this morning.
+
+From: Kim Lowe
+Date: 5 December 2024 at 20:12
+Subject: Middlemarch
+
+Which edition should I buy for the seminar?`;
+    expect(detectThread(plain)).toBe(2);
+  });
+  it('ignores prose whose From line is a sentence even with a real date', () => {
+    const text = `It began years ago, as these things do, with a letter.
+
+From: my mother, who never wrote to anyone, I had a card.
+Date: 3 May 1972
+Subject: nothing that she would name.
+
+I kept it in a drawer.`;
+    expect(splitThread(text)).toBeNull();
   });
 });
