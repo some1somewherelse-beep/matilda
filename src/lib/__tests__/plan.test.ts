@@ -135,3 +135,60 @@ describe('one line a day', () => {
     }
   });
 });
+
+import { trendCaption, weeklyTrend } from '../plan';
+describe('weekly trend', () => {
+  // Monday 14 December 2026, evening.
+  const now = new Date(2026, 11, 14, 20);
+  const row = (daily: Record<string, number>, dailyWords?: Record<string, number>) => ({
+    index: 0,
+    updatedAt: 0,
+    wordsRead: 0,
+    secondsRead: 0,
+    daily,
+    dailyWords,
+  });
+  it('adds up minutes in Monday-to-Sunday weeks across books', () => {
+    const t = weeklyTrend({ a: row({ '2026-12-14': 600, '2026-12-13': 1200, '2026-12-07': 300 }), b: row({ '2026-12-07': 300, '2026-09-21': 900 }) }, 12, now);
+    expect(t.weeks).toHaveLength(12);
+    expect(t.weeks.at(-1)).toEqual({ start: '2026-12-14', minutes: 10, wpm: 0 });
+    expect(t.weeks.at(-2)).toEqual({ start: '2026-12-07', minutes: 30, wpm: 0 });
+    expect(t.weeks[0]).toEqual({ start: '2026-09-28', minutes: 0, wpm: 0 });
+    expect(t.best).toBe(30);
+    expect(t.change).toBeNull();
+  });
+  it('takes an array of rows too, and ignores reading after this week', () => {
+    const t = weeklyTrend([row({ '2026-12-20': 600, '2026-12-21': 600 }), undefined], 12, now);
+    expect(t.weeks.at(-1)!.minutes).toBe(10);
+  });
+  it('gives a speed only for weeks with ten minutes of counted words', () => {
+    const later = new Date(2027, 0, 20);
+    const t = weeklyTrend(
+      [
+        row(
+          { '2026-12-15': 1200, '2026-12-22': 300, '2027-01-05': 600, '2027-01-12': 1800, '2027-01-19': 900 },
+          { '2026-12-15': 7600, '2026-12-22': 2000, '2027-01-05': 4000, '2027-01-12': 13650 },
+        ),
+      ],
+      12,
+      later,
+    );
+    const speeds = t.weeks.filter((w) => w.wpm).map((w) => [w.start, w.wpm]);
+    expect(speeds).toEqual([
+      ['2026-12-14', 380],
+      ['2027-01-04', 400],
+      ['2027-01-11', 455],
+    ]);
+    // A week without word counts still shows its time.
+    expect(t.weeks.at(-1)).toEqual({ start: '2027-01-18', minutes: 15, wpm: 0 });
+    expect(t.speedWeeks).toBe(3);
+    expect(t.change).toEqual({ from: 380, to: 455, direction: 'rose' });
+    expect(trendCaption(t.change)).toBe('Your average speed rose from 380 to 455 words a minute.');
+  });
+  it('calls a small difference steady', () => {
+    const t = weeklyTrend([row({ '2026-12-15': 600, '2026-12-22': 600 }, { '2026-12-15': 4000, '2026-12-22': 4100 })], 12, new Date(2026, 11, 23));
+    expect(t.change?.direction).toBe('steady');
+    expect(trendCaption(t.change)).toBe('Your average speed has held steady at about 410 words a minute.');
+    expect(trendCaption(weeklyTrend([row({ '2026-12-15': 600 }, { '2026-12-15': 3000 })], 12, new Date(2026, 11, 23)).change)).toBe('');
+  });
+});

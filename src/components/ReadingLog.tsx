@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Progress } from '../lib/types';
-import { readingLog } from '../lib/plan';
+import { readingLog, weeklyTrend } from '../lib/plan';
+import { WeeklyTrendView } from './WeeklyTrend';
 
 const fmt = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ''}`.trim() : `${m} min`);
 const dayName = (d: string) => {
@@ -13,7 +14,9 @@ export function ReadingLog({ progress }: { progress: Record<string, Progress | u
   const log = readingLog(progress);
   const [hover, setHover] = useState<number | null>(null);
   const [table, setTable] = useState(false);
-  if (!log.days.some((d) => d.minutes > 0)) return null;
+  const [view, setView] = useState<'days' | 'weeks'>('days');
+  const trend = weeklyTrend(progress);
+  if (!log.days.some((d) => d.minutes > 0) && !trend.weeks.some((w) => w.minutes > 0)) return null;
 
   const W = 14 * 22;
   const H = 72;
@@ -50,42 +53,65 @@ export function ReadingLog({ progress }: { progress: Record<string, Progress | u
           </div>
         )}
       </dl>
-      <figure className="log__chart">
-        <svg viewBox={`0 0 ${W} ${H + 2}`} role="img" aria-label="Minutes read each day for the last 14 days" onMouseLeave={() => setHover(null)}>
-          <line x1="0" x2={W} y1={H + 1} y2={H + 1} className="log__base" />
-          {log.days.map((d, i) => {
-            const h = d.minutes ? Math.max(4, (d.minutes / max) * (H - 4)) : 0;
-            const x = i * 22 + 3;
-            return (
-              <g key={d.date} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={0} aria-label={`${dayName(d.date)}: ${fmt(d.minutes)}`}>
-                <rect x={i * 22} y="0" width="22" height={H + 2} fill="transparent" />
-                {h > 0 && <path className={`log__bar ${i === shown ? 'is-on' : ''}`} d={`M${x},${H} v${-(h - 4)} a4,4 0 0 1 4,-4 h${bw - 8} a4,4 0 0 1 4,4 v${h - 4} z`} />}
-                {h === 0 && <rect className="log__none" x={x + bw / 2 - 1.5} y={H - 3} width="3" height="3" rx="1.5" />}
-              </g>
-            );
-          })}
-        </svg>
-        <figcaption>
-          <span>
-            {dayName(log.days[shown].date)}: <strong>{fmt(log.days[shown].minutes)}</strong>
-          </span>
-          <button className="link" onClick={() => setTable((t) => !t)} aria-expanded={table}>
-            {table ? 'Hide table' : 'Show as table'}
-          </button>
-        </figcaption>
-        {table && (
-          <table className="log__table">
-            <tbody>
-              {[...log.days].reverse().map((d) => (
-                <tr key={d.date}>
-                  <th scope="row">{dayName(d.date)}</th>
-                  <td>{fmt(d.minutes)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </figure>
+      <div className="seg log__span" role="group" aria-label="Show">
+        <button type="button" className={view === 'days' ? 'is-on' : ''} aria-pressed={view === 'days'} onClick={() => setView('days')}>
+          Last 14 days
+        </button>
+        <button type="button" className={view === 'weeks' ? 'is-on' : ''} aria-pressed={view === 'weeks'} onClick={() => setView('weeks')}>
+          Last 12 weeks
+        </button>
+      </div>
+      {view === 'weeks' && <WeeklyTrendView trend={trend} />}
+      {view === 'days' && (
+        <figure className="log__chart">
+          <svg viewBox={`0 0 ${W} ${H + 2}`} role="img" aria-label="Minutes read each day for the last 14 days" onMouseLeave={() => setHover(null)}>
+            <line x1="0" x2={W} y1={H + 1} y2={H + 1} className="log__base" />
+            {log.days.map((d, i) => {
+              const h = d.minutes ? Math.max(4, (d.minutes / max) * (H - 4)) : 0;
+              const x = i * 22 + 3;
+              return (
+                <g
+                  key={d.date}
+                  onMouseEnter={() => setHover(i)}
+                  onFocus={() => setHover(i)}
+                  onBlur={() => setHover(null)}
+                  tabIndex={0}
+                  aria-label={`${dayName(d.date)}: ${fmt(d.minutes)}`}
+                >
+                  <rect x={i * 22} y="0" width="22" height={H + 2} fill="transparent" />
+                  {h > 0 && (
+                    <path
+                      className={`log__bar ${i === shown ? 'is-on' : ''}`}
+                      d={`M${x},${H} v${-(h - 4)} a4,4 0 0 1 4,-4 h${bw - 8} a4,4 0 0 1 4,4 v${h - 4} z`}
+                    />
+                  )}
+                  {h === 0 && <rect className="log__none" x={x + bw / 2 - 1.5} y={H - 3} width="3" height="3" rx="1.5" />}
+                </g>
+              );
+            })}
+          </svg>
+          <figcaption>
+            <span>
+              {dayName(log.days[shown].date)}: <strong>{fmt(log.days[shown].minutes)}</strong>
+            </span>
+            <button className="link" onClick={() => setTable((t) => !t)} aria-expanded={table}>
+              {table ? 'Hide table' : 'Show as table'}
+            </button>
+          </figcaption>
+          {table && (
+            <table className="log__table">
+              <tbody>
+                {[...log.days].reverse().map((d) => (
+                  <tr key={d.date}>
+                    <th scope="row">{dayName(d.date)}</th>
+                    <td>{fmt(d.minutes)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </figure>
+      )}
     </section>
   );
 }

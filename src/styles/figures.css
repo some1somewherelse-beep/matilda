@@ -57,3 +57,57 @@
 .drawer__head > .btn {
   flex: none;
 }
+
+/* Reading log: last 14 days or last 12 weeks */
+.log__span {
+  margin-top: 1rem;
+}
+.log__span button {
+  min-height: 36px;
+}
+.log__span button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.log__speed {
+  margin-top: 1.6rem;
+}
+.log__sub {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--soft);
+}
+.log__line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.log__dot {
+  fill: color-mix(in srgb, var(--accent) 55%, var(--paper));
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+.log__dot.is-on {
+  fill: var(--accent);
+}
+.log__chart g:focus-visible .log__dot {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.log__val {
+  font-size: 9px;
+  fill: var(--soft);
+}
+.log__trend {
+  margin: 0.5rem 0 0;
+  font-size: 0.95rem;
+}
+.log__note {
+  margin: 1.2rem 0 0;
+  max-width: 24rem;
+  font-size: 0.9rem;
+}
