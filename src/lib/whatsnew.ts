@@ -3,6 +3,12 @@ export const WHATS_NEW: { date: string; items: string[] }[] = [
   {
     date: '14 December',
     items: [
+      'Plan an essay from your saved quotes: your question, your argument, and paragraphs with their quotes and line references, in order. Copy or download it, and ask AI to check your argument if you like.',
+      'Compare two passages side by side: the words they share are marked, with the words only one uses listed beneath. AI can compare theme, language and form, quoting each passage word for word.',
+      'Want to read: keep a list of books to read next, with a note and a date, or paste a whole reading list at once. When you add one of them to your library, it’s ticked off.',
+      'Compare with another version: see which paragraphs of a contract or policy were changed, added or removed, word by word, then jump to each change or read only the changes at speed. Adding a revised version of a book now offers to keep both.',
+      'Rare words now stay on screen a moment longer the first time or two you meet them. New in Settings: leave a blink between sentences.',
+      'Fixes: the year in reading agrees with itself, saved emails from other time zones come out in the right order, writing with ‘From:’ lines is no longer taken for an email, and calendar reminders never start in the past.',
       'Read as a play: in plays, the speaker’s name sits above the word in small capitals and the name itself passes as a short beat. Who speaks lists each character’s speeches, with a jump to any of them.',
       'First steps: a short list in your library that ticks itself off as you go: read for five minutes, save a quote, set a finish date, find your speed and add a free AI key. The empty notebook and reading log now say what they’re for.',
       'Before you start a chapter: the end-of-chapter card can show the names you’ll meet (new ones marked) and the words rare in this book, each in its sentence. Tap a word to look it up.',
